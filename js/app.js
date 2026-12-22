@@ -126,7 +126,7 @@ const TOP = {
 function route() {
   if (!ctx.doc) return;
   let name = (location.hash || "#map").slice(1).split("?")[0];
-  if (!PAGES[name] || (name === "admin" && !ctx.admin())) name = "map";
+  if (!Object.prototype.hasOwnProperty.call(PAGES, name) || (name === "admin" && !ctx.admin())) name = "map";
   if (ctx.page && ctx.page.unmount) ctx.page.unmount(ctx);
   ctx.name = name; ctx.page = PAGES[name]; ctx.ui[name] = ctx.ui[name] || {};
   ctx.u = ctx.ui[name];

@@ -63,7 +63,8 @@
   const err = (code) => Object.assign(new Error(code), { status: 400, error: code });
   const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
   const int = (v, lo, hi) => { const n = Math.round(Number(v)); if (!isFinite(n) || n < lo || n > hi) throw err("number"); return n; };
-  const text = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, max);
+  /* typed text: control characters, invisible ones and text-direction overrides are dropped, so nothing reads backwards or looks empty */
+  const text = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "").trim().slice(0, max);
   const sideOf = (v) => { if (v !== "r" && v !== "b") throw err("side"); return v; };
   const coord = (lon, lat) => {
     lon = Number(lon); lat = Number(lat);
@@ -104,6 +105,8 @@
 
   /* ---------- changes ---------- */
   const nextId = (d, p) => p + d.seq++;
+  /* step away from v, towards the other side if that would leave the map */
+  const beside = (v, by, lo, hi) => Math.round((v + by > hi || v + by < lo ? v - by : v + by) * 1000) / 1000;
   const unit = (d, id) => { const u = d.units.find((x) => x.id === id); if (!u) throw err("unit"); return u; };
   function addLog(d, ctx, s, x) { d.log.unshift({ t: ctx.now, s: s || "", x, by: ctx.u }); if (d.log.length > 600) d.log.length = 600; }
   /* Each kind has its own spot in a small grid around the staging point (column, row), far enough apart to read at the default zoom. */
@@ -170,7 +173,7 @@
       const u = unit(d, a.id), n = int(a.n, 1, u.n - 1);
       u.n -= n;
       const id = nextId(d, "u");
-      d.units.push({ id, s: u.s, c: u.c, k: u.k, n, lon: Math.round((u.lon + 0.12) * 1000) / 1000, lat: Math.round((u.lat - 0.08) * 1000) / 1000 });
+      d.units.push({ id, s: u.s, c: u.c, k: u.k, n, lon: beside(u.lon, 0.12, MAP.lon0, MAP.lon1), lat: beside(u.lat, -0.08, MAP.lat0, MAP.lat1) });
       ctx.made = id;
       return { s: u.s, x: u.c + " split " + n + " " + KIND[u.k].name.toLowerCase() + " off a stack of " + (u.n + n) };
     },
@@ -211,7 +214,7 @@
           if (!left) return;
           const t = Math.min(left, u.n); left -= t;
           if (t === u.n) u.k = "infantry";   /* the whole stack: it becomes infantry where it stands, and keeps its place in any battle */
-          else { u.n -= t; d.units.push({ id: nextId(d, "u"), s: u.s, c, k: "infantry", n: t, lon: Math.round((u.lon + 0.06) * 1000) / 1000, lat: u.lat }); }
+          else { u.n -= t; d.units.push({ id: nextId(d, "u"), s: u.s, c, k: "infantry", n: t, lon: beside(u.lon, 0.06, MAP.lon0, MAP.lon1), lat: u.lat }); }
         });
       }
       if (mode === "conscription" && (count < CONSCRIPT_MIN || count > CONSCRIPT_MAX)) throw err("conscription");
@@ -228,12 +231,13 @@
       return { s, x: SIDES[s].name + " political meter " + (by >= 0 ? "up " : "down ") + Math.abs(by) + " to " + d.meter[s] + "%" + (why ? ": " + why : "") };
     },
     "front.set"(d, a, ctx) {
-      if (!Array.isArray(a.pts) || a.pts.length < 2 || a.pts.length > 60) throw err("front");
+      if (!Array.isArray(a.pts) || a.pts.length < 2) throw err("front");
+      if (a.pts.length > 60) throw err("front-long");
       d.front = a.pts.map((p) => coord(p && p[0], p && p[1]));
       return { s: "", x: "Front line redrawn" };
     },
     "battle.open"(d, a, ctx) {
-      const ids = Array.isArray(a.units) ? a.units.slice(0, 40) : [];
+      const ids = Array.isArray(a.units) ? [...new Set(a.units)].slice(0, 40) : [];
       if (!ids.length) throw err("units");
       const us = ids.map((id) => unit(d, id)), att = us[0].s, mid = us[0];
       const b = { id: nextId(d, "b"), at: ctx.now, turn: d.turn, place: nearest(mid.lon, mid.lat), att, u: [], res: null, mr: 0, mb: 0, note: "", open: true };
@@ -336,6 +340,8 @@
       if (a.k != null && d.undo[0].k !== a.k) throw err("undo-moved");
       const last = d.undo.shift();
       restore(d, last.p);
+      const line = d.log.find((l) => !l.un && l.t === last.t && l.x === last.x);
+      if (line) line.un = true;   /* kept in the log, left off the timeline */
       addLog(d, ctx, last.s, "Undid: " + last.x);
       d.v += 1; return d;
     }

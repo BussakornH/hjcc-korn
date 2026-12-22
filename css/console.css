@@ -108,7 +108,8 @@ textarea.in{padding:10px 12px;resize:vertical;line-height:1.5;min-height:96px}
 .topbtn:hover{background:var(--b2)}
 .main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
 .toasts{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;pointer-events:none}
-.toasts>div{pointer-events:auto;background:var(--ink);color:var(--b1);padding:10px 16px;border-radius:2px;font-weight:700;max-width:560px}
+.wrap{min-width:0;overflow-wrap:anywhere}
+.toasts>div{overflow-wrap:anywhere;pointer-events:auto;background:var(--ink);color:var(--b1);padding:10px 16px;border-radius:2px;font-weight:700;max-width:560px}
 .toasts>div.bad{background:var(--red);color:#fff}
 .world{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .world.panning{cursor:grabbing}

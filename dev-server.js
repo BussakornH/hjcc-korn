@@ -11,6 +11,7 @@ http.createServer(async (req, res) => {
   sec.forEach((h) => res.setHeader(h.key, h.value));
   let url, p;
   try { url = new URL(req.url, "http://x"); p = decodeURIComponent(url.pathname); } catch (e) { res.statusCode = 400; return res.end("Bad request"); }
+  if (p.includes("\0")) { res.statusCode = 400; return res.end("Bad request"); }
   if (p.startsWith("/api/")) {
     const name = p.slice(5);
     if (!/^[a-z]+$/.test(name) || !fs.existsSync(path.join(root, "api", name + ".js"))) { res.statusCode = 404; return res.end("{}"); }

@@ -215,3 +215,31 @@ test("a game saved with directives still loads, undoes and restores", () => {
   assert.equal("dirs" in r, false); assert.equal("press" in r, false); assert.equal(r.meter.r, 75);
   assert.ok(!("dirs" in C.initial(0)) && !("press" in C.initial(0)));
 });
+test("typed text loses invisible and text-direction characters", () => {
+  const d = run(C.initial(0), { op: "meter.adjust", s: "r", d: 1, why: "\u202ecrisis\u200b at\u2066 Kaesong\ufeff" });
+  assert.match(d.log[0].x, /: crisis at Kaesong$/);
+});
+test("a split or training split at the edge of the map stays on the map", () => {
+  let d = run(C.initial(0), { op: "raise", c: "China", items: { infantry: 2, militia: 3 }, mode: "setup" });
+  const inf = d.units.find((u) => u.k === "infantry"), mil = d.units.find((u) => u.k === "militia");
+  d = run(d, { op: "unit.move", id: inf.id, lon: C.MAP.lon1, lat: C.MAP.lat0 });
+  d = run(d, { op: "unit.move", id: mil.id, lon: C.MAP.lon1, lat: C.MAP.lat1 });
+  d = run(d, { op: "unit.split", id: inf.id, n: 1 });
+  d = run(d, { op: "raise", c: "China", cv: 1, from: mil.id });
+  assert.ok(d.units.every((u) => u.lon >= C.MAP.lon0 && u.lon <= C.MAP.lon1 && u.lat >= C.MAP.lat0 && u.lat <= C.MAP.lat1));
+  d.units.forEach((u) => run(d, { op: "unit.move", id: u.id, lon: u.lon, lat: u.lat }));
+});
+test("a battle lists each stack once, and a front line that is too long says so", () => {
+  let d = run(C.initial(0), { op: "raise", c: "China", items: { infantry: 2 }, mode: "setup" });
+  const id = d.units[0].id;
+  d = run(d, { op: "battle.open", units: [id, id, id] });
+  assert.equal(d.battles[0].u.length, 1);
+  bad(d, { op: "front.set", pts: Array.from({ length: 61 }, () => [126, 38]) }, "front-long");
+});
+test("an undone step is marked so the timeline can leave it out", () => {
+  let d = run(C.initial(0), { op: "meter.adjust", s: "r", d: -20 });
+  d = run(d, { op: "meter.adjust", s: "b", d: -1 });
+  d = run(d, { op: "undo" }); d = run(d, { op: "undo" });
+  assert.deepEqual(d.log.filter((l) => !/^Undid/.test(l.x)).map((l) => !!l.un), [true, true]);
+  assert.equal(d.log.filter((l) => /^Undid/.test(l.x)).every((l) => !l.un), true);
+});

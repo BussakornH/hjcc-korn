@@ -23,7 +23,7 @@ ${u.adding ? `<div class="pad" style="display:flex;gap:12px;align-items:flex-end
 }
 function logPart(ctx) {
   const d = ctx.doc;
-  return `<section style="flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--ln);background:var(--b1)" aria-label="Log"><div class="hd"><h2>Log</h2><button type="button" class="bt sm" data-act="adm.logdl">Download</button></div><ul class="sc">${d.log.slice(0, 200).map((l) => `<li style="display:flex;gap:16px;padding:9px 16px;border-bottom:1px solid var(--ln)"><span class="mut num" style="flex:none;width:52px">${hhmm(l.t)}</span><span style="flex:1">${esc(l.x)}</span><span class="meta" style="flex:none">${esc(l.by || "")}</span></li>`).join("") || `<li class="empty">Nothing yet.</li>`}</ul></section>`;
+  return `<section style="flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--ln);background:var(--b1)" aria-label="Log"><div class="hd"><h2>Log</h2><button type="button" class="bt sm" data-act="adm.logdl">Download</button></div><ul class="sc">${d.log.slice(0, 200).map((l) => `<li style="display:flex;gap:16px;padding:9px 16px;border-bottom:1px solid var(--ln)"><span class="mut num" style="flex:none;width:52px">${hhmm(l.t)}</span><span class="wrap" style="flex:1">${esc(l.x)}</span><span class="meta" style="flex:none">${esc(l.by || "")}</span></li>`).join("") || `<li class="empty">Nothing yet.</li>`}</ul></section>`;
 }
 function sidePart(ctx) {
   const d = ctx.doc, u = ctx.u, t = u.o || (u.o = {}), o = {};

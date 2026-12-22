@@ -33,7 +33,8 @@ module.exports = L.wrap(async (req, res) => {
   }
   if (req.method !== "POST") return L.send(res, 405, { error: "method" });
   if (!L.sameOrigin(req)) return L.send(res, 403, { error: "origin" });
-  const a = await L.readJson(req, 2 * 1024 * 1024);
+  /* only a restore, which is for administrators, needs to send a whole game */
+  const a = await L.readJson(req, me.role === "admin" ? 2 * 1024 * 1024 : 64 * 1024);
   await load(now);
   const ctx = { u: me.u, admin: me.role === "admin", now };
   let replaced = null;
