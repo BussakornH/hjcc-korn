@@ -38,7 +38,8 @@ export function createMap(host, o) {
   const toLL = (x, y) => { const r = world.getBoundingClientRect(); return [M.lon0 + (x - r.left) / r.width * (M.lon1 - M.lon0), M.lat1 - (y - r.top) / r.height * (M.lat1 - M.lat0)]; };
   const pt = (p) => [lx(p[0]) * M.w, ly(p[1]) * M.h];
   const onMap = (p) => [Math.max(M.lon0, Math.min(M.lon1, p[0])), Math.max(M.lat0, Math.min(M.lat1, p[1]))];
-  /* the line drawn twice, shifted a little to each side: red to the left of the way it was drawn (north, as it starts), blue to the right */
+  /* the line drawn twice, shifted a little to each side. The line runs west to east, and a positive shift is its left, which is north:
+     red (the Communist Pact) goes there, blue (the UN) goes south */
   function shifted(ps, d) {
     return ps.map((p, i) => {
       const a = ps[Math.max(0, i - 1)], b = ps[Math.min(ps.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
@@ -47,7 +48,7 @@ export function createMap(host, o) {
   }
   function drawFront() {
     const ps = front.map(pt), on = st.line !== false, k = M.w / (view.w || M.w);
-    fl.innerHTML = on && ps.length > 1 ? `<polyline points="${shifted(ps, -2.6 * k)}" fill="none" stroke="var(--red)" stroke-width="4" vector-effect="non-scaling-stroke"/><polyline points="${shifted(ps, 2.6 * k)}" fill="none" stroke="var(--blu)" stroke-width="4" vector-effect="non-scaling-stroke"/>` : "";
+    fl.innerHTML = on && ps.length > 1 ? `<polyline points="${shifted(ps, 2.6 * k)}" fill="none" stroke="var(--red)" stroke-width="4" vector-effect="non-scaling-stroke"/><polyline points="${shifted(ps, -2.6 * k)}" fill="none" stroke="var(--blu)" stroke-width="4" vector-effect="non-scaling-stroke"/>` : "";
     if (!st.editing || !on) { fe.innerHTML = ""; return; }
     let h = "";
     ps.forEach((p, i) => {
