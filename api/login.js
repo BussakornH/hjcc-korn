@@ -43,6 +43,7 @@ module.exports = L.wrap(async (req, res) => {
   if (!hit) return L.send(res, 401, { error: "bad" });   /* the wrong guess stays counted */
   /* an account from before the Korean War version that has no place now (a delegate) gets the same answer as a wrong password */
   if (!L.ROLES.includes(hit.role)) { await L.verifyPassword(p, await L.dummyHash()); return L.send(res, 401, { error: "bad" }); }
-  await Promise.all([L.db.clear(ipKey), L.db.clear(pairKey), L.db.give(acctKey), L.addKnown(acctKey, net)]);
+  /* a right password is not a guess: the shared administrator counts (extra) get this attempt back too */
+  await Promise.all([L.db.clear(ipKey), L.db.clear(pairKey), L.db.give(acctKey), L.addKnown(acctKey, net)].concat(extra.map((k) => L.db.give(k))));
   L.send(res, 200, { u: hit.u, role: hit.role, token: L.makeToken(hit.u, hit.role, hit.hash) });
 });

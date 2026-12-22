@@ -2,7 +2,7 @@
 export const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const ic = (d, s = 20, w = 1.75) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="square" stroke-linejoin="miter">${d}</svg>`;
 export const I = {
-  map: '<path d="M2.5 5 7.5 3l5 2 5-2v12l-5 2-5-2-5 2zM7.5 3v12M12.5 5v12"/>', dir: '<path d="M4 2.5h8l4 4v11H4zM12 2.5v4h4M7 10h6M7 13.5h6"/>',
+  map: '<path d="M2.5 5 7.5 3l5 2 5-2v12l-5 2-5-2-5 2zM7.5 3v12M12.5 5v12"/>',
   frc: '<path d="M2.5 5h15v10h-15zM2.5 5l15 10M17.5 5l-15 10"/>', cbt: '<circle cx="10" cy="10" r="6"/><path d="M10 1.5v5M10 13.5v5M1.5 10h5M13.5 10h5"/>',
   rul: '<path d="M3 3h5.5L10 4.5 11.5 3H17v13h-5.5L10 17.5 8.5 16H3zM10 4.5v13"/>', adm: '<path d="M3 5h14M3 10h14M3 15h14M7 3v4M13 8v4M6 13v4"/>',
   back: '<path d="M12 4 6 10l6 6"/>', plus: '<path d="M10 4v12M4 10h12"/>', minus: '<path d="M4 10h12"/>', yes: '<path d="m4 10.5 4 4 8-9"/>', no: '<path d="m5 5 10 10M15 5 5 15"/>',
@@ -55,19 +55,36 @@ export function fill(el, html) {
 function fillNow(el, html) {
   if (el.__html === html) return;
   el.__html = html;
-  const a = document.activeElement, keepId = a && el.contains(a) && a.id ? a.id : null;
+  const a = document.activeElement, keepId = a && el.contains(a) && a.id ? a.id : null, back = keepId ? null : focusMark(el);
   let s0 = null, s1 = null; try { if (keepId) { s0 = a.selectionStart; s1 = a.selectionEnd; } } catch (e) { /* not a text field */ }
   const sc = [...el.querySelectorAll(".sc")].map((x) => x.scrollTop);
   el.innerHTML = html;
   el.querySelectorAll(".sc").forEach((x, i) => { if (sc[i]) x.scrollTop = sc[i]; });
   if (keepId) { const b = document.getElementById(keepId); if (b) { b.focus(); try { if (s0 != null) b.setSelectionRange(s0, s1); } catch (e) { /* not a text field */ } } }
+  if (back) back();
+}
+/* Buttons and links have no id, so remember which one had the focus by what it does (its data-* attributes or href) and give the focus back to
+   that same control after a redraw. Only where the control turns into another view (picking a unit, splitting) does a sibling take the focus:
+   moving it on to a different button that changes the game would let a second Enter do something nobody chose. Returns a function, or null. */
+const MOVES_ON = new Set(["map.pick", "map.split"]);
+export function focusMark(el) {
+  const a = document.activeElement;
+  if (!a || !el.contains(a) || a === el) return null;
+  const q = (n, v) => "[" + n + '="' + CSS.escape(v) + '"]';
+  const exact = [...a.attributes].filter((x) => x.name.startsWith("data-") || x.name === "href").map((x) => q(x.name, x.value)).join("");
+  if (!exact) return null;
+  const tag = a.tagName.toLowerCase(), at = [...el.querySelectorAll(tag + exact)].indexOf(a), act = MOVES_ON.has(a.dataset.act) ? tag + q("data-act", a.dataset.act) : null;
+  return () => {
+    const same = el.querySelectorAll(tag + exact), b = same[at] || same[0] || (act && el.querySelector(act));
+    if (b) b.focus({ preventScroll: true });
+  };
 }
 /* what an error code from the server means, in words */
 export const ERR = {
   tokens: "Not enough tokens for that.", limit: "Only 10 units can be raised in one turn.", conscription: "Conscription raises 20 to 40 units at once.", militia: "There are not that many militia units to train.",
   empty: "Nothing to do yet: add something first.", immobile: "Anti-aircraft units cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.",
-  phase: "The phase changed meanwhile. Look at the top bar and try again.", decided: "Someone already decided that directive.", directive: "That directive is gone.", unit: "That unit is gone.",
-  battle: "That battle is gone.", closed: "That battle is already closed.", result: "Pick a result first.", nothing: "Nothing left to undo.", title: "Give it a title.", forbidden: "Only an administrator can do that.",
+  phase: "The phase changed meanwhile. Look at the top bar and try again.", "too-soon": "The phase only just changed. Click again if you meant it.", unit: "That unit is gone.",
+  battle: "That battle is gone.", closed: "That battle is already closed.", result: "Pick a result first.", nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
   busy: "Too many changes at once. Try again.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", merge: "Only stacks of the same kind and country can join.",
   front: "A front line needs at least two points.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
   "in-battle": "That stack is in an open battle. Record its losses there, or take it out of the battle first.", country: "Pick a country.", number: "That number is out of range.", "too-large": "That file is too big."

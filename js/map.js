@@ -1,7 +1,7 @@
 /* The war map: a relief picture of Korea with the front line, cities and units on top.
    Drag the map to pan, scroll to zoom, drag a unit to move it, click a unit to pick it.
    In front line mode, drag a point to bend the line, drag a small point between two to add one, double-click a point to take it out. */
-import { sym, esc } from "./ui.js";
+import { sym, esc, focusMark } from "./ui.js";
 const C = window.Core, M = C.MAP, ASPECT = M.h / M.w;
 const lx = (lon) => (lon - M.lon0) / (M.lon1 - M.lon0), ly = (lat) => (M.lat1 - lat) / (M.lat1 - M.lat0);
 
@@ -15,7 +15,8 @@ export function createMap(host, o) {
   const view = o.view || {};
   let st = {}, front = [], drag = null, dirtyFront = false;
 
-  function fit() { if (!view.w) { view.w = Math.max(host.clientWidth * 2.1, 1300); view.cx = 127.4; view.cy = 37.9; } }
+  /* the starting zoom follows the height as well as the width, so a wide window still shows the whole peninsula */
+  function fit() { if (!view.w) { view.w = Math.max(host.clientWidth, 1300, Math.min(host.clientWidth * 2.1, host.clientHeight * 2)); view.cx = 127.4; view.cy = 37.9; } }
   function layout() {
     fit();
     const W = view.w, H = W * ASPECT, hw = host.clientWidth, hh = host.clientHeight;
@@ -56,10 +57,12 @@ export function createMap(host, o) {
   }
   function drawUnits() {
     const sel = st.sel, hl = st.hl || new Set(), dim = st.dim || null;
+    const back = focusMark(units);
     units.innerHTML = st.units === false ? "" : (st.list || []).map((u) => {
       const K = C.KIND[u.k], name = u.c + " " + K.name.toLowerCase() + ", " + u.n + (u.n === 1 ? " unit" : " units");
       return `<button type="button" class="un${hl.has(u.id) ? " hl" : ""}${dim && !dim.has(u.id) ? " dim" : ""}" data-id="${esc(u.id)}" aria-pressed="${u.id === sel}" aria-label="${esc(name)}" title="${esc(name)}" style="left:${lx(u.lon) * 100}%;top:${ly(u.lat) * 100}%">${sym(u.s, u.k, 28)}<b class="num">${u.n}</b>${u.id === sel ? `<em>${esc(K.name)}</em>` : ""}</button>`;
     }).join("");
+    if (back) back();
   }
 
   world.addEventListener("pointerdown", (e) => {

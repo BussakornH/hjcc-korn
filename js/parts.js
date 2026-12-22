@@ -1,11 +1,7 @@
-/* Pieces more than one page draws: rule checks, a directive's summary, the day's timeline, unit lines. */
-import { esc, ic, I, sym, cls, hhmm, plural, num } from "./ui.js";
+/* Pieces more than one page draws: the day's timeline, unit lines, the +/- stepper. */
+import { esc, sym, hhmm, num } from "./ui.js";
 const C = window.Core;
 
-export function checkList(list) {
-  return `<ul>${list.map(([k, t]) => `<li class="ck"><span class="${k === "ok" ? "ok" : k === "warn" ? "amb" : "red"}" style="line-height:0">${ic(k === "ok" ? I.yes : k === "warn" ? I.warn : I.no)}</span><span><span class="vh">${k === "ok" ? "Fine: " : k === "warn" ? "Check: " : "Breaks a rule: "}</span>${esc(t)}</span></li>`).join("")}</ul>`;
-}
-export const dirMeta = (x) => `<span class="${cls(x.s)}">${esc(x.c)}</span>${x.from ? ", " + esc(x.from) : ""}, ${hhmm(x.at)}`;
 export const unitName = (u) => C.KIND[u.k].name;
 export const strength = (u) => num(C.KIND[u.k].per * u.n) + " " + C.KIND[u.k].what;
 export function unitRow(u, act, extra) {
@@ -37,4 +33,3 @@ export function timeline(d, now) {
   return `<section aria-label="Today" style="flex:none;height:112px;background:var(--b1);border-top:1px solid var(--ln);display:flex"><div style="flex:none;width:84px;border-right:1px solid var(--ln);padding:5px 0 0 12px;font-size:12px;line-height:1.35"><strong style="font-size:14px">Day ${d.day}</strong><div style="margin-top:22px;line-height:28px" class="red">Red</div><div style="line-height:28px" class="blu">Blue</div></div><div style="position:relative;flex:1;min-width:0;overflow:hidden"><div style="display:flex">${strip}</div><div style="position:relative;height:28px;border-top:1px solid var(--ln);padding-top:4px">${ev("r")}</div><div style="position:relative;height:28px;border-top:1px solid var(--ln);padding-top:4px">${ev("b")}</div><div aria-hidden="true" style="position:absolute;left:${pc(now)}%;top:0;height:44px;width:3px;background:var(--act)"></div></div></section>`;
 }
 export const stepper = (val, lessAct, moreAct, data, label, w) => `<div class="st"><button type="button" data-rep data-act="${lessAct}" ${data} aria-label="${esc(label)} down">−</button><span style="${w ? "min-width:" + w + "px" : ""}">${esc(val)}</span><button type="button" data-rep data-act="${moreAct}" ${data} aria-label="${esc(label)} up">+</button></div>`;
-export { plural };

@@ -4,7 +4,7 @@ The tracker for the Historical Special Operations Committee (HSOC) at KMIDS MUN 
 Static pages plus serverless functions in `api/`, on Vercel with a Neon Postgres database. PC only.
 
 - `index.html`: sign in. 30 public domain photographs from the war (`photos/`, sources in `js/photos.js`) change once a minute.
-- `app.html`: the operator console. Map, Directives, Forces, Combat, Rules, and Admin for administrators (`js/app.js`, `js/pages/`).
+- `app.html`: the operator console. Map, Forces, Combat, Rules, and Admin for administrators (`js/app.js`, `js/pages/`).
 - `viewer.html`: the two political meters and the turn, nothing else. For the projector and for Viewer accounts.
 - `core.js`: every game rule and every change to the game. The server runs it for each change; the pages load the same file for the rule checks.
 
@@ -15,7 +15,7 @@ Its game data in the database (keys without the `kw:` prefix) is left where it w
 | Level | Sees | Can do |
 |---|---|---|
 | Viewer | `viewer.html` only | Nothing. The server refuses the game itself to a Viewer (`/api/state` answers 403); `/api/viewer` gives only the meters and the turn. |
-| Operator | Everything but Admin | Runs the game: phases, units, directives, battles, meters. |
+| Operator | Everything but Admin | Runs the game: phases, units, battles, meters. |
 | Administrator | Everything | Also accounts, overrides that skip the rules, backup and restore, starting over. |
 
 Accounts saved as `chair` by the previous version sign in as Operators. Old `delegate` accounts cannot sign in.
@@ -36,13 +36,14 @@ nothing changed. The last 25 changes can be undone; undo keeps only what each ch
 means, so it is refused, not applied to someone else's work, when another chair has made a newer change. A page ignores an answer
 older than the game it already shows, and a button whose action is still on its way ignores more clicks (+/− steppers send a change
 the server adds, so every click counts).
-Before "Start the game over" or a restore, the server keeps a copy of the game under `kw:before-reset`.
+"Start the game over" and a restore keep the game they replace under `kw:before-reset`, the last 5, newest first (a game nobody has played is not kept).
 
 What the rules say, and where the draft is silent:
 - Tokens: 120 a side, refilled at the start of every Deliberation; unspent tokens are lost. Research adds a third of what was spent, rounded down, to every later Deliberation.
 - 10 units a side per turn when bought with tokens. Conscription (20 to 40 units, the entire cabinet) and character abilities are free and do not count toward the 10: the draft is silent, and the owner confirmed this on 22 December 2026. "Set-up" is free placement for the starting positions.
-- Press releases: 3 per side per Deliberation, counted when a press release directive is approved.
-- Espionage sent as a personal directive is flagged to refuse. Conscription without the entire cabinet, or outside 20 to 40, likewise.
+- Directives are collected with a Google Form, outside this site. The chairs check them against the rules themselves (espionage as a cabinet directive, the entire cabinet for conscription, 3 press releases per side per Deliberation) and enter the results here: units on Forces and the map, the meter from the top bar.
+- Tokens spent during Initial Deliberation are not given back: they count against Deliberation 1, and so do those units against its 10.
+- Phase changes must be at least 1.5 seconds apart, so a second click cannot skip a phase.
 - Combat: the draft has no attack or defence numbers, so the chair sets the losses and the result. Closing a battle takes the losses off the map and moves the meters.
 - Political meter: starts at 80%. Below 15% a red banner warns that the government may collapse.
 - Starting forces and characters are not in the draft: nothing is placed until the chairs set it up.

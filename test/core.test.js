@@ -1,7 +1,8 @@
 "use strict";
 /* node --test test/  : the game rules in core.js */
 const test = require("node:test"), assert = require("node:assert/strict"), C = require("../core.js");
-const ctx = (o) => Object.assign({ u: "op", now: 1000, admin: false }, o || {});
+let clock = 1000;
+const ctx = (o) => Object.assign({ u: "op", now: (clock += 5000), admin: false }, o || {});
 const run = (d, a, o) => C.apply(d, a, ctx(o));
 const bad = (d, a, code, o) => assert.throws(() => run(d, a, o), (e) => e.error === code);
 
@@ -40,26 +41,6 @@ test("raising: 10 unit limit, tokens, research and militia training", () => {
   const ships = d.units.filter((u) => u.c === "Japan");
   assert.equal(ships.find((u) => u.k === "light").n, 3, "the same kind joins the stack already there");
   assert.ok(C.km([ships[0].lon, ships[0].lat], [ships[1].lon, ships[1].lat]) > 30, "different kinds do not sit on top of each other");
-});
-test("directive checks follow the rules", () => {
-  const d = run(C.initial(0), { op: "phase.next", to: "dp" });
-  const esp = C.checks(d, { s: "r", type: "personal", cat: "espionage" });
-  assert.equal(C.bestVerdict(esp), "no");
-  assert.equal(C.bestVerdict(C.checks(d, { s: "r", type: "cabinet", cat: "espionage" })), "ok");
-  assert.equal(C.bestVerdict(C.checks(d, { s: "r", type: "cabinet", cat: "conscription", n: 30, all: false })), "no");
-  assert.equal(C.bestVerdict(C.checks(d, { s: "r", type: "cabinet", cat: "conscription", n: 30, all: true })), "ok");
-  assert.equal(C.bestVerdict(C.checks(d, { s: "r", type: "cabinet", cat: "conscription", n: 41, all: true })), "no");
-});
-test("press releases count, decisions move the meter, and undo puts it all back", () => {
-  let d = run(C.initial(0), { op: "phase.next", to: "dp" });
-  d = run(d, { op: "dir.add", c: "United States", type: "cabinet", cat: "press", title: "Inchon will hold" });
-  const id = d.dirs[0].id;
-  d = run(d, { op: "dir.decide", id, v: "ok", meter: { b: 3, r: -2 } });
-  assert.equal(d.press.b, 1); assert.equal(d.meter.b, 83); assert.equal(d.meter.r, 78); assert.equal(d.dirs[0].st, "ok");
-  bad(d, { op: "dir.decide", id, v: "no" }, "decided");
-  d = run(d, { op: "undo" });
-  assert.equal(d.press.b, 0); assert.equal(d.meter.b, 80); assert.equal(d.dirs[0].st, "wait"); assert.match(d.log[0].x, /^Undid/);
-  d = run(d, { op: "undo" }); assert.equal(d.dirs.length, 0);
 });
 test("units move, split, merge; anti-aircraft cannot move", () => {
   let d = run(C.initial(0), { op: "raise", c: "North Korea", items: { infantry: 4, aa: 1 }, mode: "setup" });
@@ -112,7 +93,7 @@ test("bad input is refused, never stored", () => {
   const d = C.initial(0);
   bad(d, { op: "nope" }, "op"); bad(d, { op: "__proto__" }, "op"); bad(d, { op: "raise", c: "Narnia" }, "country");
   bad(d, { op: "raise", c: "China", items: { __proto__: 1, constructor: 2 } }, "kind");
-  bad(d, { op: "dir.add", c: "China", title: "   " }, "title");
+  bad(d, { op: "dir.add", c: "China", title: "No such thing any more" }, "op");
   bad(d, { op: "front.set", pts: [[1, 2]] }, "front");
 });
 
@@ -193,15 +174,44 @@ test("each kind has its own staging spot", () => {
   const spots = Object.keys(C.KIND).filter((k) => C.KIND[k].dom !== "sea").map((k) => C.stagingSpot("South Korea", k));
   for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) assert.ok(C.km(spots[i], spots[j]) > 30);
 });
-test("pausing, extra time, meter changes, directive edits and removal", () => {
+test("pausing, extra time and meter changes", () => {
   let d = run(C.initial(0), { op: "phase.pause" }, { now: 60000 });
   assert.equal(C.remaining(d, 600000), 40 * 60 - 60, "the clock stops while paused");
   d = run(d, { op: "phase.pause" }, { now: 120000 });
   assert.equal(C.remaining(d, 120000), 40 * 60 - 60, "and restarts where it stopped");
   d = run(d, { op: "phase.time", add: 300 }); assert.equal(d.len, 45 * 60);
   d = run(d, { op: "meter.adjust", s: "r", d: -90 }); assert.equal(d.meter.r, 0, "the meter stops at 0");
-  d = run(d, { op: "dir.add", c: "Japan", title: "Typo" });
-  const id = d.dirs[0].id;
-  d = run(d, { op: "dir.edit", id, title: "Fixed" }); assert.equal(d.dirs[0].title, "Fixed");
-  d = run(d, { op: "dir.remove", id }); assert.equal(d.dirs.length, 0);
+});
+
+test("a second click cannot skip a phase", () => {
+  let d = run(C.initial(0), { op: "phase.next", to: "dp" }, { now: 10000 });
+  bad(d, { op: "phase.next", to: "rp" }, "too-soon", { now: 10400 });
+  d = run(d, { op: "phase.next", to: "rp" }, { now: 12000 });
+  bad(d, { op: "phase.next", to: "cp" }, "too-soon", { now: 12150 });
+  d = run(d, { op: "undo" }, { now: 12200 });
+  assert.equal(d.ph, "dp");
+  d = run(d, { op: "phase.next", to: "rp" }, { now: 12300 });
+  assert.equal(d.ph, "rp", "after an undo the phase can be started again at once");
+});
+test("what is spent during Initial Deliberation stays spent in Deliberation 1", () => {
+  let d = run(C.initial(0), { op: "raise", c: "South Korea", items: { infantry: 10 }, rd: 30 });
+  assert.equal(d.tok.b, 50);
+  d = run(d, { op: "phase.next", to: "dp" });
+  assert.equal(d.tok.b, 60, "not given back, plus the research bonus"); assert.equal(d.tok.r, 120); assert.equal(d.raised.b, 10);
+  bad(d, { op: "raise", c: "South Korea", items: { infantry: 1 } }, "limit");
+  d = run(d, { op: "phase.next", to: "rp" }); d = run(d, { op: "phase.next", to: "dp" });
+  assert.equal(d.tok.b, 130); assert.equal(d.raised.b, 0);
+});
+test("a game saved with directives still loads, undoes and restores", () => {
+  let d = run(C.initial(0), { op: "meter.adjust", s: "r", d: -5 });
+  const old = JSON.parse(JSON.stringify(d));
+  old.dirs = [{ id: "d9", title: "Old directive" }]; old.press = { r: 1, b: 0 };
+  old.undo.unshift({ k: "x99", op: "dir.add", id: null, t: 1, by: "op", s: "r", x: "Directive in from China: Old", p: { dirs: { items: [], order: [] } } });
+  assert.equal(C.lastUndo(old).op, "meter.adjust", "Undo passes over directive steps");
+  const u = run(old, { op: "undo" });
+  assert.equal(u.meter.r, 80);
+  assert.deepEqual(u.dirs, old.dirs, "old directive records are left alone in the live game");
+  const r = run(d, { op: "admin.restore", doc: old }, { admin: true });
+  assert.equal("dirs" in r, false); assert.equal("press" in r, false); assert.equal(r.meter.r, 75);
+  assert.ok(!("dirs" in C.initial(0)) && !("press" in C.initial(0)));
 });

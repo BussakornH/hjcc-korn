@@ -1,5 +1,5 @@
 /* SENTINEL Korean War: the game rules and every change to the game, in one place.
-   The server runs apply() for every change and stores the result; the pages load the same file to show the same rule checks.
+   The server runs apply() for every change and stores the result; the pages load the same file for the same numbers and names.
    Numbers come from the draft HSOC Rules of Procedure (KMIDS MUN III). Where the draft says nothing, the chairs decide. */
 (function (root, make) {
   if (typeof module === "object" && module.exports) module.exports = make();
@@ -44,13 +44,9 @@
     rp: { name: "Reaction", short: "Reaction", min: 5, max: 10 },
     cp: { name: "Concluding", short: "Concluding", min: 10, max: 15 }
   };
-  const TOKENS = 120, UNIT_LIMIT = 10, PRESS_LIMIT = 3, METER_START = 80, COLLAPSE = 15;
+  const TOKENS = 120, UNIT_LIMIT = 10, METER_START = 80, COLLAPSE = 15;
   const CONSCRIPT_MIN = 20, CONSCRIPT_MAX = 40;
-  const CATS = {
-    move: "Move units", raise: "Raise units", conscription: "Conscription", press: "Press release", propaganda: "Propaganda",
-    research: "Research", espionage: "Espionage", sabotage: "Sabotage", assassination: "Assassination", diplomacy: "Diplomacy", ability: "Character ability", other: "Other"
-  };
-  const VERDICT = { ok: "Approved", chg: "Approved with changes", no: "Refused" };
+  const PHASE_GAP = 1500;   /* ms between two phase changes */
   /* Places used to describe where a unit is. big: shown on the map at every zoom. */
   const CITIES = [
     ["Seoul", 126.98, 37.57, 1], ["Pyongyang", 125.75, 39.02, 1], ["Busan", 129.08, 35.18, 1], ["Hungnam", 127.62, 39.83, 1], ["Daejeon", 127.38, 36.35, 1],
@@ -89,8 +85,8 @@
       v: 1, seq: 1, day: 1, ph: "idp", turn: 0, at: now, len: PHASE.idp.max * 60, paused: null,
       hist: [{ ph: "idp", turn: 0, day: 1, at: now }],
       meter: { r: METER_START, b: METER_START }, tok: { r: TOKENS, b: TOKENS }, inc: { r: TOKENS, b: TOKENS },
-      raised: { r: 0, b: 0 }, press: { r: 0, b: 0 }, spent: { r: 0, b: 0 },
-      units: [], front: FRONT_START.map((p) => p.slice()), dirs: [], battles: [], log: [], undo: []
+      raised: { r: 0, b: 0 }, spent: { r: 0, b: 0 },
+      units: [], front: FRONT_START.map((p) => p.slice()), battles: [], log: [], undo: []
     };
   }
   const phaseName = (d) => (d.ph === "dp" || d.ph === "rp" ? PHASE[d.ph].name + " " + d.turn : PHASE[d.ph].name);
@@ -105,35 +101,6 @@
     const ran = ((d.paused || now) - d.at) / 1000;
     return Math.round(d.len - ran);
   }
-
-  /* ---------- rule checks for a directive: [kind, text], kind is ok | warn | no ---------- */
-  function checks(d, x) {
-    const out = [], who = SIDES[x.s] ? SIDES[x.s].name : "";
-    out.push(["ok", x.type === "cabinet" ? "Sent as a cabinet directive." : "Sent as a personal directive."]);
-    if (x.cat === "espionage") out.push(x.type === "cabinet" ? ["ok", "Espionage sent by the whole cabinet, as the rules ask."] : ["no", "Espionage has to be a cabinet directive. The rules say to refuse it."]);
-    if (x.cat === "conscription") {
-      if (x.type !== "cabinet") out.push(["no", "Conscription has to come from the whole cabinet."]);
-      out.push(x.all ? ["ok", "The entire cabinet agreed."] : ["no", "The entire cabinet has to agree to conscription."]);
-      const n = Number(x.n) || 0;
-      out.push(n >= CONSCRIPT_MIN && n <= CONSCRIPT_MAX ? ["ok", n + " units is inside the 20 to 40 the rules allow."] : ["no", "Conscription raises 20 to 40 units. This asks for " + n + "."]);
-    }
-    if (x.cat === "press") {
-      const used = (d.press && d.press[x.s]) || 0;
-      out.push(used < PRESS_LIMIT ? ["ok", who + " has used " + used + " of 3 press releases this Deliberation."] : ["warn", who + " has used all 3 press releases this Deliberation. Only a chair can allow another."]);
-    }
-    if (x.cat === "raise") {
-      const left = UNIT_LIMIT - ((d.raised && d.raised[x.s]) || 0);
-      out.push(left > 0 ? ["ok", who + " can raise " + left + " more " + (left === 1 ? "unit" : "units") + " this turn, " + d.tok[x.s] + " tokens left."] : ["warn", who + " has raised 10 units this turn. Only character abilities can add more."]);
-    }
-    if (x.cat === "research") out.push(["ok", "Every 3 tokens spent adds 1 token to each later Deliberation."]);
-    if (x.cat === "assassination") out.push(["warn", "Assassination can target one person, never a whole cabinet."]);
-    if (x.cat === "sabotage") out.push(["warn", "The draft rules do not finish Sabotage, so the chair decides what it does."]);
-    if (x.ab) out.push(["ok", "Names the character ability it uses."]);
-    if (x.type === "personal" && d.meter[x.s] < 40) out.push(["warn", who + " political meter is at " + d.meter[x.s] + "%. A low meter can hold back personal directives."]);
-    if (d.ph !== "dp") out.push(["warn", "Directives are written during Deliberation. It is " + phaseName(d) + " now."]);
-    return out;
-  }
-  const bestVerdict = (list) => (list.some((c) => c[0] === "no") ? "no" : "ok");
 
   /* ---------- changes ---------- */
   const nextId = (d, p) => p + d.seq++;
@@ -156,7 +123,11 @@
     d.ph = ph; d.at = ctx.now; d.paused = null; d.len = PHASE[ph].max * 60;
     if (ph === "dp") {
       d.turn += 1;
-      ["r", "b"].forEach((s) => { d.tok[s] = d.inc[s]; d.raised[s] = 0; d.press[s] = 0; d.spent[s] = 0; });
+      ["r", "b"].forEach((s) => {
+        /* tokens refill after a Deliberation, so what was spent during Initial Deliberation counts against Deliberation 1 */
+        if (d.turn === 1) d.tok[s] = Math.max(0, d.inc[s] - d.spent[s]);
+        else { d.tok[s] = d.inc[s]; d.raised[s] = 0; d.spent[s] = 0; }
+      });
     }
     d.hist.push({ ph, turn: d.turn, day: d.day, at: ctx.now });
     if (d.hist.length > 200) d.hist.splice(0, d.hist.length - 200);
@@ -166,9 +137,11 @@
     "phase.next"(d, a, ctx) {
       const to = String(a.to || ""), ok = nextSteps(d).some((n) => n.to === to);
       if (!ok) throw err("phase");
+      const last = d.hist[d.hist.length - 1];
+      if (d.hist.length > 1 && ctx.now - last.at < PHASE_GAP) throw err("too-soon");
       if (to === "day") { d.day += 1; startPhase(d, "dp", ctx); return "Day " + d.day + " started"; }
       startPhase(d, to, ctx);
-      return phaseName(d) + " started" + (to === "dp" ? ". Both sides back to their full tokens" : "");
+      return phaseName(d) + " started" + (to === "dp" && d.turn > 1 ? ". Both sides back to their full tokens" : "");
     },
     "phase.time"(d, a, ctx) {
       const add = int(a.add, -3600, 3600);
@@ -259,43 +232,6 @@
       d.front = a.pts.map((p) => coord(p && p[0], p && p[1]));
       return { s: "", x: "Front line redrawn" };
     },
-    "dir.add"(d, a, ctx) {
-      const c = String(a.c || ""); if (!own(COUNTRY, c)) throw err("country");
-      const type = a.type === "personal" ? "personal" : "cabinet", cat = own(CATS, a.cat) ? a.cat : "other";
-      const title = text(a.title, 120), body = text(a.text, 4000);
-      if (!title) throw err("title");
-      const x = { id: nextId(d, "d"), s: COUNTRY[c].s, c, from: text(a.from, 80), type, cat, title, text: body, at: ctx.now, turn: d.turn, st: "wait" };
-      if (cat === "conscription") { x.n = int(a.n || 0, 0, 999); x.all = !!a.all; }
-      if (a.ab) x.ab = true;
-      d.dirs.unshift(x);
-      ctx.made = x.id;
-      return { s: x.s, x: "Directive in from " + c + ": " + title };
-    },
-    "dir.decide"(d, a, ctx) {
-      const x = d.dirs.find((q) => q.id === a.id); if (!x) throw err("directive");
-      if (x.st !== "wait") throw err("decided");
-      const v = String(a.v || ""); if (!own(VERDICT, v)) throw err("verdict");
-      x.st = v; x.reply = text(a.reply, 2000); x.by = ctx.u; x.dt = ctx.now;
-      const parts = [];
-      ["r", "b"].forEach((s) => {
-        const by = int((a.meter && a.meter[s]) || 0, -100, 100);
-        if (by) { d.meter[s] = Math.max(0, Math.min(100, d.meter[s] + by)); parts.push(SIDES[s].name + " meter " + (by > 0 ? "up " : "down ") + Math.abs(by)); }
-      });
-      if (v !== "no" && x.cat === "press") d.press[x.s] += 1;
-      return { s: x.s, x: x.c + ": " + x.title + ", " + VERDICT[v].toLowerCase() + (parts.length ? ". " + parts.join(", ") : "") };
-    },
-    "dir.edit"(d, a, ctx) {
-      const x = d.dirs.find((q) => q.id === a.id); if (!x) throw err("directive");
-      if (x.st !== "wait") throw err("decided");
-      if (a.title != null) { const t = text(a.title, 120); if (!t) throw err("title"); x.title = t; }
-      if (a.text != null) x.text = text(a.text, 4000);
-      return { s: x.s, x: "Directive changed: " + x.title };
-    },
-    "dir.remove"(d, a, ctx) {
-      const x = d.dirs.find((q) => q.id === a.id); if (!x) throw err("directive");
-      d.dirs = d.dirs.filter((q) => q !== x);
-      return { s: x.s, x: "Directive removed: " + x.title };
-    },
     "battle.open"(d, a, ctx) {
       const ids = Array.isArray(a.units) ? a.units.slice(0, 40) : [];
       if (!ids.length) throw err("units");
@@ -359,7 +295,7 @@
   };
 
   /* Undo keeps only what an action changed: whole values for plain fields, and for lists of records only the records it touched. */
-  const LISTS = { units: 1, dirs: 1, battles: 1 }, SKIP = { v: 1, seq: 1, log: 1, undo: 1 };
+  const LISTS = { units: 1, battles: 1 }, SKIP = { v: 1, seq: 1, log: 1, undo: 1 };
   const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
   function diff(a, b) {
     const p = {};
@@ -386,11 +322,16 @@
     });
   }
 
+  /* the change the Undo button means. Games saved before directives were removed can still hold directive steps: those are passed over. */
+  const undoable = (x) => !/^dir\./.test(x.op);
+  const lastUndo = (d) => (d.undo || []).find(undoable);
+
   /* apply(doc, action, ctx) -> new doc. ctx: { u: username, now: ms, admin: bool }. Throws { status, error } when the action breaks a rule. */
   function apply(doc, a, ctx) {
     a = a && typeof a === "object" ? a : {};
     const d = JSON.parse(JSON.stringify(doc));
     if (a.op === "undo") {
+      d.undo = d.undo.filter(undoable);
       if (!d.undo.length) throw err("nothing");
       if (a.k != null && d.undo[0].k !== a.k) throw err("undo-moved");
       const last = d.undo.shift();
@@ -402,7 +343,7 @@
       if (!ctx.admin) throw Object.assign(new Error("forbidden"), { status: 403, error: "forbidden" });
       let n;
       if (a.op === "admin.reset") n = initial(ctx.now);
-      else { n = a.doc; if (!valid(n)) throw err("backup"); n = JSON.parse(JSON.stringify(n)); n.undo = []; n.seq = Math.max(whole(n.seq, 1, 1e9) ? n.seq : 1, nextSeq(n)); }
+      else { n = a.doc; if (!valid(n)) throw err("backup"); n = JSON.parse(JSON.stringify(n)); n.undo = []; delete n.dirs; delete n.press; n.seq = Math.max(whole(n.seq, 1, 1e9) ? n.seq : 1, nextSeq(n)); }
       n.v = d.v + 1;
       addLog(n, ctx, "", a.op === "admin.reset" ? "Game started over" : "Game restored from a backup");
       return n;
@@ -429,23 +370,22 @@
   const str = (v, max) => typeof v === "string" && v.length <= max;
   function valid(n) {
     if (!obj(n) || !own(PHASE, n.ph) || !whole(n.day, 1, 99) || !whole(n.turn, 0, 999) || !num(n.at, 0, 1e15) || !whole(n.len, 0, 1e6)) return false;
-    if (!sides(n.meter, 0, 100) || !sides(n.tok, 0, 99999) || !sides(n.inc, 0, 99999) || !sides(n.raised, 0, 9999) || !sides(n.press, 0, 999)) return false;
+    if (!sides(n.meter, 0, 100) || !sides(n.tok, 0, 99999) || !sides(n.inc, 0, 99999) || !sides(n.raised, 0, 9999)) return false;
     if (n.spent != null && !sides(n.spent, 0, 99999)) return false;
     if (n.paused != null && !num(n.paused, 0, 1e15)) return false;
     const list = (v, max, ok) => Array.isArray(v) && v.length <= max && v.every((x) => obj(x) && ok(x));
     return list(n.units, 5000, (u) => ID.test(u.id) && (u.s === "r" || u.s === "b") && own(COUNTRY, u.c) && own(KIND, u.k) && whole(u.n, 1, 99999) && num(u.lon, MAP.lon0 - 1, MAP.lon1 + 1) && num(u.lat, MAP.lat0 - 1, MAP.lat1 + 1)) &&
-      list(n.dirs, 5000, (x) => ID.test(x.id) && (x.s === "r" || x.s === "b") && own(COUNTRY, x.c) && own(CATS, x.cat) && (x.type === "cabinet" || x.type === "personal") && ["wait", "ok", "chg", "no"].includes(x.st) && str(x.title, 200) && str(x.text || "", 8000) && num(x.at, 0, 1e15)) &&
       list(n.battles, 2000, (b) => ID.test(b.id) && (b.att === "r" || b.att === "b") && str(b.place, 80) && Array.isArray(b.u) && b.u.every((q) => obj(q) && ID.test(q.id) && whole(q.x || 0, 0, 99999) && (q.k == null || own(KIND, q.k))) && whole(b.mr, -100, 100) && whole(b.mb, -100, 100)) &&
       Array.isArray(n.front) && n.front.length >= 2 && n.front.length <= 60 && n.front.every((p) => Array.isArray(p) && num(p[0], MAP.lon0, MAP.lon1) && num(p[1], MAP.lat0, MAP.lat1)) &&
       list(n.log, 5000, (l) => num(l.t, 0, 1e15) && str(l.x, 10000)) && list(n.hist, 1000, (h) => own(PHASE, h.ph) && num(h.at, 0, 1e15));
   }
   /* the next free number for new ids, so restored records keep unique ids */
-  const nextSeq = (n) => 1 + Math.max(0, ...["units", "dirs", "battles"].flatMap((k) => n[k].map((o) => +o.id.slice(1))), ...(n.undo || []).map((x) => (x && typeof x.k === "string" ? +x.k.slice(1) || 0 : 0)));
+  const nextSeq = (n) => 1 + Math.max(0, ...["units", "battles"].flatMap((k) => n[k].map((o) => +o.id.slice(1))), ...(n.undo || []).map((x) => (x && typeof x.k === "string" ? +x.k.slice(1) || 0 : 0)));
   /* what a Viewer account may see */
   function viewerOf(d, now) {
     return { v: d.v, day: d.day, ph: d.ph, turn: d.turn, phase: phaseName(d), meter: d.meter, left: remaining(d, now), len: d.len, paused: !!d.paused, hist: d.hist.filter((h) => h.day === d.day).map((h) => ({ ph: h.ph, turn: h.turn })), now };
   }
 
-  return { SIDES, COUNTRY, KIND, PHASE, CATS, VERDICT, CITIES, MAP, TOKENS, UNIT_LIMIT, PRESS_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
-    initial, apply, checks, bestVerdict, stagingSpot, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid };
+  return { SIDES, COUNTRY, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
+    initial, apply, lastUndo, stagingSpot, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid };
 });
