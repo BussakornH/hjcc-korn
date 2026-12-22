@@ -1,6 +1,6 @@
 /* Combat page. Pattern: split pane. Tick who fights on each side, set the conditions, and the estimate shows what one round would do.
    The site works out the numbers; a chair applies them, decides who won, and closes the battle, which moves the political meters. */
-import { esc, ic, I, cls, fill, toast, sym, hhmm, plural } from "../ui.js";
+import { esc, ic, I, cls, fill, toast, sym, hhmm } from "../ui.js";
 import { createMap } from "../map.js";
 import { stepper, spot, cutNote, hpBar } from "../parts.js";
 import { landAt, landText } from "../ground.js";
@@ -74,15 +74,13 @@ ${guns ? `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:
 <div class="pad"><label for="note" style="display:block;font-weight:700;margin-bottom:8px">Announcement for the Reaction phase</label><textarea rows="4" class="in" style="resize:none;min-height:96px" data-k="note" id="note" maxlength="2000" placeholder="What both sides hear when the result is read out">${esc(ctx.u.note != null && ctx.u.noteFor === b.id ? ctx.u.note : b.note)}</textarea></div></div>
 <div class="ft" style="flex-direction:column"><button type="button" class="bt ${b.res ? "go" : ""}" aria-disabled="${!b.res}" data-act="cbt.close">Close this battle</button><p class="hint">${b.res ? "Takes destroyed units off the map and moves the meters." : "Pick a result first."}</p></div>`;
 }
-function listing(ctx, b) {
-  const d = ctx.doc;
-  return `<div class="hd"><h1>Battles</h1></div><div class="sc">${d.battles.length ? d.battles.map((x) => `<button type="button" class="row" aria-pressed="${b && x.id === b.id}" data-act="cbt.open" data-id="${esc(x.id)}" style="min-height:64px"><span class="t"><span style="display:block">Near ${esc(x.place)}</span><span class="meta" style="display:block"><span class="${cls(x.att)}">${x.att === "r" ? "Pact" : "UN"}</span> attacking, turn ${x.turn}${(x.r || []).length ? ", " + plural(x.r.length, "round") : ""}</span></span>${x.open ? '<strong class="amb">Open</strong>' : '<span class="mut">Closed</span>'}</button>`).join("") : `<p class="empty">None yet.</p>`}</div><div class="ft" style="flex-direction:column"><a class="bt" href="#forces?both">New battle from the lists</a><a class="bt" href="#map">New battle on the map</a></div>`;
-}
+/* only when there is a choice to make: which battle the page shows */
+const picker = (ctx, b) => (ctx.doc.battles.length < 2 ? "" : `<select class="in" id="cbtP" aria-label="Battle to show" data-change="cbt.pick">${ctx.doc.battles.map((x) => `<option value="${esc(x.id)}"${x.id === b.id ? " selected" : ""}>Near ${esc(x.place)}, turn ${x.turn}, ${x.open ? "open" : "closed"}</option>`).join("")}</select>`);
 export default {
   title: "Combat",
   mount(el, ctx) {
     const q = location.hash.split("?")[1]; if (q) ctx.u.cur = q;
-    el.innerHTML = `<div style="flex:1;min-height:0;display:flex"><section class="pan l" id="cL" style="width:232px" aria-label="Battles"></section><main style="flex:1;min-width:0;display:flex;flex-direction:column"><div id="cMap" style="flex:none;height:190px;border-bottom:1px solid var(--ln)"></div><div id="cM" style="flex:1;min-height:0;display:flex;flex-direction:column"></div></main><section class="pan r" id="cR" style="width:328px" aria-label="Conditions and result"></section></div>`;
+    el.innerHTML = `<div style="flex:1;min-height:0;display:flex"><main style="flex:1;min-width:0;display:flex;flex-direction:column"><h1 class="vh">Combat</h1><div style="flex:none;position:relative"><div id="cMap" style="height:190px;border-bottom:1px solid var(--ln)"></div><div id="cP" style="position:absolute;top:12px;left:12px;z-index:5"></div></div><div id="cM" style="flex:1;min-height:0;display:flex;flex-direction:column"></div></main><section class="pan r" id="cR" style="width:328px" aria-label="Conditions and result"></section></div>`;
     /* while a slider moves only the estimate follows; the change is saved when it is let go */
     el.firstElementChild.addEventListener("input", (e) => {
       const k = e.target.dataset.slide, b = battle(ctx); if (!k || !b) return;
@@ -94,7 +92,7 @@ export default {
   },
   update(ctx) {
     const b = battle(ctx), u = ctx.u;
-    fill(document.getElementById("cL"), listing(ctx, b));
+    fill(document.getElementById("cP"), picker(ctx, b));
     fill(document.getElementById("cM"), mid(ctx, b));
     fill(document.getElementById("cR"), side(ctx, b));
     const ins = new Set(b ? b.u.map((q) => q.id) : []), pts = b ? b.u.map((q) => live(ctx, q)).filter((v) => v && v.lon != null) : [];
@@ -107,11 +105,11 @@ export default {
   unmount() { if (map) map.destroy(); map = null; },
   noteFor: (ctx) => { const b = battle(ctx); return b ? b.id : null; },
   change: {
+    "cbt.pick": (f, ctx) => { Object.assign(ctx.u, { cur: f.value, note: null, all: null, slide: null }); ctx.redraw(); },
     "cbt.slide": async (f, ctx) => { const b = battle(ctx), k = f.dataset.slide; await ctx.act({ op: "battle.set", id: b.id, o: { [k]: +f.value } }); ctx.u.slide = null; ctx.redraw(); },
     "cbt.far": (f, ctx) => ctx.act({ op: "battle.set", id: battle(ctx).id, o: { far: f.checked } })
   },
   click: {
-    "cbt.open": (b, ctx) => { Object.assign(ctx.u, { cur: b.dataset.id, note: null, all: null, slide: null }); ctx.redraw(); },
     "cbt.tick": (b, ctx) => { const x = battle(ctx), id = b.dataset.id; return ctx.act({ op: "battle.set", id: x.id, [b.getAttribute("aria-checked") === "true" ? "drop" : "add"]: id }); },
     "cbt.all": (b, ctx) => { const a = ctx.u.all = ctx.u.all || {}; a[b.dataset.s] = !a[b.dataset.s]; ctx.redraw(); },
     "cbt.work": (b, ctx) => { ctx.u.work = !ctx.u.work; ctx.redraw(); },
