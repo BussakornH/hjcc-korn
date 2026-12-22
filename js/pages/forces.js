@@ -11,7 +11,8 @@ const MODE_NOTE = {
 };
 function order(ctx) {
   const u = ctx.u, d = ctx.doc, side = u.side || "r", c = C.SIDES[side].countries[u.cab || 0], mode = u.mode || "buy", q = u.q || {};
-  const count = Object.values(q).reduce((a, b) => a + b, 0), militia = d.units.filter((x) => x.c === c && x.k === "militia").reduce((t, x) => t + x.n, 0);
+  const stacks = d.units.filter((x) => x.c === c && x.k === "militia"), from = stacks.find((x) => x.id === u.cvFrom) || stacks[0];
+  const count = Object.values(q).reduce((a, b) => a + b, 0), militia = from ? from.n : 0;
   const rd = mode === "buy" ? u.rd || 0 : 0, cv = mode === "buy" ? Math.min(u.cv || 0, militia) : 0;
   const cost = Object.keys(q).reduce((a, k) => a + q[k] * C.KIND[k].cost, 0), total = mode === "buy" ? cost + rd + cv * 2 : 0;
   const tok = d.tok[side], had = d.raised[side], after = tok - total;
@@ -19,7 +20,7 @@ function order(ctx) {
   if (mode === "buy" && after < 0) problem = "That is " + -after + " tokens more than the " + C.SIDES[side].name + " side has. Take something off.";
   else if (mode === "buy" && had + count > C.UNIT_LIMIT) problem = "Only 10 units can be raised a turn. Take " + (had + count - C.UNIT_LIMIT) + " off, or use conscription or a character ability.";
   else if (mode === "conscription" && count && (count < C.CONSCRIPT_MIN || count > C.CONSCRIPT_MAX)) problem = "Conscription raises 20 to 40 units. This order has " + count + ".";
-  return { side, c, mode, q, count, militia, rd, cv, cost, total, tok, had, after, problem, any: count + rd + cv > 0 };
+  return { side, c, mode, q, count, militia, stacks, from, rd, cv, cost, total, tok, had, after, problem, any: count + rd + cv > 0 };
 }
 function table(ctx, o) {
   const d = ctx.doc, have = (k) => d.units.filter((x) => x.c === o.c && x.k === k).reduce((t, x) => t + x.n, 0);
@@ -39,11 +40,13 @@ ${o.mode === "buy" ? `<div class="pad"><div style="display:flex;justify-content:
 <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:8px" aria-hidden="true">${slots.map((c) => `<span style="height:12px;background:var(${c})"></span>`).join("")}</div></div>
 <h3 class="sub" style="border-top:1px solid var(--ln)">Other ways to spend</h3>
 <div class="pad" style="border-bottom:1px solid var(--ln)"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>Research</span>${stepper(o.rd, "frc.rdless", "frc.rdmore", "", "Tokens on research, in threes")}</div><p class="meta" style="margin-top:6px">${o.rd ? "Adds " + plural(Math.floor(o.rd / 3), "token") + " to every Deliberation after this one." : "Every 3 tokens spent adds 1 token to every later Deliberation."}</p></div>
-<div class="pad"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>Train militia into infantry</span>${stepper(o.cv, "frc.cvless", "frc.cvmore", "", "Militia to train")}</div><p class="meta" style="margin-top:6px">2 tokens each. ${plural(o.militia, "militia unit")} in the field.</p></div>`
+<div class="pad"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>Train militia into infantry</span>${stepper(o.cv, "frc.cvless", "frc.cvmore", "", "Militia to train")}</div>
+${o.stacks.length > 1 ? `<label class="fld" style="margin:10px 0 0"><span class="meta" style="font-weight:400">Which militia</span><select id="cvFrom" class="in" data-k="cvFrom" data-live>${o.stacks.map((x) => `<option value="${esc(x.id)}"${o.from && x.id === o.from.id ? " selected" : ""}>${x.n} at ${esc(C.where(x.lon, x.lat).replace(/^At /, ""))}</option>`).join("")}</select></label>` : ""}
+<p class="meta" style="margin-top:6px">2 tokens each. They become infantry where they stand. ${o.stacks.length ? (o.stacks.length > 1 ? "" : plural(o.militia, "militia unit") + " " + esc(C.where(o.from.lon, o.from.lat).replace(/^At/, "at"))) : "No militia in the field."}</p></div>`
     : `<div class="pad"><div style="display:flex;justify-content:space-between;align-items:baseline"><span>Units in this order</span><strong class="num" style="font-size:32px;line-height:1.1">${o.count}</strong></div>${o.mode === "conscription" ? `<p class="meta" style="margin-top:6px">Needs 20 to 40.</p>` : ""}</div>`}
 ${o.problem ? `<p role="alert" class="red pad">${esc(o.problem)}</p>` : ""}
 <p class="pad hint">New units appear at ${esc(C.COUNTRY[o.c].at)}, ships just off the coast. Move them on the map.</p></div>
-<div class="ft" style="flex-direction:column"><button type="button" class="bt ${o.any && !o.problem ? "go" : ""}" aria-disabled="${!o.any || !!o.problem}" data-act="frc.commit">${esc(label)}</button>${u.done ? `<div role="status" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="ok">${esc(u.done)}</span><button type="button" class="bt sm" data-act="top.undo">Undo</button></div>` : ""}</div>`;
+<div class="ft" style="flex-direction:column"><button type="button" class="bt ${o.any && !o.problem ? "go" : ""}" aria-disabled="${!o.any || !!o.problem}" data-act="frc.commit">${esc(label)}</button>${u.done ? `<div role="status" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="ok">${esc(u.done)}</span><button type="button" class="bt sm" data-act="frc.undo">Undo</button></div>` : ""}</div>`;
 }
 export default {
   title: "Forces",
@@ -60,7 +63,7 @@ export default {
   },
   click: {
     "frc.side": (b, ctx) => { Object.assign(ctx.u, { side: b.dataset.s, cab: 0, q: {}, rd: 0, cv: 0, done: "" }); ctx.redraw(); },
-    "frc.cab": (b, ctx) => { Object.assign(ctx.u, { cab: +b.dataset.i, q: {}, cv: 0, done: "" }); ctx.redraw(); },
+    "frc.cab": (b, ctx) => { Object.assign(ctx.u, { cab: +b.dataset.i, q: {}, cv: 0, cvFrom: null, done: "" }); ctx.redraw(); },
     "frc.mode": (b, ctx) => { Object.assign(ctx.u, { mode: b.dataset.m, done: "" }); ctx.redraw(); },
     "frc.less": (b, ctx) => { const q = ctx.u.q = ctx.u.q || {}, k = b.dataset.k; q[k] = Math.max(0, (q[k] || 0) - 1); ctx.u.done = ""; ctx.redraw(); },
     "frc.more": (b, ctx) => { const q = ctx.u.q = ctx.u.q || {}, k = b.dataset.k; q[k] = (q[k] || 0) + 1; ctx.u.done = ""; ctx.redraw(); },
@@ -68,10 +71,15 @@ export default {
     "frc.rdmore": (b, ctx) => { ctx.u.rd = (ctx.u.rd || 0) + 3; ctx.redraw(); },
     "frc.cvless": (b, ctx) => { ctx.u.cv = Math.max(0, (ctx.u.cv || 0) - 1); ctx.redraw(); },
     "frc.cvmore": (b, ctx) => { const o = order(ctx); ctx.u.cv = Math.min(o.militia, (ctx.u.cv || 0) + 1); ctx.redraw(); },
+    "frc.undo": async (b, ctx) => { const r = await ctx.act({ op: "undo", k: ctx.u.doneK }); if (r.ok) { ctx.u.done = ""; ctx.redraw(); toast("Order undone"); } },
     "frc.commit": async (b, ctx) => {
       const o = order(ctx); if (!o.any || o.problem) return;
-      const r = await ctx.act({ op: "raise", c: o.c, mode: o.mode, items: o.q, rd: o.rd, cv: o.cv });
-      if (r.ok) { ctx.u.done = ctx.doc.log[0] ? ctx.doc.log[0].x : "Done"; Object.assign(ctx.u, { q: {}, rd: 0, cv: 0 }); ctx.redraw(); }
+      const a = { op: "raise", c: o.c, mode: o.mode, items: o.q, rd: o.rd, cv: o.cv };
+      if (o.cv && o.from) a.from = o.from.id;
+      Object.assign(ctx.u, { q: {}, rd: 0, cv: 0 }); ctx.redraw();   /* 3: the order is cleared at once, so a second click has nothing to send */
+      const r = await ctx.act(a);
+      if (r.ok) { ctx.u.done = ctx.doc.log[0] ? ctx.doc.log[0].x : "Done"; ctx.u.doneK = ctx.doc.undo[0] ? ctx.doc.undo[0].k : null; ctx.redraw(); }
+      else { Object.assign(ctx.u, { q: o.q, rd: o.rd, cv: o.cv }); ctx.redraw(); }
     }
   }
 };

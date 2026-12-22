@@ -15,9 +15,9 @@ async function load(ctx) {
 const ago = (s) => (s == null ? "never" : s < 120 ? "now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago");
 function accountsPart(ctx) {
   const u = ctx.u;
-  const rows = (accounts || []).map((a) => `<tr><th scope="row" style="font-weight:400">${esc(a.u)}</th><td>${a.u === ctx.me.u ? "Administrator (you)" : `<select class="in" style="min-height:36px" aria-label="Access level for ${esc(a.u)}" data-change="role" data-u="${esc(a.u)}">${Object.keys(LV).map((k) => `<option value="${k}"${a.role === k ? " selected" : ""}>${LV[k]}</option>`).join("")}</select>`}</td><td class="mut">${ago(seen[a.u])}</td><td><div style="display:flex;gap:8px;justify-content:flex-end">${u.reset === a.u ? `<label class="vh" for="np">New password for ${esc(a.u)}</label><input id="np" type="password" autocomplete="new-password" class="in" style="min-height:36px;width:180px" data-k="np" placeholder="New password"><button type="button" class="bt sm go" data-act="adm.setpw" data-u="${esc(a.u)}">Save</button><button type="button" class="bt sm" data-act="adm.reset" data-u="">Cancel</button>` : `<button type="button" class="bt sm" data-act="adm.reset" data-u="${esc(a.u)}">Reset password</button>${a.u === ctx.me.u ? "" : `<button type="button" class="bt sm" data-act="adm.del" data-u="${esc(a.u)}">Remove</button>`}`}</div></td></tr>`).join("");
+  const rows = (accounts || []).map((a) => `<tr><th scope="row" style="font-weight:400">${esc(a.u)}</th><td>${a.u === ctx.me.u ? "Administrator (you)" : `<select class="in" style="min-height:36px" aria-label="Access level for ${esc(a.u)}" data-change="role" data-u="${esc(a.u)}">${Object.keys(LV).map((k) => `<option value="${k}"${a.role === k ? " selected" : ""}>${LV[k]}</option>`).join("")}</select>`}</td><td class="mut">${ago(seen[a.u])}</td><td><div style="display:flex;gap:8px;justify-content:flex-end">${u.reset === a.u ? `<label class="vh" for="np">New password for ${esc(a.u)}</label><input id="np" type="password" autocomplete="new-password" class="in" style="min-height:36px;width:180px" data-k="np" value="${esc(u.np || "")}" placeholder="New password"><button type="button" class="bt sm go" data-act="adm.setpw" data-u="${esc(a.u)}">Save</button><button type="button" class="bt sm" data-act="adm.reset" data-u="">Cancel</button>` : `<button type="button" class="bt sm" data-act="adm.reset" data-u="${esc(a.u)}">Reset password</button>${a.u === ctx.me.u ? "" : `<button type="button" class="bt sm" data-act="adm.del" data-u="${esc(a.u)}">Remove</button>`}`}</div></td></tr>`).join("");
   return `<div class="hd" style="min-height:60px"><h1>Accounts</h1><button type="button" class="bt ${u.adding ? "" : "go"}" data-act="adm.add">Add an account</button></div>
-${u.adding ? `<div class="pad" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;border-bottom:1px solid var(--ln)"><label class="fld" style="margin:0"><span>Username</span><input id="nu" class="in" autocomplete="off" autocapitalize="none" data-k="nu" value="${esc(u.nu || "")}" style="width:200px"></label><label class="fld" style="margin:0"><span>Password</span><input id="npw" type="password" autocomplete="new-password" class="in" data-k="npw" style="width:220px"></label><label class="fld" style="margin:0"><span>Access</span><select id="nr" class="in" data-k="nr" style="width:170px">${Object.keys(LV).map((k) => `<option value="${k}"${(u.nr || "operator") === k ? " selected" : ""}>${LV[k]}</option>`).join("")}</select></label><button type="button" class="bt go" data-act="adm.create">Create</button><button type="button" class="bt" data-act="adm.add">Cancel</button><p class="hint" style="width:100%">Passwords need 10 or more characters.</p></div>` : ""}
+${u.adding ? `<div class="pad" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;border-bottom:1px solid var(--ln)"><label class="fld" style="margin:0"><span>Username</span><input id="nu" class="in" autocomplete="off" autocapitalize="none" data-k="nu" value="${esc(u.nu || "")}" style="width:200px"></label><label class="fld" style="margin:0"><span>Password</span><input id="npw" type="password" autocomplete="new-password" class="in" data-k="npw" value="${esc(u.npw || "")}" style="width:220px"></label><label class="fld" style="margin:0"><span>Access</span><select id="nr" class="in" data-k="nr" style="width:170px">${Object.keys(LV).map((k) => `<option value="${k}"${(u.nr || "operator") === k ? " selected" : ""}>${LV[k]}</option>`).join("")}</select></label><button type="button" class="bt go" data-act="adm.create">Create</button><button type="button" class="bt" data-act="adm.add">Cancel</button><p class="hint" style="width:100%">Passwords need 10 or more characters.</p></div>` : ""}
 <div class="sc" style="flex:none;max-height:46%">${accounts ? `<table class="tbl"><thead><tr><th scope="col" style="width:30%">Username</th><th scope="col" style="width:22%">Access</th><th scope="col" style="width:16%">Last seen</th><th scope="col" style="width:32%"><span class="vh">Actions</span></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="empty">Loading accounts</p>`}
 <p class="pad meta" style="font-size:14px;line-height:1.55;max-width:80ch">Viewers see the political meter and the turn, nothing else. Operators run the whole game. Administrators do that too, and get this page.</p></div>`;
 }
@@ -26,7 +26,8 @@ function logPart(ctx) {
   return `<section style="flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--ln);background:var(--b1)" aria-label="Log"><div class="hd"><h2>Log</h2><button type="button" class="bt sm" data-act="adm.logdl">Download</button></div><ul class="sc">${d.log.slice(0, 200).map((l) => `<li style="display:flex;gap:16px;padding:9px 16px;border-bottom:1px solid var(--ln)"><span class="mut num" style="flex:none;width:52px">${hhmm(l.t)}</span><span style="flex:1">${esc(l.x)}</span><span class="meta" style="flex:none">${esc(l.by || "")}</span></li>`).join("") || `<li class="empty">Nothing yet.</li>`}</ul></section>`;
 }
 function sidePart(ctx) {
-  const d = ctx.doc, u = ctx.u, o = u.o || (u.o = { meter: { ...d.meter }, tok: { ...d.tok }, inc: { ...d.inc } });
+  const d = ctx.doc, u = ctx.u, t = u.o || (u.o = {}), o = {};
+  ["meter", "tok", "inc"].forEach((g) => (o[g] = { r: t[g + "r"] != null ? t[g + "r"] : d[g].r, b: t[g + "b"] != null ? t[g + "b"] : d[g].b }));
   const rows = [["meter", "r", "Communist meter", "%"], ["meter", "b", "UN meter", "%"], ["tok", "r", "Communist tokens", ""], ["tok", "b", "UN tokens", ""], ["inc", "r", "Communist tokens each turn", ""], ["inc", "b", "UN tokens each turn", ""]];
   const dif = rows.filter(([g, s]) => o[g][s] !== d[g][s]).length;
   return `<div class="hd"><h2>Override the game</h2></div><div class="sc">${rows.map(([g, s, n, unit]) => `<div class="row" style="min-height:54px"><span class="t">${n}${o[g][s] !== d[g][s] ? `<span class="meta" style="display:block">now ${d[g][s]}${unit}</span>` : ""}</span>${stepper(o[g][s] + unit, "adm.oless", "adm.omore", `data-g="${g}" data-s="${s}"`, n, 56)}</div>`).join("")}
@@ -51,7 +52,7 @@ export default {
     async role(f, ctx) {
       const r = await call("PATCH", "/api/accounts", { u: f.dataset.u, role: f.value });
       if (r.status === 200) toast(f.dataset.u + " is now " + LV[f.value].toLowerCase()); else toast(AERR[r.json.error] || errText(r.json.error), true);
-      load(ctx);
+      document.getElementById("aA").__html = null; load(ctx);
     },
     async restore(f, ctx) {
       const file = f.files && f.files[0]; f.value = ""; if (!file) return;
@@ -79,11 +80,12 @@ export default {
       const r = await call("DELETE", "/api/accounts", { u: b.dataset.u });
       if (r.status === 200) { toast("Removed " + b.dataset.u); load(ctx); } else toast(AERR[r.json.error] || errText(r.json.error), true);
     },
-    "adm.oless": (b, ctx) => { const o = ctx.u.o, g = b.dataset.g, s = b.dataset.s; o[g][s] = Math.max(0, o[g][s] - 1); ctx.redraw(); },
-    "adm.omore": (b, ctx) => { const o = ctx.u.o, g = b.dataset.g, s = b.dataset.s; o[g][s] = Math.min(g === "meter" ? 100 : 9999, o[g][s] + 1); ctx.redraw(); },
+    "adm.oless": (b, ctx) => { const t = ctx.u.o = ctx.u.o || {}, g = b.dataset.g, s = b.dataset.s, k = g + s; t[k] = Math.max(0, (t[k] != null ? t[k] : ctx.doc[g][s]) - 1); ctx.redraw(); },
+    "adm.omore": (b, ctx) => { const t = ctx.u.o = ctx.u.o || {}, g = b.dataset.g, s = b.dataset.s, k = g + s; t[k] = Math.min(g === "meter" ? 100 : 9999, (t[k] != null ? t[k] : ctx.doc[g][s]) + 1); ctx.redraw(); },
     "adm.osave": async (b, ctx) => {
-      const d = ctx.doc, o = ctx.u.o, a = { op: "admin.set" };
-      ["meter", "tok", "inc"].forEach((g) => ["r", "b"].forEach((s) => { if (o[g][s] !== d[g][s]) (a[g] = a[g] || {})[s] = o[g][s]; }));
+      const d = ctx.doc, t = ctx.u.o || {}, a = { op: "admin.set" };
+      ["meter", "tok", "inc"].forEach((g) => ["r", "b"].forEach((s) => { const v = t[g + s]; if (v != null && v !== d[g][s]) (a[g] = a[g] || {})[s] = v; }));
+      if (!a.meter && !a.tok && !a.inc) return;
       const r = await ctx.act(a); if (r.ok) { ctx.u.o = null; toast("Overrides saved"); ctx.redraw(); }
     },
     "adm.backup": (b, ctx) => download("sentinel-backup-" + stamp() + ".json", JSON.stringify({ kind: "sentinel-korean-war", saved: new Date().toISOString(), game: ctx.doc }), "application/json"),

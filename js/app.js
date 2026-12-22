@@ -28,6 +28,7 @@ ctx.act = async (a, quiet) => {
 function take(j) {
   ctx.skew = j.now - Date.now();
   if (j.same) return;
+  if (ctx.doc && j.doc.v < ctx.doc.v) return;   /* a slow answer that left before our own change: keep the newer game */
   const first = !ctx.doc; ctx.doc = j.doc;
   drawTop(); drawRail(); drawBanner();
   if (first) route(); else ctx.redraw();
@@ -44,7 +45,7 @@ async function pull() {
 /* ---------- top bar ---------- */
 function drawTop() {
   const d = ctx.doc, S = C.SIDES, steps = C.nextSteps(d);
-  const side = (s) => `<button type="button" class="topbtn" data-act="top.meter" data-s="${s}" style="padding:0 18px;gap:12px" aria-label="${S[s].name} political meter ${d.meter[s]} percent, ${d.tok[s]} tokens left. Change the meter">${flag(s)}<div class="mw" style="width:172px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.3"><span class="sname">${S[s].name}</span><strong class="num ${cls(s)}" style="font-size:18px">${d.meter[s]}%</strong></div><div class="bar" style="margin:3px 0 4px;height:6px"><i style="width:${d.meter[s]}%;background:var(--${s === "r" ? "red" : "blu"})"></i><u></u></div></div><div style="line-height:1.3"><strong class="num" style="font-size:18px">${d.tok[s]}</strong><div class="meta">tokens left</div></div></button>`;
+  const side = (s) => `<button type="button" class="topbtn" data-act="top.meter" data-s="${s}" style="padding:0 18px;gap:12px" aria-label="${S[s].name} political meter ${d.meter[s]} percent, ${d.tok[s]} tokens left. Change the meter">${flag(s)}<div class="mw" style="width:172px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.3"><span class="sname">${s === "b" ? '<span class="nl">United Nations</span><span class="ns">UN</span>' : S[s].name}</span><strong class="num ${cls(s)}" style="font-size:18px">${d.meter[s]}%</strong></div><div class="bar" style="margin:3px 0 4px;height:6px"><i style="width:${d.meter[s]}%;background:var(--${s === "r" ? "red" : "blu"})"></i><u></u></div></div><div style="line-height:1.3"><strong class="num" style="font-size:18px">${d.tok[s]}</strong><div class="meta">tokens left</div></div></button>`;
   fill($("top"), `<a class="logo" href="#map"><img class="on-d" src="/brand/lockup-dark.svg" alt="SENTINEL, back to the map"><img class="on-l" src="/brand/lockup-light.svg" alt="SENTINEL, back to the map"></a>
 ${side("r")}${side("b")}
 <div style="flex:1;justify-content:flex-end;gap:16px;padding-right:12px">
@@ -116,7 +117,7 @@ const TOP = {
     const r = await ctx.act({ op: "phase.next", to });
     if (r.ok) toast(label.replace(/^Start /, "") + " started" + (to === "dp" || to === "day" ? ". Tokens refilled." : "."));
   },
-  async undo() { const x = ctx.doc.undo[0]; const r = await ctx.act({ op: "undo" }); if (r.ok && x) toast("Undid: " + x.x); },
+  async undo(b) { const x = ctx.doc.undo[0]; if (!x) return; const r = await ctx.act({ op: "undo", k: x.k }); if (r.ok) toast("Undid: " + x.x); },
   theme() { flip(); drawTop(); if (ctx.page && ctx.page.theme) ctx.page.theme(ctx); },
   out() { signOut(); }
 };
@@ -136,13 +137,20 @@ function route() {
 }
 addEventListener("hashchange", route);
 
-/* clicks and typing anywhere in the console go to the page that owns them */
+/* clicks and typing anywhere in the console go to the page that owns them. An action still waiting for the server ignores more clicks. */
+const inflight = new Set();
 root.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b || b.getAttribute("aria-disabled") === "true") return;
-  const [scope, name] = b.dataset.act.split(".");
-  if (scope === "top") return TOP[name] && TOP[name](b, e);
-  const h = ctx.page && ctx.page.click && ctx.page.click[b.dataset.act];
-  if (h) h(b, ctx, e);
+  const act = b.dataset.act, rep = b.dataset.rep !== undefined;
+  if (!rep && inflight.has(act)) return;
+  const [scope, name] = act.split(".");
+  const h = scope === "top" ? TOP[name] : ctx.page && ctx.page.click && ctx.page.click[act];
+  if (!h) return;
+  const out = h(b, ctx, e);
+  if (out && typeof out.then === "function" && !rep) {
+    inflight.add(act); b.setAttribute("aria-busy", "true");
+    out.finally(() => { inflight.delete(act); b.removeAttribute("aria-busy"); });
+  }
 });
 const onField = (e) => {
   const f = e.target.closest("[data-k]"); if (!f || !ctx.page) return;

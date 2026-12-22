@@ -10,8 +10,8 @@ function draft(ctx) {
   return { s, c, from: u.nfrom || "", type: u.ntype || "cabinet", cat: u.ncat || "other", title: u.ntitle || "", text: u.ntext || "", n: +u.nn || 0, all: !!u.nall, ab: !!u.nab };
 }
 function list(ctx) {
-  const d = ctx.doc, u = ctx.u, tab = u.tab || "w", wait = d.dirs.filter((x) => x.st === "wait"), done = d.dirs.filter((x) => x.st !== "wait");
-  const rows = (tab === "w" ? wait : done).map((x) => `<button type="button" class="row" style="min-height:64px" aria-pressed="${!u.new && x.id === u.cur}" data-act="dir.open" data-id="${x.id}"><span class="t"><span style="display:block">${esc(x.title)}</span><span class="meta" style="display:block">${dirMeta(x)}</span></span>${x.st === "wait" ? `<span class="meta">${x.type === "cabinet" ? "Cabinet" : "Personal"}</span>` : `<strong class="${x.st === "ok" ? "ok" : x.st === "no" ? "red" : "amb"}">${esc({ ok: "Approved", chg: "Changed", no: "Refused" }[x.st])}</strong>`}</button>`).join("");
+  const d = ctx.doc, u = ctx.u, tab = u.tab || "w", wait = d.dirs.filter((x) => x.st === "wait").reverse(), done = d.dirs.filter((x) => x.st !== "wait");
+  const rows = (tab === "w" ? wait : done).map((x) => `<button type="button" class="row" style="min-height:64px" aria-pressed="${!u.new && x.id === u.cur}" data-act="dir.open" data-id="${esc(x.id)}"><span class="t"><span style="display:block">${esc(x.title)}</span><span class="meta" style="display:block">${dirMeta(x)}</span></span>${x.st === "wait" ? `<span class="meta">${x.type === "cabinet" ? "Cabinet" : "Personal"}</span>` : `<strong class="${x.st === "ok" ? "ok" : x.st === "no" ? "red" : "amb"}">${esc({ ok: "Approved", chg: "Changed", no: "Refused" }[x.st])}</strong>`}</button>`).join("");
   return `<div class="hd"><h1>Directives</h1><button type="button" class="bt sm ${u.new ? "" : "go"}" data-act="dir.new">New directive</button></div>
 <div style="padding:12px 16px;border-bottom:1px solid var(--ln)"><div class="seg"><button type="button" aria-pressed="${tab === "w"}" data-act="dir.tab" data-t="w">Waiting ${wait.length}</button><button type="button" aria-pressed="${tab === "d"}" data-act="dir.tab" data-t="d">Decided ${done.length}</button></div></div>
 <div class="sc">${rows || `<p class="empty">${tab === "w" ? "Nothing waiting. Use New directive when a cabinet hands one in." : "Nothing decided yet."}</p>`}</div>`;
@@ -54,7 +54,8 @@ function side(ctx, x, isNew) {
 ${isNew ? `<div class="ft" style="flex-direction:column"><button type="button" class="bt ${ok ? "go" : ""}" aria-disabled="${!ok}" data-act="dir.add">Add to the waiting list</button>${ok ? "" : `<p class="hint">It needs a country and a title.</p>`}</div>`
   : x.st === "wait" ? `<div class="ft" style="flex-direction:column"><button type="button" class="bt ${best === "ok" ? "go" : ""}" data-act="dir.decide" data-v="ok">Approve</button><button type="button" class="bt" data-act="dir.decide" data-v="chg">Approve with changes</button><button type="button" class="bt ${best === "no" ? "go" : ""}" data-act="dir.decide" data-v="no">Refuse</button><button type="button" class="bt sm" style="border-color:transparent;margin-top:4px" data-act="dir.remove">Remove it, it was typed in by mistake</button></div>` : ""}`;
 }
-const cur = (ctx) => { const d = ctx.doc, u = ctx.u; return d.dirs.find((x) => x.id === u.cur) || ((u.tab || "w") === "w" ? d.dirs.find((x) => x.st === "wait") : d.dirs.find((x) => x.st !== "wait")); };
+/* the directive on screen: the one picked, else the oldest waiting (or newest decided). update() pins it, so a new arrival never replaces it */
+const cur = (ctx) => { const d = ctx.doc, u = ctx.u; return d.dirs.find((x) => x.id === u.cur) || ((u.tab || "w") === "w" ? d.dirs.filter((x) => x.st === "wait").pop() : d.dirs.find((x) => x.st !== "wait")); };
 
 export default {
   title: "Directives",
@@ -65,6 +66,7 @@ export default {
   },
   update(ctx) {
     const u = ctx.u, x = u.new ? null : cur(ctx);
+    if (!u.new && x) u.cur = x.id;
     if (!u.new && x && x.id !== u.shown) { u.shown = x.id; u.reply = ""; u.m = {}; }
     fill(document.getElementById("dL"), list(ctx));
     fill(document.getElementById("dM"), u.new ? newForm(ctx) : detail(ctx, x));

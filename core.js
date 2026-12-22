@@ -13,12 +13,12 @@
   };
   /* Where a country's new units appear, on land and at sea. The chairs move them from there. */
   const COUNTRY = {
-    "North Korea": { s: "r", land: [125.75, 39.02], sea: [124.95, 38.72], at: "Pyongyang" },
+    "North Korea": { s: "r", land: [125.75, 39.02], sea: [124.3, 38.55], at: "Pyongyang" },
     "China": { s: "r", land: [124.39, 40.13], sea: [123.9, 39.55], at: "Dandong" },
     "Soviet Union": { s: "r", land: [131.9, 43.12], sea: [132.0, 42.75], at: "Vladivostok" },
     "North Vietnam": { s: "r", land: [123.43, 41.8], sea: [121.6, 38.6], at: "Shenyang" },
-    "South Korea": { s: "b", land: [126.98, 37.57], sea: [126.2, 37.25], at: "Seoul" },
-    "United States": { s: "b", land: [129.05, 35.15], sea: [129.55, 34.75], at: "Busan" },
+    "South Korea": { s: "b", land: [126.98, 37.57], sea: [125.5, 36.9], at: "Seoul" },
+    "United States": { s: "b", land: [129.05, 35.15], sea: [128.9, 34.5], at: "Busan" },
     "Japan": { s: "b", land: [130.4, 33.59], sea: [129.9, 34.15], at: "Fukuoka" },
     "Australia": { s: "b", land: [132.56, 34.25], sea: [130.6, 34.3], at: "Kure" }
   };
@@ -139,9 +139,15 @@
   const nextId = (d, p) => p + d.seq++;
   const unit = (d, id) => { const u = d.units.find((x) => x.id === id); if (!u) throw err("unit"); return u; };
   function addLog(d, ctx, s, x) { d.log.unshift({ t: ctx.now, s: s || "", x, by: ctx.u }); if (d.log.length > 600) d.log.length = 600; }
+  /* Each kind has its own spot in a small grid around the staging point (column, row), far enough apart to read at the default zoom. */
+  const SLOT = { militia: [0, 0], infantry: [1, 0], special: [2, 0], tank: [0, 1], artillery: [1, 1], aa: [2, 1], fighter: [0, 2], bomber: [1, 2], cas: [2, 2], capital: [0, 0], light: [1, 0], sub: [0, 1], landing: [1, 1] };
+  function stagingSpot(c, k) {
+    const C = COUNTRY[c], sea = KIND[k].dom === "sea", base = sea ? C.sea : C.land, [col, row] = SLOT[k], mid = sea ? 0.5 : 1;
+    const dx = sea ? 0.45 : 0.6, dy = sea ? 0.32 : 0.4;
+    return [Math.round((base[0] + (col - mid) * dx) * 1000) / 1000, Math.round((base[1] + (mid - row) * dy) * 1000) / 1000];
+  }
   function placeUnits(d, c, k, n, ctx) {
-    const C = COUNTRY[c], base = KIND[k].dom === "sea" ? C.sea : C.land, i = Object.keys(KIND).indexOf(k) % 6;
-    const spot = [Math.round((base[0] + 0.16 * Math.cos(i * Math.PI / 3)) * 1000) / 1000, Math.round((base[1] + 0.11 * Math.sin(i * Math.PI / 3)) * 1000) / 1000];
+    const C = COUNTRY[c], spot = stagingSpot(c, k);
     const near = d.units.find((u) => u.c === c && u.k === k && km([u.lon, u.lat], spot) < 6);
     if (near) near.n += n;
     else d.units.push({ id: nextId(d, "u"), s: C.s, c, k, n, lon: spot[0], lat: spot[1] });
@@ -180,8 +186,10 @@
       return { s: u.s, x: u.c + " " + KIND[u.k].name.toLowerCase() + " moved " + where(lon, lat).replace(/^At/, "to") };
     },
     "unit.count"(d, a, ctx) {
-      const u = unit(d, a.id), n = int(a.n, 0, 999);
+      const u = unit(d, a.id), n = a.d != null ? Math.max(0, Math.min(999, u.n + int(a.d, -999, 999))) : int(a.n, 0, 999);
       const was = u.n;
+      /* 12: a stack in an open battle stays until the battle closes, so its losses are not lost */
+      if (n === 0 && d.battles.some((b) => b.open && b.u.some((q) => q.id === u.id))) throw err("in-battle");
       if (n === 0) d.units = d.units.filter((x) => x !== u); else u.n = n;
       return { s: u.s, x: u.c + " " + KIND[u.k].name.toLowerCase() + " changed by hand from " + was + " to " + n };
     },
@@ -197,6 +205,11 @@
       const u = unit(d, a.id), v = unit(d, a.into);
       if (u === v || u.c !== v.c || u.k !== v.k) throw err("merge");
       v.n += u.n; d.units = d.units.filter((x) => x !== u);
+      d.battles.forEach((b) => {
+        const q = b.open && b.u.find((z) => z.id === u.id); if (!q) return;
+        const w = b.u.find((z) => z.id === v.id);
+        if (w) { w.x = (w.x || 0) + (q.x || 0); b.u = b.u.filter((z) => z !== q); } else q.id = v.id;
+      });
       return { s: u.s, x: u.c + " joined two stacks of " + KIND[u.k].name.toLowerCase() };
     },
     raise(d, a, ctx) {
@@ -209,7 +222,9 @@
         items[k] = n; count += n; cost += n * KIND[k].cost;
       });
       const rd = mode === "buy" ? int(a.rd || 0, 0, 600) : 0, cv = mode === "buy" ? int(a.cv || 0, 0, 500) : 0;
-      const militia = d.units.filter((u) => u.c === c && u.k === "militia").reduce((t, u) => t + u.n, 0);
+      const from = a.from ? d.units.find((u) => u.id === a.from && u.c === c && u.k === "militia") : null;
+      if (a.from && !from) throw err("militia");
+      const militia = from ? from.n : d.units.filter((u) => u.c === c && u.k === "militia").reduce((t, u) => t + u.n, 0);
       if (cv > militia) throw err("militia");
       if (!count && !rd && !cv) throw err("empty");
       if (mode === "buy") {
@@ -219,9 +234,12 @@
         d.tok[s] -= total; d.spent[s] += total; d.raised[s] += count;
         if (rd) d.inc[s] += Math.floor(rd / 3);
         let left = cv;
-        d.units.forEach((u) => { if (left && u.c === c && u.k === "militia") { const t = Math.min(left, u.n); u.n -= t; left -= t; } });
-        d.units = d.units.filter((u) => u.n > 0);
-        if (cv) placeUnits(d, c, "infantry", cv, ctx);
+        (from ? [from] : d.units.filter((u) => u.c === c && u.k === "militia")).forEach((u) => {
+          if (!left) return;
+          const t = Math.min(left, u.n); left -= t;
+          if (t === u.n) u.k = "infantry";   /* the whole stack: it becomes infantry where it stands, and keeps its place in any battle */
+          else { u.n -= t; d.units.push({ id: nextId(d, "u"), s: u.s, c, k: "infantry", n: t, lon: Math.round((u.lon + 0.06) * 1000) / 1000, lat: u.lat }); }
+        });
       }
       if (mode === "conscription" && (count < CONSCRIPT_MIN || count > CONSCRIPT_MAX)) throw err("conscription");
       Object.keys(items).forEach((k) => placeUnits(d, c, k, items[k], ctx));
@@ -295,10 +313,16 @@
       if (!b.open) throw err("closed");
       if (a.add) { const u = unit(d, a.add); if (!b.u.some((q) => q.id === u.id)) b.u.push({ id: u.id, x: 0 }); }
       if (a.drop) b.u = b.u.filter((q) => q.id !== a.drop);
-      if (a.lose) { const q = b.u.find((q) => q.id === a.lose.id), u = q && d.units.find((v) => v.id === q.id); if (!q) throw err("unit"); q.x = int(a.lose.x, 0, u ? u.n : 0); }
+      if (a.lose) {
+        const q = b.u.find((q) => q.id === a.lose.id), u = q && d.units.find((v) => v.id === q.id); if (!q) throw err("unit");
+        const max = u ? u.n : 0;
+        q.x = a.lose.d != null ? Math.max(0, Math.min(max, (q.x || 0) + int(a.lose.d, -999, 999))) : int(a.lose.x, 0, max);
+      }
       if (a.res !== undefined) { if (![null, "att", "def", "draw"].includes(a.res)) throw err("result"); b.res = a.res; }
       if (a.mr !== undefined) b.mr = int(a.mr, -100, 100);
       if (a.mb !== undefined) b.mb = int(a.mb, -100, 100);
+      if (a.dmr != null) b.mr = Math.max(-100, Math.min(100, b.mr + int(a.dmr, -100, 100)));
+      if (a.dmb != null) b.mb = Math.max(-100, Math.min(100, b.mb + int(a.dmb, -100, 100)));
       if (a.note !== undefined) b.note = text(a.note, 2000);
       if (a.att !== undefined) b.att = sideOf(a.att);
       ctx.quiet = true;
@@ -367,7 +391,9 @@
     a = a && typeof a === "object" ? a : {};
     const d = JSON.parse(JSON.stringify(doc));
     if (a.op === "undo") {
-      const last = d.undo.shift(); if (!last) throw err("nothing");
+      if (!d.undo.length) throw err("nothing");
+      if (a.k != null && d.undo[0].k !== a.k) throw err("undo-moved");
+      const last = d.undo.shift();
       restore(d, last.p);
       addLog(d, ctx, last.s, "Undid: " + last.x);
       d.v += 1; return d;
@@ -376,7 +402,7 @@
       if (!ctx.admin) throw Object.assign(new Error("forbidden"), { status: 403, error: "forbidden" });
       let n;
       if (a.op === "admin.reset") n = initial(ctx.now);
-      else { n = a.doc; if (!valid(n)) throw err("backup"); n = JSON.parse(JSON.stringify(n)); n.undo = []; }
+      else { n = a.doc; if (!valid(n)) throw err("backup"); n = JSON.parse(JSON.stringify(n)); n.undo = []; n.seq = Math.max(whole(n.seq, 1, 1e9) ? n.seq : 1, nextSeq(n)); }
       n.v = d.v + 1;
       addLog(n, ctx, "", a.op === "admin.reset" ? "Game started over" : "Game restored from a backup");
       return n;
@@ -392,21 +418,34 @@
       const keep = prevUndo.p;
       Object.keys(p).forEach((k) => { if (!keep[k]) keep[k] = p[k]; else if (p[k].items) p[k].items.forEach((o) => { if (!keep[k].items.some((q) => q.id === o.id)) keep[k].items.push(o); }); });
       prevUndo.t = ctx.now;
-    } else d.undo.unshift({ op: a.op, id: a.id || null, t: ctx.now, by: ctx.u, s: r.s, x: r.x, p });
+    } else d.undo.unshift({ k: nextId(d, "x"), op: a.op, id: a.id || null, t: ctx.now, by: ctx.u, s: r.s, x: r.x, p });
     if (d.undo.length > 25) d.undo.length = 25;
     d.v += 1;
     return d;
   }
+  const ID = /^[a-z][0-9]{1,9}$/, num = (v, lo, hi) => typeof v === "number" && isFinite(v) && v >= lo && v <= hi;
+  const whole = (v, lo, hi) => num(v, lo, hi) && Math.round(v) === v, obj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
+  const sides = (o, lo, hi) => obj(o) && whole(o.r, lo, hi) && whole(o.b, lo, hi);
+  const str = (v, max) => typeof v === "string" && v.length <= max;
   function valid(n) {
-    if (!n || typeof n !== "object") return false;
-    const ok = ["meter", "tok", "inc", "raised", "press", "units", "front", "dirs", "battles", "log", "hist"].every((k) => own(n, k)) && own(PHASE, n.ph);
-    return ok && Array.isArray(n.units) && Array.isArray(n.dirs) && Array.isArray(n.battles) && Array.isArray(n.front) && Array.isArray(n.log);
+    if (!obj(n) || !own(PHASE, n.ph) || !whole(n.day, 1, 99) || !whole(n.turn, 0, 999) || !num(n.at, 0, 1e15) || !whole(n.len, 0, 1e6)) return false;
+    if (!sides(n.meter, 0, 100) || !sides(n.tok, 0, 99999) || !sides(n.inc, 0, 99999) || !sides(n.raised, 0, 9999) || !sides(n.press, 0, 999)) return false;
+    if (n.spent != null && !sides(n.spent, 0, 99999)) return false;
+    if (n.paused != null && !num(n.paused, 0, 1e15)) return false;
+    const list = (v, max, ok) => Array.isArray(v) && v.length <= max && v.every((x) => obj(x) && ok(x));
+    return list(n.units, 5000, (u) => ID.test(u.id) && (u.s === "r" || u.s === "b") && own(COUNTRY, u.c) && own(KIND, u.k) && whole(u.n, 1, 99999) && num(u.lon, MAP.lon0 - 1, MAP.lon1 + 1) && num(u.lat, MAP.lat0 - 1, MAP.lat1 + 1)) &&
+      list(n.dirs, 5000, (x) => ID.test(x.id) && (x.s === "r" || x.s === "b") && own(COUNTRY, x.c) && own(CATS, x.cat) && (x.type === "cabinet" || x.type === "personal") && ["wait", "ok", "chg", "no"].includes(x.st) && str(x.title, 200) && str(x.text || "", 8000) && num(x.at, 0, 1e15)) &&
+      list(n.battles, 2000, (b) => ID.test(b.id) && (b.att === "r" || b.att === "b") && str(b.place, 80) && Array.isArray(b.u) && b.u.every((q) => obj(q) && ID.test(q.id) && whole(q.x || 0, 0, 99999) && (q.k == null || own(KIND, q.k))) && whole(b.mr, -100, 100) && whole(b.mb, -100, 100)) &&
+      Array.isArray(n.front) && n.front.length >= 2 && n.front.length <= 60 && n.front.every((p) => Array.isArray(p) && num(p[0], MAP.lon0, MAP.lon1) && num(p[1], MAP.lat0, MAP.lat1)) &&
+      list(n.log, 5000, (l) => num(l.t, 0, 1e15) && str(l.x, 10000)) && list(n.hist, 1000, (h) => own(PHASE, h.ph) && num(h.at, 0, 1e15));
   }
+  /* the next free number for new ids, so restored records keep unique ids */
+  const nextSeq = (n) => 1 + Math.max(0, ...["units", "dirs", "battles"].flatMap((k) => n[k].map((o) => +o.id.slice(1))), ...(n.undo || []).map((x) => (x && typeof x.k === "string" ? +x.k.slice(1) || 0 : 0)));
   /* what a Viewer account may see */
   function viewerOf(d, now) {
     return { v: d.v, day: d.day, ph: d.ph, turn: d.turn, phase: phaseName(d), meter: d.meter, left: remaining(d, now), len: d.len, paused: !!d.paused, hist: d.hist.filter((h) => h.day === d.day).map((h) => ({ ph: h.ph, turn: h.turn })), now };
   }
 
   return { SIDES, COUNTRY, KIND, PHASE, CATS, VERDICT, CITIES, MAP, TOKENS, UNIT_LIMIT, PRESS_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
-    initial, apply, checks, bestVerdict, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid };
+    initial, apply, checks, bestVerdict, stagingSpot, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid };
 });
