@@ -1,0 +1,72 @@
+/* Small helpers shared by every page: escaping, icons, unit symbols, numbers and times, the theme. */
+export const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+export const ic = (d, s = 20, w = 1.75) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="square" stroke-linejoin="miter">${d}</svg>`;
+export const I = {
+  map: '<path d="M2.5 5 7.5 3l5 2 5-2v12l-5 2-5-2-5 2zM7.5 3v12M12.5 5v12"/>', dir: '<path d="M4 2.5h8l4 4v11H4zM12 2.5v4h4M7 10h6M7 13.5h6"/>',
+  frc: '<path d="M2.5 5h15v10h-15zM2.5 5l15 10M17.5 5l-15 10"/>', cbt: '<circle cx="10" cy="10" r="6"/><path d="M10 1.5v5M10 13.5v5M1.5 10h5M13.5 10h5"/>',
+  rul: '<path d="M3 3h5.5L10 4.5 11.5 3H17v13h-5.5L10 17.5 8.5 16H3zM10 4.5v13"/>', adm: '<path d="M3 5h14M3 10h14M3 15h14M7 3v4M13 8v4M6 13v4"/>',
+  back: '<path d="M12 4 6 10l6 6"/>', plus: '<path d="M10 4v12M4 10h12"/>', minus: '<path d="M4 10h12"/>', yes: '<path d="m4 10.5 4 4 8-9"/>', no: '<path d="m5 5 10 10M15 5 5 15"/>',
+  warn: '<path d="M10 3 18 17H2zM10 8v4.5M10 14.5v.2"/>', sun: '<circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.5 4.5l1 1M14.5 14.5l1 1M4.5 15.5l1-1M14.5 5.5l1-1"/>',
+  out: '<path d="M8 3H3v14h5M8 10h9M13.5 6l4 4-4 4"/>', pause: '<path d="M7 4v12M13 4v12"/>', play: '<path d="M6 4l10 6-10 6z"/>', next: '<path d="m8 4 6 6-6 6"/>', prev: '<path d="M12 4 6 10l6 6"/>',
+  pen: '<path d="M13 3.5 16.5 7 7 16.5H3.5V13z"/>'
+};
+/* Unit symbols after NATO's: the frame shows the side and where it fights (diamond or rectangle on land, round at sea, an arch in the air), the mark what it is */
+export function sym(side, kind, h = 28) {
+  const red = side === "r", fill = red ? "#FF8A7E" : "#7FC9FF";
+  const dom = { fighter: "a", bomber: "a", cas: "a", capital: "s", light: "s", landing: "s", sub: "u" }[kind] || "l";
+  const fr = (red ? { l: "M20 1 37 17 20 33 3 17z", s: "M20 1 37 17 20 33 3 17z", a: "M6 29V16L20 2l14 14v13", u: "M6 5v13l14 14 14-14V5" } : { l: "M3 6h34v22H3z", s: "M20 2.5a14.5 14.5 0 1 0 .01 0z", a: "M5 29V17a15 14 0 0 1 30 0v12", u: "M5 5v12a15 14 0 0 0 30 0V5" })[dom];
+  const x = red ? "M11.5 9 28.5 25M28.5 9 11.5 25" : "M3 6 37 28M37 6 3 28";
+  const t = (s, z = 14) => `<text x="20" y="22" text-anchor="middle" font-family="B612,Verdana,sans-serif" font-weight="700" font-size="${z}" fill="#0A0D0B" stroke="none">${s}</text>`;
+  const g = { infantry: `<path d="${x}"/>`, militia: '<path d="M12 23 28 11"/>', special: t("SF", 13), tank: '<ellipse cx="20" cy="17" rx="9" ry="5"/>', artillery: '<circle cx="20" cy="17" r="4" fill="#0A0D0B"/>',
+    aa: red ? '<path d="M11 23a9 9 0 0 1 18 0M20 14v-5"/>' : '<path d="M7 28a13 13 0 0 1 26 0M20 15V9"/>', capital: t("C"), light: t("L"), landing: '<path d="M12 15h16l-3 6H15zM20 15v-5"/>',
+    sub: '<path d="M11 18c0-3 4-4 9-4s9 1 9 4-4 4-9 4-9-1-9-4zM19 14v-4h3v4"/>', fighter: t("F"), bomber: t("B"), cas: t("A") }[kind] || "";
+  return `<svg aria-hidden="true" width="${Math.round(h * 40 / 34)}" height="${h}" viewBox="0 0 40 34"><path d="${fr}" fill="${fill}" stroke="#0A0D0B" stroke-width="2"/><g fill="none" stroke="#0A0D0B" stroke-width="2">${g}</g></svg>`;
+}
+export const flag = (s, size = 22) => s === "r"
+  ? `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 22 22"><path d="M11 1 21 11 11 21 1 11z" fill="var(--red)"/></svg>`
+  : `<svg aria-hidden="true" width="${size + 2}" height="${size}" viewBox="0 0 24 22"><path d="M1 4h22v14H1z" fill="var(--blu)"/></svg>`;
+export const cls = (s) => (s === "r" ? "red" : s === "b" ? "blu" : "");
+export const clock = (sec) => { const neg = sec < 0, a = Math.abs(sec), m = Math.floor(a / 60), s = a % 60; return (neg ? "+" : "") + m + ":" + String(s).padStart(2, "0"); };
+export const hhmm = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+export const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
+export const num = (n) => Number(n).toLocaleString("en-US");
+/* day or night view, kept per browser */
+export function theme(root) {
+  let t = "dark"; try { t = localStorage.getItem("kw-theme") || "dark"; } catch (e) { /* storage blocked */ }
+  root.dataset.theme = t;
+  return () => { t = root.dataset.theme === "dark" ? "light" : "dark"; root.dataset.theme = t; try { localStorage.setItem("kw-theme", t); } catch (e) { /* storage blocked */ } return t; };
+}
+export const themeLabel = (root) => (root.dataset.theme === "dark" ? "Switch to day view" : "Switch to night view");
+let toastBox;
+export function toast(text, bad) {
+  if (!toastBox) { toastBox = document.createElement("div"); toastBox.className = "toasts"; toastBox.setAttribute("role", "status"); (document.querySelector(".app") || document.body).appendChild(toastBox); }
+  const el = document.createElement("div"); el.textContent = text; if (bad) el.className = "bad";
+  toastBox.appendChild(el); while (toastBox.children.length > 2) toastBox.firstChild.remove();
+  setTimeout(() => el.remove(), bad ? 6000 : 3500);
+}
+/* Replace the HTML inside an element without losing the caret in a field the user is typing in. */
+let filling = false;
+export function fill(el, html) {
+  if (!el) return;
+  if (filling) { queueMicrotask(() => fill(el, html)); return; }
+  filling = true;
+  try { fillNow(el, html); } finally { filling = false; }
+}
+function fillNow(el, html) {
+  const a = document.activeElement, keepId = a && el.contains(a) && a.id ? a.id : null;
+  let s0 = null, s1 = null; try { if (keepId) { s0 = a.selectionStart; s1 = a.selectionEnd; } } catch (e) { /* not a text field */ }
+  const sc = [...el.querySelectorAll(".sc")].map((x) => x.scrollTop);
+  el.innerHTML = html;
+  el.querySelectorAll(".sc").forEach((x, i) => { if (sc[i]) x.scrollTop = sc[i]; });
+  if (keepId) { const b = document.getElementById(keepId); if (b) { b.focus(); try { if (s0 != null) b.setSelectionRange(s0, s1); } catch (e) { /* not a text field */ } } }
+}
+/* what an error code from the server means, in words */
+export const ERR = {
+  tokens: "Not enough tokens for that.", limit: "Only 10 units can be raised in one turn.", conscription: "Conscription raises 20 to 40 units at once.", militia: "There are not that many militia units to train.",
+  empty: "Nothing to do yet: add something first.", immobile: "Anti-aircraft units cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.",
+  phase: "The phase changed meanwhile. Look at the top bar and try again.", decided: "Someone already decided that directive.", directive: "That directive is gone.", unit: "That unit is gone.",
+  battle: "That battle is gone.", closed: "That battle is already closed.", result: "Pick a result first.", nothing: "Nothing left to undo.", title: "Give it a title.", forbidden: "Only an administrator can do that.",
+  busy: "Too many changes at once. Try again.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", merge: "Only stacks of the same kind and country can join.",
+  front: "A front line needs at least two points.", country: "Pick a country.", number: "That number is out of range.", "too-large": "That file is too big."
+};
+export const errText = (code) => ERR[code] || "That did not work (" + (code || "error") + ").";

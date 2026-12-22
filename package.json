@@ -3,8 +3,13 @@
   "private": true,
   "scripts": {
     "dev": "node dev-server.js",
-    "account": "node scripts/account.js"
+    "account": "node scripts/account.js",
+    "test": "node --test test/core.test.js"
   },
-  "dependencies": { "@neondatabase/serverless": "^1.0.0" },
-  "engines": { "node": ">=20" }
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
 }

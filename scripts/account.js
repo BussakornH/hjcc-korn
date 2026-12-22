@@ -1,5 +1,5 @@
 "use strict";
-/* node scripts/account.js <username> <password> <delegate|chair|admin>
+/* node scripts/account.js <username> <password> <viewer|operator|admin>
    Creates the account or resets its password in the database. Reads DATABASE_URL from the
    environment or from .env.local (vercel env pull); with neither, it writes the local dev store in .data/. */
 const fs = require("fs"), path = require("path");

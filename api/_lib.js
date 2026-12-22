@@ -5,9 +5,10 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
-/* Delegates no longer sign in: the chairs run every force themselves. An old delegate account stays in the table (the admin can remove it or
-   raise it to chair) but its sign-in is refused and any session it still holds stops working. */
-const ROLES = ["chair", "admin"];
+/* Three access levels. Viewer: the political meter and the turn, nothing else. Operator: runs the whole game. Admin: that, plus accounts,
+   overrides and backups. Accounts saved as "chair" before the Korean War version count as operators. An old "delegate" account is refused. */
+const ROLES = ["viewer", "operator", "admin"];
+const normRole = (r) => (r === "chair" ? "operator" : r);
 const SESSION_TTL = 12 * 3600;
 const SCRYPT = { N: 1 << 15, r: 8, p: 1 };
 /* LIMIT_IP is deliberately generous: a whole committee can sit behind one venue wifi address, and a few typos must not lock the room out.
@@ -42,7 +43,7 @@ function pg() {
         if ((await q.query("SELECT 1 FROM sentinel_accounts LIMIT 1")).length) return;
         const seed = JSON.parse(process.env.SEED_ACCOUNTS);
         for (const u of Object.keys(seed)) {
-          if (!ROLES.includes(seed[u].role) || !/^[a-z0-9._-]{2,32}$/.test(u.toLowerCase()) || ["__proto__", "constructor", "prototype"].includes(u.toLowerCase())) continue;
+          if (!ROLES.includes(normRole(seed[u].role)) || !/^[a-z0-9._-]{2,32}$/.test(u.toLowerCase()) || ["__proto__", "constructor", "prototype"].includes(u.toLowerCase())) continue;
           await q.query("INSERT INTO sentinel_accounts (u, role, hash) VALUES ($1, $2, $3) ON CONFLICT (u) DO NOTHING", [u.toLowerCase(), seed[u].role, await hashPassword(String(seed[u].p))]);
         }
       })
@@ -206,7 +207,8 @@ async function session(req) {
   let s; try { s = JSON.parse(Buffer.from(body, "base64url").toString("utf8")); } catch (e) { return null; }
   if (!s || !(s.exp >= Date.now() / 1000)) return null;   /* a token with no expiry is refused too */
   const a = await db.account(s.u);
-  return a && ROLES.includes(a.role) && a.role === s.role && s.f === fingerprint(a.hash) ? { u: s.u, role: a.role } : null;
+  const role = a && normRole(a.role);
+  return a && ROLES.includes(role) && role === s.role && s.f === fingerprint(a.hash) ? { u: s.u, role } : null;
 }
 /* ---------- http ---------- */
 function send(res, status, obj, headers) {
@@ -277,4 +279,4 @@ const wrap = (fn) => async (req, res) => {
   }
 };
 
-module.exports = { ROLES, LIMIT_IP, LIMIT_ACCT, LIMIT_ACCT_ALL, PW_MIN, db, hashPassword, verifyPassword, passwordProblem, dummyHash, makeToken, session, send, readJson, sameOrigin, clientIp, ipNet, isKnown, addKnown, forgetKnown, wrap, SESSION_TTL, verOf, updateKv };
+module.exports = { ROLES, normRole, LIMIT_IP, LIMIT_ACCT, LIMIT_ACCT_ALL, PW_MIN, db, hashPassword, verifyPassword, passwordProblem, dummyHash, makeToken, session, send, readJson, sameOrigin, clientIp, ipNet, isKnown, addKnown, forgetKnown, wrap, SESSION_TTL, verOf, updateKv };

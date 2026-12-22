@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Political meter · SENTINEL</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&amp;display=swap">
+<link rel="stylesheet" href="/css/console.css">
+<script src="/core.js"></script>
+<script type="module" src="/js/viewer.js"></script>
+</head>
+<body>
+<div class="app" id="app" data-theme="dark" hidden style="background:var(--sea)">
+<header style="flex:none;display:flex;align-items:center;justify-content:space-between;padding:16px 28px 0 18px">
+<img class="on-d" src="/brand/lockup-dark.svg" alt="SENTINEL" style="height:52px"><img class="on-l" src="/brand/lockup-light.svg" alt="SENTINEL" style="height:52px">
+<div style="display:flex;gap:8px"><a class="bt" id="ops" href="/app.html#map" hidden style="min-height:36px">Back to the console</a><button type="button" class="bt sq" id="theme" style="border-color:transparent"></button><button type="button" class="bt" id="out" style="min-height:36px">Sign out</button></div>
+</header>
+<main id="main" style="flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center"><h1 class="vh">Political meter and turn</h1><div id="tapes" style="display:flex;justify-content:center;--h:min(584px,calc(100vh - 210px))"></div></main>
+<div id="collapse"></div>
+<section id="turn" aria-label="Turn" style="flex:none;background:var(--b1);border-top:1px solid var(--ln);display:flex;align-items:center;gap:40px;padding:18px 28px"></section>
+</div>
+</body>
+</html>

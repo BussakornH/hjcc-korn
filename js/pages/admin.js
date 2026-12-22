@@ -1,0 +1,94 @@
+/* Admin page (administrators only): accounts, overrides that skip the rules, backups, starting over, and the full log. */
+import { esc, fill, toast, hhmm, errText } from "../ui.js";
+import { call } from "../api.js";
+import { stepper } from "../parts.js";
+const C = window.Core;
+const LV = { viewer: "Viewer", operator: "Operator", admin: "Administrator" };
+const AERR = { username: "Usernames are 2 to 32 letters, numbers, dots, dashes or underscores.", password: "Passwords are 10 to 200 characters.", "password-common": "That password is too easy to guess. Pick another.", "last-admin": "There has to be at least one administrator.", self: "You cannot do that to your own account.", missing: "That account is gone.", role: "Pick an access level." };
+let accounts = null, seen = {};
+async function load(ctx) {
+  const [a, s] = await Promise.all([call("GET", "/api/accounts"), call("GET", "/api/status")]);
+  if (a.status === 200) accounts = a.json;
+  if (s.status === 200) { seen = {}; s.json.seen.forEach((x) => (seen[x.u] = x.ago)); }
+  ctx.redraw();
+}
+const ago = (s) => (s == null ? "never" : s < 120 ? "now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " days ago");
+function accountsPart(ctx) {
+  const u = ctx.u;
+  const rows = (accounts || []).map((a) => `<tr><th scope="row" style="font-weight:400">${esc(a.u)}</th><td>${a.u === ctx.me.u ? "Administrator (you)" : `<select class="in" style="min-height:36px" aria-label="Access level for ${esc(a.u)}" data-change="role" data-u="${esc(a.u)}">${Object.keys(LV).map((k) => `<option value="${k}"${a.role === k ? " selected" : ""}>${LV[k]}</option>`).join("")}</select>`}</td><td class="mut">${ago(seen[a.u])}</td><td><div style="display:flex;gap:8px;justify-content:flex-end">${u.reset === a.u ? `<label class="vh" for="np">New password for ${esc(a.u)}</label><input id="np" type="password" autocomplete="new-password" class="in" style="min-height:36px;width:180px" data-k="np" placeholder="New password"><button type="button" class="bt sm go" data-act="adm.setpw" data-u="${esc(a.u)}">Save</button><button type="button" class="bt sm" data-act="adm.reset" data-u="">Cancel</button>` : `<button type="button" class="bt sm" data-act="adm.reset" data-u="${esc(a.u)}">Reset password</button>${a.u === ctx.me.u ? "" : `<button type="button" class="bt sm" data-act="adm.del" data-u="${esc(a.u)}">Remove</button>`}`}</div></td></tr>`).join("");
+  return `<div class="hd" style="min-height:60px"><h1>Accounts</h1><button type="button" class="bt ${u.adding ? "" : "go"}" data-act="adm.add">Add an account</button></div>
+${u.adding ? `<div class="pad" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;border-bottom:1px solid var(--ln)"><label class="fld" style="margin:0"><span>Username</span><input id="nu" class="in" autocomplete="off" autocapitalize="none" data-k="nu" value="${esc(u.nu || "")}" style="width:200px"></label><label class="fld" style="margin:0"><span>Password</span><input id="npw" type="password" autocomplete="new-password" class="in" data-k="npw" style="width:220px"></label><label class="fld" style="margin:0"><span>Access</span><select id="nr" class="in" data-k="nr" style="width:170px">${Object.keys(LV).map((k) => `<option value="${k}"${(u.nr || "operator") === k ? " selected" : ""}>${LV[k]}</option>`).join("")}</select></label><button type="button" class="bt go" data-act="adm.create">Create</button><button type="button" class="bt" data-act="adm.add">Cancel</button><p class="hint" style="width:100%">Passwords need 10 or more characters.</p></div>` : ""}
+<div class="sc" style="flex:none;max-height:46%">${accounts ? `<table class="tbl"><thead><tr><th scope="col" style="width:30%">Username</th><th scope="col" style="width:22%">Access</th><th scope="col" style="width:16%">Last seen</th><th scope="col" style="width:32%"><span class="vh">Actions</span></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="empty">Loading accounts</p>`}
+<p class="pad meta" style="font-size:14px;line-height:1.55;max-width:80ch">Viewers see the political meter and the turn, nothing else. Operators run the whole game. Administrators do that too, and get this page.</p></div>`;
+}
+function logPart(ctx) {
+  const d = ctx.doc;
+  return `<section style="flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--ln);background:var(--b1)" aria-label="Log"><div class="hd"><h2>Log</h2><button type="button" class="bt sm" data-act="adm.logdl">Download</button></div><ul class="sc">${d.log.slice(0, 200).map((l) => `<li style="display:flex;gap:16px;padding:9px 16px;border-bottom:1px solid var(--ln)"><span class="mut num" style="flex:none;width:52px">${hhmm(l.t)}</span><span style="flex:1">${esc(l.x)}</span><span class="meta" style="flex:none">${esc(l.by || "")}</span></li>`).join("") || `<li class="empty">Nothing yet.</li>`}</ul></section>`;
+}
+function sidePart(ctx) {
+  const d = ctx.doc, u = ctx.u, o = u.o || (u.o = { meter: { ...d.meter }, tok: { ...d.tok }, inc: { ...d.inc } });
+  const rows = [["meter", "r", "Communist meter", "%"], ["meter", "b", "UN meter", "%"], ["tok", "r", "Communist tokens", ""], ["tok", "b", "UN tokens", ""], ["inc", "r", "Communist tokens each turn", ""], ["inc", "b", "UN tokens each turn", ""]];
+  const dif = rows.filter(([g, s]) => o[g][s] !== d[g][s]).length;
+  return `<div class="hd"><h2>Override the game</h2></div><div class="sc">${rows.map(([g, s, n, unit]) => `<div class="row" style="min-height:54px"><span class="t">${n}${o[g][s] !== d[g][s] ? `<span class="meta" style="display:block">now ${d[g][s]}${unit}</span>` : ""}</span>${stepper(o[g][s] + unit, "adm.oless", "adm.omore", `data-g="${g}" data-s="${s}"`, n, 56)}</div>`).join("")}
+<div class="pad"><button type="button" class="bt ${dif ? "go" : ""}" style="width:100%" aria-disabled="${!dif}" data-act="adm.osave">${dif ? "Save " + dif + (dif === 1 ? " override" : " overrides") : "No overrides to save"}</button><p class="meta" style="margin-top:10px">Skips the rules. Every override goes in the log with your name.</p></div>
+<h2 class="sub" style="font-size:16px;border-top:1px solid var(--ln);padding-bottom:14px">Backup</h2><div class="pad" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" class="bt" data-act="adm.backup">Download backup</button><label class="bt" for="restore" style="cursor:pointer">Restore backup</label><input id="restore" type="file" accept="application/json,.json" class="vh" data-change="restore"></div>
+<div class="pad" style="border-top:1px solid var(--ln)">${u.ask ? `<label for="w" style="display:block;margin-bottom:8px">This clears every unit, directive, battle and score, and goes back to Initial Deliberation. Accounts stay. Download a backup first. Type <strong>START OVER</strong> to confirm.</label><input id="w" class="in" autocomplete="off" data-k="word" data-live value="${esc(u.word || "")}"><div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="bt gr" data-act="adm.ask">Cancel</button><button type="button" class="bt gr ${u.word === "START OVER" ? "go" : ""}" aria-disabled="${u.word !== "START OVER"}" data-act="adm.wipe">Start over</button></div>` : `<button type="button" class="bt warnb" style="width:100%" data-act="adm.ask">Start the game over</button>`}</div></div>`;
+}
+const download = (name, text, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+export default {
+  title: "Admin",
+  mount(el, ctx) {
+    el.innerHTML = `<div style="flex:1;min-height:0;display:flex"><main style="flex:1;min-width:0;display:flex;flex-direction:column"><div id="aA" style="display:flex;flex-direction:column;min-height:0;flex:none;max-height:60%"></div><div id="aL" style="flex:1;min-height:0;display:flex;flex-direction:column"></div></main><section class="pan r" id="aR" style="width:380px" aria-label="Overrides and backup"></section></div>`;
+    ctx.u.o = null; load(ctx);
+  },
+  update(ctx) {
+    fill(document.getElementById("aA"), accountsPart(ctx));
+    fill(document.getElementById("aL"), logPart(ctx));
+    fill(document.getElementById("aR"), sidePart(ctx));
+  },
+  change: {
+    async role(f, ctx) {
+      const r = await call("PATCH", "/api/accounts", { u: f.dataset.u, role: f.value });
+      if (r.status === 200) toast(f.dataset.u + " is now " + LV[f.value].toLowerCase()); else toast(AERR[r.json.error] || errText(r.json.error), true);
+      load(ctx);
+    },
+    async restore(f, ctx) {
+      const file = f.files && f.files[0]; f.value = ""; if (!file) return;
+      let doc; try { doc = JSON.parse(await file.text()); } catch (e) { toast("That file is not a SENTINEL backup.", true); return; }
+      if (doc && doc.game) doc = doc.game;
+      if (!confirm("Replace the whole game with the backup from " + file.name + "? The game as it is now is lost unless you downloaded a backup.")) return;
+      const r = await ctx.act({ op: "admin.restore", doc });
+      if (r.ok) { ctx.u.o = null; toast("Game restored from the backup"); ctx.redraw(); }
+    }
+  },
+  click: {
+    "adm.add": (b, ctx) => { ctx.u.adding = !ctx.u.adding; ctx.redraw(); const f = document.getElementById("nu"); if (f) f.focus(); },
+    "adm.create": async (b, ctx) => {
+      const u = ctx.u, r = await call("POST", "/api/accounts", { u: (u.nu || "").trim(), p: u.npw || "", role: u.nr || "operator" });
+      if (r.status === 200) { toast("Account " + r.json.u + " created"); u.adding = false; u.nu = ""; u.npw = ""; load(ctx); } else toast(AERR[r.json.error] || errText(r.json.error), true);
+    },
+    "adm.reset": (b, ctx) => { ctx.u.reset = b.dataset.u; ctx.u.np = ""; ctx.redraw(); const f = document.getElementById("np"); if (f) f.focus(); },
+    "adm.setpw": async (b, ctx) => {
+      const a = (accounts || []).find((x) => x.u === b.dataset.u); if (!a) return;
+      const r = await call("POST", "/api/accounts", { u: a.u, p: ctx.u.np || "", role: a.role });
+      if (r.status === 200) { toast("New password saved for " + a.u + ". Their old sessions have ended."); ctx.u.reset = ""; load(ctx); } else toast(AERR[r.json.error] || errText(r.json.error), true);
+    },
+    "adm.del": async (b, ctx) => {
+      if (!confirm("Remove the account " + b.dataset.u + "? They can no longer sign in.")) return;
+      const r = await call("DELETE", "/api/accounts", { u: b.dataset.u });
+      if (r.status === 200) { toast("Removed " + b.dataset.u); load(ctx); } else toast(AERR[r.json.error] || errText(r.json.error), true);
+    },
+    "adm.oless": (b, ctx) => { const o = ctx.u.o, g = b.dataset.g, s = b.dataset.s; o[g][s] = Math.max(0, o[g][s] - 1); ctx.redraw(); },
+    "adm.omore": (b, ctx) => { const o = ctx.u.o, g = b.dataset.g, s = b.dataset.s; o[g][s] = Math.min(g === "meter" ? 100 : 9999, o[g][s] + 1); ctx.redraw(); },
+    "adm.osave": async (b, ctx) => {
+      const d = ctx.doc, o = ctx.u.o, a = { op: "admin.set" };
+      ["meter", "tok", "inc"].forEach((g) => ["r", "b"].forEach((s) => { if (o[g][s] !== d[g][s]) (a[g] = a[g] || {})[s] = o[g][s]; }));
+      const r = await ctx.act(a); if (r.ok) { ctx.u.o = null; toast("Overrides saved"); ctx.redraw(); }
+    },
+    "adm.backup": (b, ctx) => download("sentinel-backup-" + stamp() + ".json", JSON.stringify({ kind: "sentinel-korean-war", saved: new Date().toISOString(), game: ctx.doc }), "application/json"),
+    "adm.logdl": (b, ctx) => download("sentinel-log-" + stamp() + ".txt", ctx.doc.log.slice().reverse().map((l) => new Date(l.t).toISOString() + "\t" + (l.by || "") + "\t" + l.x).join("\n"), "text/plain"),
+    "adm.ask": (b, ctx) => { ctx.u.ask = !ctx.u.ask; ctx.u.word = ""; ctx.redraw(); const f = document.getElementById("w"); if (f) f.focus(); },
+    "adm.wipe": async (b, ctx) => { if (ctx.u.word !== "START OVER") return; const r = await ctx.act({ op: "admin.reset" }); if (r.ok) { Object.assign(ctx.u, { ask: false, word: "", o: null }); toast("Game started over"); ctx.redraw(); } }
+  }
+};

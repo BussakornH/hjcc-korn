@@ -1,0 +1,6 @@
+img/map-dark.jpg and img/map-light.jpg, the war map:
+- coastlines and borders from Natural Earth (public domain, naturalearthdata.com), with Korea split at the 38th parallel as on 25 June 1950;
+- ground relief from the open Terrain Tiles (Terrarium, AWS Open Data; built from SRTM, GMTED and other public elevation sources).
+
+photos/01.jpg to photos/30.jpg: public domain photographs, almost all by the US Army, Navy, Marine Corps and Air Force, through Wikimedia Commons.
+The source page of each is listed in js/photos.js.

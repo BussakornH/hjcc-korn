@@ -3,9 +3,9 @@
 dev-server.js
 make-account.py
 node_modules
-manual/src
-manual/build.js
-manual/pdf.js
+test
+CLAUDE.md
+.ux-profile.md
 # internal docs and local tools: keep them off the public site
 README.md
 PENTEST-REPORT*.md

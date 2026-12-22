@@ -2,7 +2,7 @@
 /* Local stand-in for Vercel: serves this folder and runs api/*.js. Not deployed (vercel.json / .vercelignore skip it). */
 const http = require("http"), fs = require("fs"), path = require("path");
 const root = __dirname, port = +process.env.PORT || 5173;
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4", ".ico": "image/x-icon" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4", ".ico": "image/x-icon", ".jpg": "image/jpeg", ".woff2": "font/woff2" };
 
 const vj = (() => { try { return JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8")); } catch (e) { return {}; } })();
 const sec = ((vj.headers || []).find((h) => h.source === "/(.*)") || { headers: [] }).headers;   /* same security headers as production */

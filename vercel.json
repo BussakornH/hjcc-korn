@@ -38,5 +38,22 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/home.html",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/topics.html",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/manual/:path*",
+      "destination": "/",
+      "permanent": false
+    }
   ]
 }
