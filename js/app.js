@@ -44,7 +44,7 @@ async function pull() {
 /* ---------- top bar ---------- */
 function drawTop() {
   const d = ctx.doc, S = C.SIDES, steps = C.nextSteps(d), last = C.lastUndo(d);
-  const side = (s) => `<button type="button" class="topbtn" data-act="top.meter" data-s="${s}" style="padding:0 18px;gap:12px" aria-label="${S[s].name} political meter ${d.meter[s]} percent, ${d.tok[s]} tokens left. Change the meter">${flag(s)}<div class="mw" style="width:172px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.3"><span class="sname">${s === "b" ? '<span class="nl">United Nations</span><span class="ns">UN</span>' : S[s].name}</span><strong class="num ${cls(s)}" style="font-size:18px">${d.meter[s]}%</strong></div><div class="bar" style="margin:3px 0 4px;height:6px"><i style="width:${d.meter[s]}%;background:var(--${s === "r" ? "red" : "blu"})"></i><u></u></div></div><div style="line-height:1.3"><strong class="num" style="font-size:18px">${d.tok[s]}</strong><div class="meta">tokens left</div></div></button>`;
+  const side = (s) => `<button type="button" class="topbtn" data-act="top.meter" data-s="${s}" style="padding:0 18px;gap:12px" aria-label="${S[s].name} political meter ${d.meter[s]} percent, ${d.tok[s]} tokens left. Change the meter">${flag(s)}<div class="mw" style="width:172px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.3"><span class="sname"><span class="nl">${S[s].name}</span><span class="ns">${s === "r" ? "Pact" : "UN JTF"}</span></span><strong class="num ${cls(s)}" style="font-size:18px">${d.meter[s]}%</strong></div><div class="bar" style="margin:3px 0 4px;height:6px"><i style="width:${d.meter[s]}%;background:var(--${s === "r" ? "red" : "blu"})"></i><u></u></div></div><div style="line-height:1.3"><strong class="num" style="font-size:18px">${d.tok[s]}</strong><div class="meta">tokens left</div></div></button>`;
   fill($("top"), `<a class="logo" href="#map"><img class="on-d" src="/brand/lockup-dark.svg" alt="SENTINEL, back to the map"><img class="on-l" src="/brand/lockup-light.svg" alt="SENTINEL, back to the map"></a>
 ${side("r")}${side("b")}
 <div style="flex:1;justify-content:flex-end;gap:16px;padding-right:12px">
@@ -58,13 +58,13 @@ ${steps.map((s, i) => `<button type="button" class="bt ${i ? "" : "go"}" data-ac
 function tick() {
   const c = $("clock"); if (!c || !ctx.doc) return;
   const l = ctx.left(); c.textContent = clock(l);
-  c.className = "num " + (ctx.doc.paused ? "mut" : l < 0 ? "amb" : "");
-  c.parentElement.title = ctx.doc.paused ? "Clock paused" : l < 0 ? "Over time" : "Time left in this phase";
+  c.className = "num " + (ctx.doc.paused || ctx.doc.waiting ? "mut" : l < 0 ? "amb" : "");
+  c.parentElement.title = ctx.doc.waiting ? "Not started" : ctx.doc.paused ? "Clock paused" : l < 0 ? "Over time" : "Time left in this phase";
 }
 function drawRail() {
-  const d = ctx.doc, open = d.battles.filter((b) => b.open).length;
+  const d = ctx.doc, open = d.battles.filter((b) => b.open).length, waiting = d.units.filter((u) => u.lon == null).length;
   fill($("rail"), NAV.filter((n) => n[0] !== "admin" || ctx.admin()).map(([k, t, i]) => {
-    const badge = k === "combat" && open ? `<b>${open}</b>` : "";
+    const badge = k === "combat" && open ? `<b>${open}</b>` : k === "map" && waiting ? `<b>${waiting}</b>` : "";
     return `<a href="#${k}"${ctx.name === k ? ' aria-current="page"' : ""}>${ic(I[i])}${t}${badge}</a>`;
   }).join(""));
 }
@@ -109,7 +109,7 @@ const TOP = {
     const d = ctx.doc;
     openPop(b, `<h3>${esc(C.phaseName(d))}</h3><p class="hint" style="margin-bottom:10px">The rules give ${C.PHASE[d.ph].min} to ${C.PHASE[d.ph].max} minutes.</p>
 <div class="cols2"><button type="button" class="bt" data-p="time" data-d="-300">5 minutes less</button><button type="button" class="bt" data-p="time" data-d="300">5 minutes more</button></div>
-<button type="button" class="bt" data-p="pause" style="width:100%;margin-top:8px">${d.paused ? "Restart the clock" : "Pause the clock"}</button>`);
+${d.waiting ? `<p class="hint" style="margin-top:10px">The clock starts when you press Start Initial Deliberation.</p>` : `<button type="button" class="bt" data-p="pause" style="width:100%;margin-top:8px">${d.paused ? "Restart the clock" : "Pause the clock"}</button>`}`);
   },
   async next(b) {
     const to = b.dataset.to, label = b.textContent;
@@ -159,6 +159,7 @@ const onField = (e) => {
   if (f.dataset.live !== undefined) ctx.redraw();
 };
 root.addEventListener("input", onField);
+root.addEventListener("submit", (e) => e.preventDefault());   /* Enter in a field presses the form's button; the page is never reloaded */
 root.addEventListener("change", (e) => { const t = e.target; if (t.type === "checkbox" || t.tagName === "SELECT") onField(e); const f = e.target.closest("[data-change]"); if (f && ctx.page.change) ctx.page.change[f.dataset.change] && ctx.page.change[f.dataset.change](f, ctx); });
 
 (async () => {

@@ -66,7 +66,7 @@ function fillNow(el, html) {
 /* Buttons and links have no id, so remember which one had the focus by what it does (its data-* attributes or href) and give the focus back to
    that same control after a redraw. Only where the control turns into another view (picking a unit, splitting) does a sibling take the focus:
    moving it on to a different button that changes the game would let a second Enter do something nobody chose. Returns a function, or null. */
-const MOVES_ON = new Set(["map.pick", "map.split"]);
+const MOVES_ON = new Set(["map.pick"]);
 export function focusMark(el) {
   const a = document.activeElement;
   if (!a || !el.contains(a) || a === el) return null;
@@ -81,12 +81,11 @@ export function focusMark(el) {
 }
 /* what an error code from the server means, in words */
 export const ERR = {
-  tokens: "Not enough tokens for that.", limit: "Only 10 units can be raised in one turn.", conscription: "Conscription raises 20 to 40 units at once.", militia: "There are not that many militia units to train.",
+  tokens: "Not enough tokens for that.", limit: "Only 10 units can be raised in one turn.", conscription: "Conscription raises 20 to 40 units at once.", militia: "Only militia can be trained into infantry.", unplaced: "Put the unit on the map first.", waiting: "The clock has not started yet.", name: "Give the unit a name.", kind: "Pick a type.",
   empty: "Nothing to do yet: add something first.", immobile: "Anti-aircraft units cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.",
   phase: "The phase changed meanwhile. Look at the top bar and try again.", "too-soon": "The phase only just changed. Click again if you meant it.", unit: "That unit is gone.",
   battle: "That battle is gone.", closed: "That battle is already closed.", result: "Pick a result first.", nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
-  busy: "Too many changes at once. Try again.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", merge: "Only stacks of the same kind and country can join.",
-  front: "A front line needs at least two points.", "front-long": "A front line can have 60 points at most. Take one out first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
-  "in-battle": "That stack is in an open battle. Record its losses there, or take it out of the battle first.", country: "Pick a country.", number: "That number is out of range.", "too-large": "That file is too big."
+  busy: "Too many changes at once. Try again.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.",   front: "A front line needs at least two points.", "front-long": "A front line can have 60 points at most. Take one out first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
+  "in-battle": "That unit is in an open battle. Mark it lost there, or take it out of the battle first.", number: "That number is out of range.", "too-large": "That file is too big."
 };
 export const errText = (code) => ERR[code] || "That did not work (" + (code || "error") + ").";

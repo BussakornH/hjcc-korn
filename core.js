@@ -8,20 +8,10 @@
   "use strict";
 
   const SIDES = {
-    r: { name: "Communist", long: "Communist side", countries: ["North Korea", "China", "Soviet Union", "North Vietnam"] },
-    b: { name: "United Nations", long: "United Nations side", countries: ["South Korea", "United States", "Japan", "Australia"] }
+    r: { name: "Communist Pact", long: "Communist Pact" },
+    b: { name: "UN Joint Task Force", long: "United Nations Joint Task Force" }
   };
-  /* Where a country's new units appear, on land and at sea. The chairs move them from there. */
-  const COUNTRY = {
-    "North Korea": { s: "r", land: [125.75, 39.02], sea: [124.3, 38.55], at: "Pyongyang" },
-    "China": { s: "r", land: [124.39, 40.13], sea: [123.9, 39.55], at: "Dandong" },
-    "Soviet Union": { s: "r", land: [131.9, 43.12], sea: [132.0, 42.75], at: "Vladivostok" },
-    "North Vietnam": { s: "r", land: [123.43, 41.8], sea: [121.6, 38.6], at: "Shenyang" },
-    "South Korea": { s: "b", land: [126.98, 37.57], sea: [125.5, 36.9], at: "Seoul" },
-    "United States": { s: "b", land: [129.05, 35.15], sea: [128.9, 34.5], at: "Busan" },
-    "Japan": { s: "b", land: [130.4, 33.59], sea: [129.9, 34.15], at: "Fukuoka" },
-    "Australia": { s: "b", land: [132.56, 34.25], sea: [130.6, 34.3], at: "Kure" }
-  };
+  const NAME_MAX = 40, RAISE_MAX = 100, TRAIN_COST = 2, MODES = ["buy", "conscription", "ability", "setup"];
   /* name, how many one unit is, what they are, tokens to raise one, where it fights */
   const KIND = {
     militia: { name: "Militia", per: 1000, what: "troops", cost: 2, dom: "land", note: "2 extra tokens turn one into infantry." },
@@ -83,7 +73,7 @@
 
   function initial(now) {
     return {
-      v: 1, seq: 1, day: 1, ph: "idp", turn: 0, at: now, len: PHASE.idp.max * 60, paused: null,
+      v: 1, seq: 1, day: 1, ph: "idp", turn: 0, at: now, len: PHASE.idp.max * 60, paused: null, waiting: true,
       hist: [{ ph: "idp", turn: 0, day: 1, at: now }],
       meter: { r: METER_START, b: METER_START }, tok: { r: TOKENS, b: TOKENS }, inc: { r: TOKENS, b: TOKENS },
       raised: { r: 0, b: 0 }, spent: { r: 0, b: 0 },
@@ -93,34 +83,32 @@
   const phaseName = (d) => (d.ph === "dp" || d.ph === "rp" ? PHASE[d.ph].name + " " + d.turn : PHASE[d.ph].name);
   /* what the operator's main button starts next */
   function nextSteps(d) {
+    if (d.waiting) return [{ to: "idp", label: "Start Initial Deliberation" }];   /* nothing runs until a chair starts it */
     if (d.ph === "idp") return [{ to: "dp", label: "Start Deliberation 1" }];
     if (d.ph === "dp") return [{ to: "rp", label: "Start Reaction " + d.turn }];
     if (d.ph === "rp") return [{ to: "dp", label: "Start Deliberation " + (d.turn + 1) }, { to: "cp", label: "End the day" }];
     return [{ to: "day", label: "Start day " + (d.day + 1) }];
   }
   function remaining(d, now) {
+    if (d.waiting) return d.len;
     const ran = ((d.paused || now) - d.at) / 1000;
     return Math.round(d.len - ran);
   }
 
   /* ---------- changes ---------- */
   const nextId = (d, p) => p + d.seq++;
-  /* step away from v, towards the other side if that would leave the map */
-  const beside = (v, by, lo, hi) => Math.round((v + by > hi || v + by < lo ? v - by : v + by) * 1000) / 1000;
   const unit = (d, id) => { const u = d.units.find((x) => x.id === id); if (!u) throw err("unit"); return u; };
+  /* a unit without a position is still waiting to be put on the map */
+  const placed = (u) => u.lon != null;
+  const inOpenBattle = (d, id) => d.battles.some((b) => b.open && b.u.some((q) => q.id === id));
   function addLog(d, ctx, s, x) { d.log.unshift({ t: ctx.now, s: s || "", x, by: ctx.u }); if (d.log.length > 600) d.log.length = 600; }
-  /* Each kind has its own spot in a small grid around the staging point (column, row), far enough apart to read at the default zoom. */
-  const SLOT = { militia: [0, 0], infantry: [1, 0], special: [2, 0], tank: [0, 1], artillery: [1, 1], aa: [2, 1], fighter: [0, 2], bomber: [1, 2], cas: [2, 2], capital: [0, 0], light: [1, 0], sub: [0, 1], landing: [1, 1] };
-  function stagingSpot(c, k) {
-    const C = COUNTRY[c], sea = KIND[k].dom === "sea", base = sea ? C.sea : C.land, [col, row] = SLOT[k], mid = sea ? 0.5 : 1;
-    const dx = sea ? 0.45 : 0.6, dy = sea ? 0.32 : 0.4;
-    return [Math.round((base[0] + (col - mid) * dx) * 1000) / 1000, Math.round((base[1] + (mid - row) * dy) * 1000) / 1000];
-  }
-  function placeUnits(d, c, k, n, ctx) {
-    const C = COUNTRY[c], spot = stagingSpot(c, k);
-    const near = d.units.find((u) => u.c === c && u.k === k && km([u.lon, u.lat], spot) < 6);
-    if (near) near.n += n;
-    else d.units.push({ id: nextId(d, "u"), s: C.s, c, k, n, lon: spot[0], lat: spot[1] });
+  /* A typed name is used as it is when one unit gets it and nobody on that side has it. Otherwise units are numbered: Infantry 1, Infantry 2. */
+  function freeNames(units, s, base, count, typed) {
+    const taken = new Set(units.filter((u) => u.s === s).map((u) => u.name));
+    if (typed && count === 1 && !taken.has(base)) return [base];
+    const out = [];
+    for (let i = typed && count === 1 ? 2 : 1; out.length < count; i++) if (!taken.has(base + " " + i)) out.push(base + " " + i);
+    return out;
   }
   function startPhase(d, ph, ctx) {
     d.ph = ph; d.at = ctx.now; d.paused = null; d.len = PHASE[ph].max * 60;
@@ -141,7 +129,8 @@
       const to = String(a.to || ""), ok = nextSteps(d).some((n) => n.to === to);
       if (!ok) throw err("phase");
       const last = d.hist[d.hist.length - 1];
-      if (d.hist.length > 1 && ctx.now - last.at < PHASE_GAP) throw err("too-soon");
+      if (!d.waiting && ctx.now - last.at < PHASE_GAP && (d.hist.length > 1 || d.waiting === false)) throw err("too-soon");
+      if (to === "idp") { d.waiting = false; d.at = ctx.now; d.paused = null; last.at = ctx.now; return "Initial Deliberation started"; }
       if (to === "day") { d.day += 1; startPhase(d, "dp", ctx); return "Day " + d.day + " started"; }
       startPhase(d, to, ctx);
       return phaseName(d) + " started" + (to === "dp" && d.turn > 1 ? ". Both sides back to their full tokens" : "");
@@ -152,78 +141,72 @@
       return (add > 0 ? "Added " : "Took off ") + Math.abs(Math.round(add / 60)) + " minutes";
     },
     "phase.pause"(d, a, ctx) {
+      if (d.waiting) throw err("waiting");
       if (d.paused) { d.at += ctx.now - d.paused; d.paused = null; return "Clock restarted"; }
       d.paused = ctx.now; return "Clock paused";
     },
     "unit.move"(d, a, ctx) {
-      const u = unit(d, a.id), [lon, lat] = coord(a.lon, a.lat);
-      if (u.k === "aa" && !ctx.admin && !a.force) throw err("immobile");
-      u.lon = lon; u.lat = lat;
-      return { s: u.s, x: u.c + " " + KIND[u.k].name.toLowerCase() + " moved " + where(lon, lat).replace(/^At/, "to") };
+      const ids = Array.isArray(a.ids) ? [...new Set(a.ids)].slice(0, 500) : [a.id];
+      if (!ids.length) throw err("units");
+      const us = ids.map((id) => unit(d, id)), [lon, lat] = coord(a.lon, a.lat);
+      /* anti-aircraft can be put on the map, but not moved afterwards */
+      if (!ctx.admin && us.some((u) => u.k === "aa" && placed(u))) throw err("immobile");
+      const fresh = us.every((u) => !placed(u)), at = where(lon, lat);
+      us.forEach((u) => { u.lon = lon; u.lat = lat; });
+      return { s: us[0].s, x: (us.length === 1 ? us[0].name : us.length + " " + SIDES[us[0].s].name + " units") + (fresh ? " placed " + at.replace(/^At/, "at") : " moved " + at.replace(/^At/, "to")) };
     },
-    "unit.count"(d, a, ctx) {
-      const u = unit(d, a.id), n = a.d != null ? Math.max(0, Math.min(99999, u.n + int(a.d, -999, 999))) : int(a.n, 0, 99999);
-      const was = u.n;
-      /* 12: a stack in an open battle stays until the battle closes, so its losses are not lost */
-      if (n === 0 && d.battles.some((b) => b.open && b.u.some((q) => q.id === u.id))) throw err("in-battle");
-      if (n === 0) d.units = d.units.filter((x) => x !== u); else u.n = n;
-      return { s: u.s, x: u.c + " " + KIND[u.k].name.toLowerCase() + " changed by hand from " + was + " to " + n };
+    "unit.rename"(d, a, ctx) {
+      const u = unit(d, a.id), was = u.name, name = text(a.name, NAME_MAX);
+      if (!name) throw err("name");
+      u.name = name;
+      return { s: u.s, x: was + " renamed to " + name };
     },
-    "unit.split"(d, a, ctx) {
-      const u = unit(d, a.id), n = int(a.n, 1, u.n - 1);
-      u.n -= n;
-      const id = nextId(d, "u");
-      d.units.push({ id, s: u.s, c: u.c, k: u.k, n, lon: beside(u.lon, 0.12, MAP.lon0, MAP.lon1), lat: beside(u.lat, -0.08, MAP.lat0, MAP.lat1) });
-      ctx.made = id;
-      return { s: u.s, x: u.c + " split " + n + " " + KIND[u.k].name.toLowerCase() + " off a stack of " + (u.n + n) };
+    "unit.remove"(d, a, ctx) {
+      const u = unit(d, a.id);
+      /* a unit in an open battle stays until the battle closes, so its loss is not lost */
+      if (inOpenBattle(d, u.id)) throw err("in-battle");
+      d.units = d.units.filter((x) => x !== u);
+      return { s: u.s, x: u.name + " (" + KIND[u.k].name.toLowerCase() + ") removed by hand" };
     },
-    "unit.merge"(d, a, ctx) {
-      const u = unit(d, a.id), v = unit(d, a.into);
-      if (u === v || u.c !== v.c || u.k !== v.k) throw err("merge");
-      v.n += u.n; d.units = d.units.filter((x) => x !== u);
-      d.battles.forEach((b) => {
-        const q = b.open && b.u.find((z) => z.id === u.id); if (!q) return;
-        const w = b.u.find((z) => z.id === v.id);
-        if (w) { w.x = (w.x || 0) + (q.x || 0); b.u = b.u.filter((z) => z !== q); } else q.id = v.id;
-      });
-      return { s: u.s, x: u.c + " joined two stacks of " + KIND[u.k].name.toLowerCase() };
+    "unit.train"(d, a, ctx) {
+      const u = unit(d, a.id); if (u.k !== "militia") throw err("militia");
+      if (d.tok[u.s] < TRAIN_COST) throw err("tokens");
+      d.tok[u.s] -= TRAIN_COST; d.spent[u.s] += TRAIN_COST; u.k = "infantry";
+      return { s: u.s, x: u.name + " trained from militia into infantry for " + TRAIN_COST + " tokens" };
+    },
+    research(d, a, ctx) {
+      const s = sideOf(a.s), n = int(a.n, 1, 600);
+      if (n > d.tok[s]) throw err("tokens");
+      d.tok[s] -= n; d.spent[s] += n; d.inc[s] += Math.floor(n / 3);
+      return { s, x: SIDES[s].name + " spent " + n + " tokens on research" };
     },
     raise(d, a, ctx) {
-      const c = String(a.c || ""); if (!own(COUNTRY, c)) throw err("country");
-      const s = COUNTRY[c].s, mode = String(a.mode || "buy"); if (!["buy", "conscription", "ability", "setup"].includes(mode)) throw err("mode");
-      const items = {}; let count = 0, cost = 0;
-      Object.keys(a.items || {}).forEach((k) => {
-        if (!own(KIND, k)) throw err("kind");
-        const n = int(a.items[k], 0, 500); if (!n) return;
-        items[k] = n; count += n; cost += n * KIND[k].cost;
+      const s = sideOf(a.s), mode = String(a.mode || "buy");
+      if (!MODES.includes(mode)) throw err("mode");
+      /* one type at a time, or several lines at once: a conscription mixes types */
+      const lines = (Array.isArray(a.items) ? a.items.slice(0, 40) : [a]).map((l) => {
+        l = l && typeof l === "object" ? l : {};
+        const k = String(l.k || ""); if (!own(KIND, k)) throw err("kind");
+        return { k, name: text(l.name, NAME_MAX), count: int(l.count == null ? 1 : l.count, 1, RAISE_MAX) };
       });
-      const rd = mode === "buy" ? int(a.rd || 0, 0, 600) : 0, cv = mode === "buy" ? int(a.cv || 0, 0, 500) : 0;
-      const from = a.from ? d.units.find((u) => u.id === a.from && u.c === c && u.k === "militia") : null;
-      if (a.from && !from) throw err("militia");
-      const militia = from ? from.n : d.units.filter((u) => u.c === c && u.k === "militia").reduce((t, u) => t + u.n, 0);
-      if (cv > militia) throw err("militia");
-      if (!count && !rd && !cv) throw err("empty");
-      if (mode === "buy") {
-        const total = cost + rd + cv * 2;
-        if (total > d.tok[s]) throw err("tokens");
-        if (d.raised[s] + count > UNIT_LIMIT) throw err("limit");
-        d.tok[s] -= total; d.spent[s] += total; d.raised[s] += count;
-        if (rd) d.inc[s] += Math.floor(rd / 3);
-        let left = cv;
-        (from ? [from] : d.units.filter((u) => u.c === c && u.k === "militia")).forEach((u) => {
-          if (!left) return;
-          const t = Math.min(left, u.n); left -= t;
-          if (t === u.n) u.k = "infantry";   /* the whole stack: it becomes infantry where it stands, and keeps its place in any battle */
-          else { u.n -= t; d.units.push({ id: nextId(d, "u"), s: u.s, c, k: "infantry", n: t, lon: beside(u.lon, 0.06, MAP.lon0, MAP.lon1), lat: u.lat }); }
-        });
-      }
+      if (!lines.length) throw err("empty");
+      const count = lines.reduce((t, l) => t + l.count, 0), cost = mode === "buy" ? lines.reduce((t, l) => t + l.count * KIND[l.k].cost, 0) : 0;
+      if (count > RAISE_MAX) throw err("number");
       if (mode === "conscription" && (count < CONSCRIPT_MIN || count > CONSCRIPT_MAX)) throw err("conscription");
-      Object.keys(items).forEach((k) => placeUnits(d, c, k, items[k], ctx));
-      const parts = Object.keys(items).map((k) => items[k] + " " + KIND[k].name.toLowerCase());
-      if (rd) parts.push(rd + " tokens on research");
-      if (cv) parts.push(cv + " militia trained into infantry");
-      const how = { buy: "", conscription: " by conscription", ability: " with a character ability", setup: " for the starting set-up" }[mode];
-      return { s, x: c + " raised " + parts.join(", ") + how + (mode === "buy" ? " for " + (cost + rd + cv * 2) + " tokens" : "") };
+      if (mode === "buy") {
+        if (cost > d.tok[s]) throw err("tokens");
+        if (d.raised[s] + count > UNIT_LIMIT) throw err("limit");
+        d.tok[s] -= cost; d.spent[s] += cost; d.raised[s] += count;
+      }
+      const added = lines.map((l) => {
+        const names = freeNames(d.units, s, l.name || KIND[l.k].name, l.count, !!l.name);
+        names.forEach((name) => d.units.push({ id: nextId(d, "u"), s, k: l.k, name }));
+        const kind = KIND[l.k].name.toLowerCase();
+        return l.count === 1 ? names[0] + " (" + kind + ")" : l.count + " " + kind + " (" + names[0] + " to " + names[l.count - 1] + ")";
+      });
+      ctx.made = d.units[d.units.length - 1].id;
+      const how = { buy: " for " + cost + " tokens", conscription: " by conscription", ability: " with a character ability", setup: " for the starting set-up" }[mode];
+      return { s, x: SIDES[s].name + " added " + added.join(", ") + how };
     },
     "meter.adjust"(d, a, ctx) {
       const s = sideOf(a.s), by = int(a.d, -100, 100), why = text(a.why, 200);
@@ -237,13 +220,14 @@
       return { s: "", x: "Front line redrawn" };
     },
     "battle.open"(d, a, ctx) {
-      const ids = Array.isArray(a.units) ? [...new Set(a.units)].slice(0, 40) : [];
+      const ids = Array.isArray(a.units) ? [...new Set(a.units)].slice(0, 200) : [];
       if (!ids.length) throw err("units");
       const us = ids.map((id) => unit(d, id)), att = us[0].s, mid = us[0];
+      if (!us.every(placed)) throw err("unplaced");
       const b = { id: nextId(d, "b"), at: ctx.now, turn: d.turn, place: nearest(mid.lon, mid.lat), att, u: [], res: null, mr: 0, mb: 0, note: "", open: true };
       us.forEach((u) => b.u.push({ id: u.id, x: 0 }));
       /* enemies close by are pulled in; the chair can take them out again */
-      d.units.forEach((v) => { if (v.s !== att && !b.u.some((q) => q.id === v.id) && us.some((u) => km([u.lon, u.lat], [v.lon, v.lat]) < 45)) b.u.push({ id: v.id, x: 0 }); });
+      d.units.forEach((v) => { if (v.s !== att && placed(v) && !b.u.some((q) => q.id === v.id) && us.some((u) => km([u.lon, u.lat], [v.lon, v.lat]) < 45)) b.u.push({ id: v.id, x: 0 }); });
       d.battles.unshift(b);
       ctx.made = b.id;
       return { s: att, x: "Battle opened near " + b.place };
@@ -251,12 +235,11 @@
     "battle.set"(d, a, ctx) {
       const b = d.battles.find((q) => q.id === a.id); if (!b) throw err("battle");
       if (!b.open) throw err("closed");
-      if (a.add) { const u = unit(d, a.add); if (!b.u.some((q) => q.id === u.id)) b.u.push({ id: u.id, x: 0 }); }
+      [].concat(a.add || []).slice(0, 200).forEach((id) => { const u = unit(d, id); if (!placed(u)) throw err("unplaced"); if (!b.u.some((q) => q.id === u.id)) b.u.push({ id: u.id, x: 0 }); });
       if (a.drop) b.u = b.u.filter((q) => q.id !== a.drop);
       if (a.lose) {
-        const q = b.u.find((q) => q.id === a.lose.id), u = q && d.units.find((v) => v.id === q.id); if (!q) throw err("unit");
-        const max = u ? u.n : 0;
-        q.x = a.lose.d != null ? Math.max(0, Math.min(max, (q.x || 0) + int(a.lose.d, -999, 999))) : int(a.lose.x, 0, max);
+        const q = b.u.find((z) => z.id === a.lose.id); if (!q) throw err("unit");
+        q.x = int(a.lose.x, 0, 1);
       }
       if (a.res !== undefined) { if (![null, "att", "def", "draw"].includes(a.res)) throw err("result"); b.res = a.res; }
       if (a.mr !== undefined) b.mr = int(a.mr, -100, 100);
@@ -272,18 +255,17 @@
       const b = d.battles.find((q) => q.id === a.id); if (!b) throw err("battle");
       if (!b.open) throw err("closed");
       if (!b.res) throw err("result");
-      const lost = { r: 0, b: 0 };
+      const lost = { r: 0, b: 0 }, names = [], gone = new Set();
       b.u.forEach((q) => {
-        const u = d.units.find((v) => v.id === q.id); if (!u || !q.x) return;
-        q.k = u.k; q.c = u.c; q.s = u.s; q.n = u.n;
-        lost[u.s] += Math.min(q.x, u.n); u.n -= q.x;
+        const u = d.units.find((v) => v.id === q.id); if (!u) return;
+        q.s = u.s; q.k = u.k; q.name = u.name;   /* the record keeps who was there, even once they are off the map */
+        if (q.x) { lost[u.s] += 1; names.push(u.name); gone.add(u.id); }
       });
-      b.u.forEach((q) => { const u = d.units.find((v) => v.id === q.id); if (u && !q.k) { q.k = u.k; q.c = u.c; q.s = u.s; q.n = u.n; } });
-      d.units = d.units.filter((u) => u.n > 0);
+      d.units = d.units.filter((u) => !gone.has(u.id));
       d.meter.r = Math.max(0, Math.min(100, d.meter.r + b.mr)); d.meter.b = Math.max(0, Math.min(100, d.meter.b + b.mb));
       b.open = false; b.done = ctx.now;
-      const res = b.res === "draw" ? "both sides pulled back" : (b.res === "att") === (b.att === "r") ? "the Communist side won" : "the UN side won";
-      return { s: b.att, x: "Battle near " + b.place + " closed: " + res + ". Lost " + lost.r + " Communist and " + lost.b + " UN units" + (b.note ? ". " + b.note : "") };
+      const res = b.res === "draw" ? "both sides pulled back" : (b.res === "att") === (b.att === "r") ? "the Communist Pact won" : "the UN Joint Task Force won";
+      return { s: b.att, x: "Battle near " + b.place + " closed: " + res + ". Lost " + lost.r + " Communist Pact and " + lost.b + " UN Joint Task Force units" + (names.length ? " (" + names.join(", ") + ")" : "") + (b.note ? ". " + b.note : "") };
     },
     "admin.set"(d, a, ctx) {
       if (!ctx.admin) throw Object.assign(new Error("forbidden"), { status: 403, error: "forbidden" });
@@ -333,6 +315,7 @@
   /* apply(doc, action, ctx) -> new doc. ctx: { u: username, now: ms, admin: bool }. Throws { status, error } when the action breaks a rule. */
   function apply(doc, a, ctx) {
     a = a && typeof a === "object" ? a : {};
+    doc = upgrade(doc);
     const d = JSON.parse(JSON.stringify(doc));
     if (a.op === "undo") {
       d.undo = d.undo.filter(undoable);
@@ -349,7 +332,7 @@
       if (!ctx.admin) throw Object.assign(new Error("forbidden"), { status: 403, error: "forbidden" });
       let n;
       if (a.op === "admin.reset") n = initial(ctx.now);
-      else { n = a.doc; if (!valid(n)) throw err("backup"); n = JSON.parse(JSON.stringify(n)); n.undo = []; delete n.dirs; delete n.press; n.seq = Math.max(whole(n.seq, 1, 1e9) ? n.seq : 1, nextSeq(n)); }
+      else { n = upgrade(a.doc); if (!valid(n)) throw err("backup"); n = JSON.parse(JSON.stringify(n)); n.undo = []; delete n.dirs; delete n.press; n.seq = Math.max(whole(n.seq, 1, 1e9) ? n.seq : 1, nextSeq(n)); }
       n.v = d.v + 1;
       addLog(n, ctx, "", a.op === "admin.reset" ? "Game started over" : "Game restored from a backup");
       return n;
@@ -379,19 +362,44 @@
     if (!sides(n.meter, 0, 100) || !sides(n.tok, 0, 99999) || !sides(n.inc, 0, 99999) || !sides(n.raised, 0, 9999)) return false;
     if (n.spent != null && !sides(n.spent, 0, 99999)) return false;
     if (n.paused != null && !num(n.paused, 0, 1e15)) return false;
+    if (n.waiting != null && typeof n.waiting !== "boolean") return false;
     const list = (v, max, ok) => Array.isArray(v) && v.length <= max && v.every((x) => obj(x) && ok(x));
-    return list(n.units, 5000, (u) => ID.test(u.id) && (u.s === "r" || u.s === "b") && own(COUNTRY, u.c) && own(KIND, u.k) && whole(u.n, 1, 99999) && num(u.lon, MAP.lon0 - 1, MAP.lon1 + 1) && num(u.lat, MAP.lat0 - 1, MAP.lat1 + 1)) &&
-      list(n.battles, 2000, (b) => ID.test(b.id) && (b.att === "r" || b.att === "b") && str(b.place, 80) && Array.isArray(b.u) && b.u.every((q) => obj(q) && ID.test(q.id) && whole(q.x || 0, 0, 99999) && (q.k == null || own(KIND, q.k))) && whole(b.mr, -100, 100) && whole(b.mb, -100, 100)) &&
+    return list(n.units, 5000, (u) => ID.test(u.id) && (u.s === "r" || u.s === "b") && own(KIND, u.k) && str(u.name, 80) && u.name.length > 0 && ((u.lon == null && u.lat == null) || (num(u.lon, MAP.lon0 - 1, MAP.lon1 + 1) && num(u.lat, MAP.lat0 - 1, MAP.lat1 + 1)))) &&
+      list(n.battles, 2000, (b) => ID.test(b.id) && (b.att === "r" || b.att === "b") && str(b.place, 80) && Array.isArray(b.u) && b.u.every((q) => obj(q) && ID.test(q.id) && whole(q.x || 0, 0, 99999) && (q.k == null || own(KIND, q.k)) && (q.name == null || str(q.name, 80))) && whole(b.mr, -100, 100) && whole(b.mb, -100, 100)) &&
       Array.isArray(n.front) && n.front.length >= 2 && n.front.length <= 60 && n.front.every((p) => Array.isArray(p) && num(p[0], MAP.lon0, MAP.lon1) && num(p[1], MAP.lat0, MAP.lat1)) &&
       list(n.log, 5000, (l) => num(l.t, 0, 1e15) && str(l.x, 10000)) && list(n.hist, 1000, (h) => own(PHASE, h.ph) && num(h.at, 0, 1e15));
   }
   /* the next free number for new ids, so restored records keep unique ids */
   const nextSeq = (n) => 1 + Math.max(0, ...["units", "battles"].flatMap((k) => n[k].map((o) => +o.id.slice(1))), ...(n.undo || []).map((x) => (x && typeof x.k === "string" ? +x.k.slice(1) || 0 : 0)));
+  /* Games saved before units had names held one stack per country and kind: each stack becomes that many named units.
+     A broken file is handed back as it is, for valid() to refuse. */
+  function upgrade(doc) {
+    /* games made before the clock waited for Start: one that never left its opening phase goes back to not started */
+    if (obj(doc) && doc.waiting === undefined && doc.ph === "idp" && doc.turn === 0 && Array.isArray(doc.hist) && doc.hist.length === 1) doc = Object.assign({}, doc, { waiting: true, paused: null });
+    const stack = (u) => obj(u) && u.name == null && own(KIND, u.k);
+    if (!obj(doc) || !Array.isArray(doc.units) || !Array.isArray(doc.battles) || !doc.units.some(stack)) return doc;
+    if (!doc.units.every((u) => obj(u) && typeof u.id === "string") || !doc.battles.every((b) => obj(b) && typeof b.id === "string" && Array.isArray(b.u))) return doc;
+    const d = JSON.parse(JSON.stringify(doc)), units = [];
+    d.seq = Math.max(whole(d.seq, 1, 1e9) ? d.seq : 1, nextSeq(d));
+    d.units.forEach((u) => {
+      if (!stack(u)) return units.push(u);
+      const n = Math.max(1, Math.min(RAISE_MAX, Math.round(u.n) || 1)), base = (typeof u.c === "string" ? u.c.slice(0, 20) + " " : "") + KIND[u.k].name.toLowerCase();
+      const made = freeNames(units, u.s, base, n, false).map((name, i) => ({ id: i ? nextId(d, "u") : u.id, s: u.s, k: u.k, name, lon: u.lon, lat: u.lat }));
+      units.push(...made);
+      d.battles.forEach((b) => {
+        const at = b.open ? b.u.findIndex((q) => q.id === u.id) : -1; if (at < 0) return;
+        const lost = b.u[at].x || 0;
+        b.u.splice(at, 1, ...made.map((m, i) => ({ id: m.id, x: i < lost ? 1 : 0 })));
+      });
+    });
+    d.units = units; d.undo = [];   /* old undo steps point at stacks that are gone */
+    return d;
+  }
   /* what a Viewer account may see */
   function viewerOf(d, now) {
-    return { v: d.v, day: d.day, ph: d.ph, turn: d.turn, phase: phaseName(d), meter: d.meter, left: remaining(d, now), len: d.len, paused: !!d.paused, hist: d.hist.filter((h) => h.day === d.day).map((h) => ({ ph: h.ph, turn: h.turn })), now };
+    return { v: d.v, day: d.day, ph: d.ph, turn: d.turn, phase: phaseName(d), meter: d.meter, left: remaining(d, now), len: d.len, paused: !!d.paused, waiting: !!d.waiting, hist: d.hist.filter((h) => h.day === d.day).map((h) => ({ ph: h.ph, turn: h.turn })), now };
   }
 
-  return { SIDES, COUNTRY, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
-    initial, apply, lastUndo, stagingSpot, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid };
+  return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
+    initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid };
 });

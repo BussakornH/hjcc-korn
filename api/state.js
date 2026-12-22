@@ -27,7 +27,7 @@ module.exports = L.wrap(async (req, res) => {
   if (me.role === "viewer") return L.send(res, 403, { error: "forbidden" });
   const now = Date.now();
   if (req.method === "GET") {
-    const d = await load(now), url = new URL(req.url, "http://x"), since = Number(url.searchParams.get("v"));
+    const d = Core.upgrade(await load(now)), url = new URL(req.url, "http://x"), since = Number(url.searchParams.get("v"));
     if (since && since === d.v) return L.send(res, 200, { same: true, v: d.v, now });
     return L.send(res, 200, { doc: d, now });
   }
