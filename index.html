@@ -4,85 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in · SENTINEL</title>
-<link rel="icon" type="image/png" href="/favicon.png">
-<link rel="shortcut icon" href="/favicon.ico">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#02060f">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
-<link rel="stylesheet" href="login.css">
-<script src="auth.js"></script>
-<script src="index-gate.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&amp;display=swap">
+<link rel="stylesheet" href="/css/console.css">
+<style>
+.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.06);opacity:0;transition:opacity 1.2s ease}
+.photo.on{opacity:1}
+.tint-hi{position:absolute;inset:0;mix-blend-mode:multiply;background:linear-gradient(155deg,#8DB0A4 0%,#A3AC8C 45%,#E0A83A 100%)}
+.tint-lo{position:absolute;inset:0;mix-blend-mode:lighten;background:linear-gradient(155deg,#0F2B28 0%,#0B1614 60%,#2B200C 100%)}
+.app[data-theme=light] .tint-hi{background:linear-gradient(155deg,#F7F9F6 0%,#E4EDE2 45%,#FFDC8A 100%)}
+.app[data-theme=light] .tint-lo{background:linear-gradient(155deg,#3F7466 0%,#2C5B50 50%,#6B5422 100%)}
+@media (prefers-reduced-motion:reduce){.photo{transition:none}}
+</style>
+<script type="module" src="/js/signin.js"></script>
 </head>
 <body>
-<div class="scene" aria-hidden="true">
-  <canvas id="globe"></canvas>
-  <div class="scan"></div>
-  <div class="vignette"></div>
-  <div class="brk tl"></div><div class="brk tr"></div><div class="brk bl"></div><div class="brk br"></div>
+<div class="app" id="app" data-theme="dark" style="flex-direction:row;background:var(--b1)">
+<main style="flex:none;width:480px;padding:20px 56px 28px;display:flex;flex-direction:column;justify-content:space-between;border-right:1px solid var(--ln);overflow-y:auto">
+<div style="display:flex;align-items:center;justify-content:space-between;margin:0 -20px">
+<img class="on-d" src="/brand/lockup-dark.svg" alt="SENTINEL" style="height:56px"><img class="on-l" src="/brand/lockup-light.svg" alt="SENTINEL" style="height:56px">
+<button type="button" class="bt sq" id="theme" style="border-color:transparent"></button>
 </div>
-
-<header class="bar">
-  <div class="mark"><img src="brand/lockup-dark.svg" alt="Sentinel"></div>
-  <span class="top-link" id="coord">38.90° N &middot; 77.04° W</span>
-</header>
-
-<main>
-  <section class="card" aria-labelledby="t">
-    <div class="body">
-      <h1 id="t">Chair Access</h1>
-      <p class="note" id="note">Chair accounts run every force, the map, morale, sides and rules.</p>
-
-      <form id="f" novalidate>
-        <div class="fld" id="uf">
-          <label for="u">Username</label>
-          <input id="u" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="err" required>
-        </div>
-        <div class="fld">
-          <label for="p">Password</label>
-          <div class="pw">
-            <input id="p" name="password" type="password" autocomplete="current-password" aria-describedby="err" required>
-            <button type="button" id="show" aria-pressed="false" aria-label="Show password">Show</button>
-          </div>
-        </div>
-        <div class="err" id="err" role="alert" aria-live="assertive"></div>
-        <button class="enter" type="submit" id="go">Enter</button>
-        <label class="remember"><input type="checkbox" id="rem"><span>Remember me</span></label>
-        <button type="button" class="forgot" id="forgot">Forgot password?</button>
-        <p class="help" id="help" hidden>Ask your committee admin to reset your account.</p>
-      </form>
-    </div>
-    <button type="button" class="foot" id="role" aria-live="polite" aria-label="Switch access level. Currently chair access.">
-      <span class="pips" aria-hidden="true"><i class="on"></i><i></i></span>
-      <span class="rl" id="roleLbl">Chair access</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </button>
-  </section>
+<form id="form" novalidate>
+<h1 style="font-size:40px;line-height:1.15;letter-spacing:-.01em">Sign in</h1>
+<p class="mut" style="font-size:16px;margin:8px 0 32px">Historical Special Operations Committee, Korean War</p>
+<label for="u" style="display:block;font-weight:700;margin-bottom:8px">Username</label>
+<input id="u" name="u" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" class="in" style="min-height:48px;font-size:16px">
+<label for="p" style="display:block;font-weight:700;margin:20px 0 8px">Password</label>
+<input id="p" name="p" type="password" autocomplete="current-password" class="in" style="min-height:48px;font-size:16px" required>
+<label style="display:flex;align-items:center;gap:10px;min-height:44px;margin:12px 0 16px"><input id="keep" type="checkbox" style="width:18px;height:18px;accent-color:var(--act);margin:0">Keep me signed in</label>
+<p id="err" class="err" role="alert" style="min-height:0;margin:0 0 12px"></p>
+<button type="submit" class="bt go" id="go" style="width:100%;min-height:48px;font-size:16px">Sign in</button>
+<p class="mut" style="margin-top:18px">Forgot your password? An administrator can reset it.</p>
+</form>
+<p class="mut">KMIDS MUN III</p>
 </main>
-
-<div class="grant" id="grant" aria-live="polite" aria-hidden="true">
-  <div class="g-in">
-    <h2>Access granted</h2>
-    <p class="who">Welcome, <b id="gwho"></b></p>
-    <ul class="steps" id="gsteps">
-      <li>Verifying credentials</li><li>Establishing secure channel</li><li>Loading force data</li>
-    </ul>
-    <div class="gbar"><i></i></div>
-  </div>
+<section aria-label="Photographs from the Korean War" style="position:relative;flex:1;min-width:0;overflow:hidden;background:#0B1412">
+<div style="position:absolute;inset:0;isolation:isolate"><img class="photo" id="pa" alt=""><img class="photo" id="pb" alt=""><div class="tint-hi" aria-hidden="true"></div><div class="tint-lo" aria-hidden="true"></div></div>
+<div style="position:absolute;left:0;right:0;bottom:0;background:var(--b1);border-top:1px solid var(--ln);padding:12px 16px 12px 24px;display:flex;align-items:center;gap:24px">
+<div style="flex:1;min-width:0" aria-live="polite"><strong id="cap" style="font-size:16px;line-height:1.35"></strong><div class="mut" id="sub"></div></div>
+<div style="flex:none;display:flex;align-items:center;gap:2px">
+<button type="button" class="bt sq" id="prev" aria-label="Previous photo" style="width:40px;min-height:40px;border-color:transparent"></button>
+<button type="button" class="bt sq" id="play" style="width:40px;min-height:40px;border-color:transparent"></button>
+<button type="button" class="bt sq" id="next" aria-label="Next photo" style="width:40px;min-height:40px;border-color:transparent"></button>
+<span class="num mut" id="count" style="min-width:66px;text-align:right;padding-right:8px"></span>
+</div></div>
+</section>
 </div>
-
-<footer class="hud">
-  <span class="live">Secure channel</span>
-  <span class="sep"></span>
-  <span id="clock">UTC</span>
-  <span class="sep hide-sm"></span>
-  <span class="hide-sm">Global watch &middot; <b id="links">9</b> links nominal</span>
-</footer>
-<p class="legal">SENTINEL &middot; Historical Joint Crisis Committee simulation tool. Fictional. Not affiliated with any real agency or company.</p>
-
-<script src="signin.js"></script>
-<script src="globe.js"></script>
 </body>
 </html>
