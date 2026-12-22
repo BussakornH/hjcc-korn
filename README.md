@@ -37,7 +37,7 @@ Before "Start the game over" or a restore, the server keeps a copy of the game u
 
 What the rules say, and where the draft is silent:
 - Tokens: 120 a side, refilled at the start of every Deliberation; unspent tokens are lost. Research adds a third of what was spent, rounded down, to every later Deliberation.
-- 10 units a side per turn when bought with tokens. **A reading to confirm with the chairs:** conscription (20 to 40 units, the entire cabinet) and character abilities are free and do not count toward the 10. "Set-up" is free placement for the starting positions.
+- 10 units a side per turn when bought with tokens. Conscription (20 to 40 units, the entire cabinet) and character abilities are free and do not count toward the 10: the draft is silent, and the owner confirmed this on 22 December 2026. "Set-up" is free placement for the starting positions.
 - Press releases: 3 per side per Deliberation, counted when a press release directive is approved.
 - Espionage sent as a personal directive is flagged to refuse. Conscription without the entire cabinet, or outside 20 to 40, likewise.
 - Combat: the draft has no attack or defence numbers, so the chair sets the losses and the result. Closing a battle takes the losses off the map and moves the meters.
