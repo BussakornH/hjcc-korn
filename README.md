@@ -48,6 +48,8 @@ What the rules say, and where the draft is silent:
 - Combat: the draft has no attack or defence numbers, so the chair sets the losses and the result. Closing a battle takes the losses off the map and moves the meters.
 - Political meter: starts at 80%. Below 15% a red banner warns that the government may collapse.
 - Starting forces and characters are not in the draft: nothing is placed until the chairs set it up.
+- Cities and supply are house rules, agreed with the owner on 22 December 2026, because the draft has none. `survey` in `core.js` runs at the start of every Reaction and only lists what it found (`check`); a chair confirms or leaves each one on the Map page, under Cities. Taking a city needs a land unit within 15 km and no defending land unit for two Reactions in a row, and moves the meters 5 and 3 (10 and 5 for Seoul and Pyongyang). Units cut off from supply are held in place, then at half strength, then surrender. Chairs can also hand a city over by hand.
+- Supply is traced over a small grid of the mainland (`LAND` in `core.js`, made from the map picture by `scripts/land.py`). Ground within 30 km of an enemy land unit is shut unless one of the side's own land units is nearer; without that, every unit on the front line would count as cut off.
 - Units have a name and a type, one unit per record, under **Communist Pact** or **United Nations Joint Task Force**. There are no countries. A new unit has no position: it waits in the panel on the right of the Map page until a chair drags it onto the map (or clicks it, then clicks the map). Units of one type standing together share a map marker with a count.
 
 ## Vercel setup (once)

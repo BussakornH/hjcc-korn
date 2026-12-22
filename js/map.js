@@ -1,7 +1,7 @@
 /* The war map: a relief picture of Korea with the front line, cities and units on top.
    Drag the map to pan, scroll to zoom, drag a unit to move it, click a unit to pick it.
    In front line mode, drag a point to bend the line, drag a small point between two to add one, double-click a point to take it out. */
-import { sym, esc, focusMark } from "./ui.js";
+import { sym, esc, cls, focusMark } from "./ui.js";
 const C = window.Core, M = C.MAP, ASPECT = M.h / M.w;
 const lx = (lon) => (lon - M.lon0) / (M.lon1 - M.lon0), ly = (lat) => (M.lat1 - lat) / (M.lat1 - M.lat0);
 
@@ -23,8 +23,15 @@ export function createMap(host, o) {
     world.style.width = W + "px"; world.style.height = H + "px";
     world.style.left = Math.round(hw / 2 - lx(view.cx) * W) + "px"; world.style.top = Math.round(hh / 2 - ly(view.cy) * H) + "px";
     host.querySelector(".sbar").style.width = Math.round(W * 100 / ((M.lon1 - M.lon0) * 87.5)) + "px";
-    drawFront();
-    cities.innerHTML = st.cities === false ? "" : C.CITIES.filter((c) => c[3] || W > 2600).map((c) => `<span class="city" style="left:${lx(c[1]) * 100}%;top:${ly(c[2]) * 100}%">${esc(c[0])}</span>`).join("");
+    drawFront(); drawCities();
+  }
+  /* a city a side holds has that side's colour and shape (diamond or square); a contested one says so and has a frame */
+  function drawCities() {
+    const h = st.cities === false ? "" : C.CITIES.filter((c) => c[3] || view.w > 2600).map((c) => {
+      const s = st.held && st.held[c[0]], hot = st.siege && st.siege[c[0]];
+      return `<span class="city${s ? " own " + cls(s) : ""}${hot ? " hot" : ""}" style="left:${lx(c[1]) * 100}%;top:${ly(c[2]) * 100}%">${esc(c[0])}${hot ? ", contested" : ""}</span>`;
+    }).join("");
+    if (cities.__h !== h) cities.innerHTML = cities.__h = h;
   }
   function zoom(f, px, py) {
     const r = world.getBoundingClientRect(), hr = host.getBoundingClientRect();
@@ -68,9 +75,10 @@ export function createMap(host, o) {
     const back = focusMark(units);
     units.innerHTML = st.units === false ? "" : groups((st.list || []).filter((u) => u.lon != null)).map((g) => {
       const picked = g.list.find((x) => x.id === sel), u = picked || g.list[0], n = g.list.length, ids = g.list.map((x) => x.id);
+      const cut = Math.max(0, ...g.list.map((x) => x.cut || 0));
       const what = C.SIDES[g.s].name + " " + C.KIND[g.k].name.toLowerCase();
-      const name = n === 1 ? u.name + ", " + what : n + " " + what + " units: " + g.list.map((x) => x.name).join(", ");
-      return `<button type="button" class="un${ids.some((i) => hl.has(i)) ? " hl" : ""}${dim && !ids.some((i) => dim.has(i)) ? " dim" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${!!picked}" aria-label="${esc(name)}" title="${esc(name)}" style="left:${lx(g.lon) * 100}%;top:${ly(g.lat) * 100}%">${sym(g.s, g.k, 28)}${n > 1 ? `<b class="num">${n}</b>` : ""}${picked ? `<em>${esc(picked.name)}</em>` : ""}</button>`;
+      const name = n === 1 ? u.name + ", " + what : n + " " + what + " units: " + g.list.map((x) => x.name).join(", "), title = name + (cut ? ". Cut off for " + cut + (cut === 1 ? " Reaction" : " Reactions") : "");
+      return `<button type="button" class="un${ids.some((i) => hl.has(i)) ? " hl" : ""}${dim && !ids.some((i) => dim.has(i)) ? " dim" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${!!picked}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${lx(g.lon) * 100}%;top:${ly(g.lat) * 100}%">${sym(g.s, g.k, 28)}${cut ? `<i data-n="Cut ${cut}"></i>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${picked ? `<em>${esc(picked.name)}</em>` : ""}</button>`;
     }).join("");
     if (back) back();
   }
@@ -132,11 +140,9 @@ export function createMap(host, o) {
 
   return {
     update(s) {
-      const wasCities = st.cities;
       st = s; world.classList.toggle("placing", !!s.placing);
       if (!drag || drag.pt == null) front = (s.front || []).map((p) => p.slice());
-      if (wasCities !== s.cities) layout();
-      drawFront(); if (!drag || !drag.un) drawUnits();
+      drawFront(); drawCities(); if (!drag || !drag.un) drawUnits();
     },
     center(lon, lat, w) { view.cx = lon; view.cy = lat; if (w) view.w = w; layout(); },
     destroy() { ro.disconnect(); }

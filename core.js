@@ -49,6 +49,14 @@
   /* the map image covers this box, drawn plainly (longitude and latitude straight across) */
   const MAP = { w: 2560, h: 2052, lon0: 118, lon1: 137, lat0: 32, lat1: 44 };
   const FRONT_START = [[124.55, 38], [125.6, 38], [126.6, 38], [127.6, 38], [128.7, 38]];
+  /* House rules for cities and supply: the draft has none. s: who holds it at the start. port: can supply the UN. cap: a capital, worth more. */
+  const CITY = {
+    Pyongyang: { s: "r", cap: 1 }, Wonsan: { s: "r", port: 1 }, Hungnam: { s: "r", port: 1 }, Sinuiju: { s: "r" }, Chongjin: { s: "r", port: 1 },
+    Seoul: { s: "b", cap: 1 }, Incheon: { s: "b", port: 1 }, Kaesong: { s: "b" }, Gangneung: { s: "b", port: 1 }, Daejeon: { s: "b" }, Daegu: { s: "b" }, Gwangju: { s: "b" }, Busan: { s: "b", port: 1 }
+  };
+  const TAKE_KM = 15, ZONE_KM = 30, SEA_KM = 50, FALL_AT = 3, FALL_MAX = 10;
+  /* The mainland as a grid, row by row from the north west: s sea, k Korea, n the land north of it. Made by scripts/land.py. Supply is traced over it. */
+  const LAND = { lon: 123, lat: 43.5, step: 0.1, cols: 80, rows: 96, cells: "469n2k77n5k75n5k62n3k10n6k3n1s58n1k10n9k3n1s67n9k2n2s62n15k1n2s62n12k6s49n5k7n11k8s48n23k9s48n22k10s48n21k11s38n2k7n3k1n17k12s36n5k6n1k4n15k13s36n7k10n14k13s35n15k2n15k13s34n34k12s33n35k12s33n34k13s31n36k13s30n38k12s27n40k13s25n39k16s23n39k18s21n41k18s19n41k20s17n41k22s16n41k23s14n42k24s14n40k26s13n36k31s12n2s34k32s3n1s1n11s30k50s1k2s26k51s1k5s24k58s22k58s20k1s1k58s20k59s23k56s26k54s27k52s30k51s31k48s33k46s34k45s36k44s36k44s37k41s39k45s36k43s7k1s30k45s4k2s4k1s25k44s2k6s1k1s27k53s28k55s25k55s26k55s26k54s27k53s27k54s26k49s31k48s33k46s34k48s32k48s1k1s29k49s1k1s30k50s29k51s29k51s29k52s28k1s1k50s30k51s28k51s29k50s30k50s30k49s30k50s30k49s30k50s29k49s24k3s1k54s22k1s1k56s13k2s3k2s5k55s11k5s2k5s1k56s8k1s3k67s8k1s4k66s3k1s4k2s1k73s4k361s".replace(/(\d+)([skn])/g, (m, n, c) => c.repeat(+n)) };
 
   const err = (code) => Object.assign(new Error(code), { status: 400, error: code });
   const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
@@ -77,9 +85,11 @@
       hist: [{ ph: "idp", turn: 0, day: 1, at: now }],
       meter: { r: METER_START, b: METER_START }, tok: { r: TOKENS, b: TOKENS }, inc: { r: TOKENS, b: TOKENS },
       raised: { r: 0, b: 0 }, spent: { r: 0, b: 0 },
-      units: [], front: FRONT_START.map((p) => p.slice()), battles: [], log: [], undo: []
+      units: [], front: FRONT_START.map((p) => p.slice()), battles: [], log: [], undo: [], ...ground()
     };
   }
+  /* who holds which city, which are contested and since which Reaction, what the chairs still have to decide, and the meter already lost to surrenders this Reaction */
+  function ground() { return { held: Object.fromEntries(Object.keys(CITY).map((n) => [n, CITY[n].s])), siege: {}, check: [], fell: { r: 0, b: 0 } }; }
   const phaseName = (d) => (d.ph === "dp" || d.ph === "rp" ? PHASE[d.ph].name + " " + d.turn : PHASE[d.ph].name);
   /* what the operator's main button starts next */
   function nextSteps(d) {
@@ -100,6 +110,76 @@
   const unit = (d, id) => { const u = d.units.find((x) => x.id === id); if (!u) throw err("unit"); return u; };
   /* a unit without a position is still waiting to be put on the map */
   const placed = (u) => u.lon != null;
+  const other = (s) => (s === "r" ? "b" : "r");
+  const isLand = (u) => KIND[u.k].dom === "land", isWarship = (u) => u.k === "capital" || u.k === "light" || u.k === "sub";
+  const standing = (d, s, ok) => d.units.filter((u) => u.s === s && placed(u) && ok(u));
+  const anyNear = (us, at, r) => us.some((u) => km([u.lon, u.lat], at) <= r);
+  const cityAt = (name) => CITIES.find((c) => c[0] === name).slice(1, 3);
+  /* the side about to take a city: its land units are there and the holder has none. Ships and planes cannot take ground. */
+  function contested(d, name) {
+    const by = other(d.held[name]), at = cityAt(name);
+    return anyNear(standing(d, by, isLand), at, TAKE_KM) && !anyNear(standing(d, d.held[name], isLand), at, TAKE_KM) ? by : null;
+  }
+  /* The land units of both sides with no way back to supply. A route may not cross ground within 30 km of an enemy land unit, unless one of
+     its own land units is nearer: otherwise every unit on the front line would count as cut off. Supply comes from China and the Soviet Union
+     for the Pact, from held ports for the UN, and for both over the beach from their own landing craft. Warships close by shut a port or a
+     beach unless the side has warships there too. Units on islands, at sea or in Japan have no road to trace and never count. */
+  function cutOff(d) {
+    const out = new Set(), N = LAND.cells.length, W = LAND.cols;
+    const col = (lon) => Math.floor((lon - LAND.lon) / LAND.step), row = (lat) => Math.floor((LAND.lat - lat) / LAND.step);
+    const mid = (i) => [LAND.lon + ((i % W) + 0.5) * LAND.step, LAND.lat - (Math.floor(i / W) + 0.5) * LAND.step];
+    const around = (at, r, f) => { const c = col(at[0]), t = row(at[1]); for (let y = Math.max(0, t - 5); y <= Math.min(LAND.rows - 1, t + 5); y++) for (let x = Math.max(0, c - 5); x <= Math.min(W - 1, c + 5); x++) { const i = y * W + x, k = km(mid(i), at); if (k <= r) f(i, k); } };
+    const ashore = (at, r) => { let best = -1, far = Infinity; around(at, r, (i, k) => { if (LAND.cells[i] !== "s" && k < far) { far = k; best = i; } }); return best; };
+    const nearestOf = (us) => { const a = new Float64Array(N).fill(Infinity); us.forEach((u) => around([u.lon, u.lat], ZONE_KM, (i, k) => { if (k < a[i]) a[i] = k; })); return a; };
+    ["r", "b"].forEach((s) => {
+      const mine = standing(d, s, isLand); if (!mine.length) return;
+      const foe = nearestOf(standing(d, other(s), isLand)), own_ = nearestOf(mine);
+      const open = (i) => LAND.cells[i] !== "s" && !(foe[i] <= ZONE_KM && foe[i] < own_[i]);
+      const seen = new Uint8Array(N), todo = [], from = (i) => { if (i >= 0 && !seen[i] && open(i)) { seen[i] = 1; todo.push(i); } };
+      const shut = (at) => anyNear(standing(d, other(s), isWarship), at, SEA_KM) && !anyNear(standing(d, s, isWarship), at, SEA_KM);
+      if (s === "r") for (let i = 0; i < N; i++) { if (LAND.cells[i] === "n") from(i); }
+      else Object.keys(CITY).forEach((n) => { if (CITY[n].port && d.held[n] === s && !shut(cityAt(n))) from(ashore(cityAt(n), ZONE_KM)); });
+      standing(d, s, (u) => u.k === "landing").forEach((u) => { if (!shut([u.lon, u.lat])) around([u.lon, u.lat], ZONE_KM, from); });
+      while (todo.length) { const i = todo.pop(), x = i % W; if (x) from(i - 1); if (x < W - 1) from(i + 1); if (i >= W) from(i - W); if (i < N - W) from(i + W); }
+      mine.forEach((u) => {
+        const i = ashore([u.lon, u.lat], 25); if (i < 0) return;
+        const x = i % W, y = Math.floor(i / W); let ok = false;
+        for (let b = Math.max(0, y - 1); b <= Math.min(LAND.rows - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(W - 1, x + 1); a++) if (seen[b * W + a]) ok = true;
+        if (!ok) out.add(u.id);
+      });
+    });
+    return out;
+  }
+  /* what taking a city or a surrender does to the meters: the new values for both sides */
+  function outcome(d, i) {
+    const m = { r: d.meter.r, b: d.meter.b }, add = (s, by) => { m[s] = Math.max(0, Math.min(100, m[s] + by)); };
+    if (i.t === "take") { const cap = CITY[i.city].cap; add(other(i.s), cap ? -10 : -5); add(i.s, cap ? 5 : 3); }
+    if (i.t === "fall") add(i.s, -Math.min(i.units.filter((id) => d.units.some((u) => u.id === id)).length, FALL_MAX - d.fell[i.s]));
+    return m;
+  }
+  const count = (n, one) => n + " " + one + (n === 1 ? "" : "s");
+  /* The start of a Reaction: note the cities newly contested, and list what a chair has to decide. Nothing on the list happens until a chair says so. */
+  function survey(d) {
+    const fresh = [], groups = new Map();
+    d.check = []; d.fell = { r: 0, b: 0 };
+    Object.keys(CITY).forEach((name) => {
+      const by = contested(d, name);
+      if (!by) delete d.siege[name];
+      else if (d.siege[name] && d.siege[name].s === by) d.check.push({ id: nextId(d, "c"), t: "take", s: by, city: name });
+      else { d.siege[name] = { s: by, turn: d.turn }; fresh.push(name); }
+    });
+    const cut = cutOff(d);
+    d.units.forEach((u) => {
+      if (!cut.has(u.id)) { delete u.cut; return; }   /* a way back is open again: the count starts over */
+      const n = Math.min(FALL_AT, (u.cut || 0) + 1), place = nearest(u.lon, u.lat), key = u.s + n + place;
+      if (!groups.has(key)) groups.set(key, { id: nextId(d, "c"), t: n === FALL_AT ? "fall" : "cut", s: u.s, n, place, units: [] });
+      groups.get(key).units.push(u.id);
+    });
+    d.check.push(...groups.values());
+    return (fresh.length ? ". Contested: " + fresh.join(", ") : "") + (d.check.length ? ". " + count(d.check.length, "decision") + " waiting on the map" : "");
+  }
+  /* drop decisions that no longer mean anything: the units are gone, or the city already changed hands */
+  function tidy(d) { d.check = d.check.filter((i) => (i.t === "take" ? d.held[i.city] !== i.s : i.units.some((id) => d.units.some((u) => u.id === id)))); }
   const inOpenBattle = (d, id) => d.battles.some((b) => b.open && b.u.some((q) => q.id === id));
   function addLog(d, ctx, s, x) { d.log.unshift({ t: ctx.now, s: s || "", x, by: ctx.u }); if (d.log.length > 600) d.log.length = 600; }
   /* A typed name is used as it is when one unit gets it and nobody on that side has it. Otherwise units are numbered: Infantry 1, Infantry 2. */
@@ -133,6 +213,7 @@
       if (to === "idp") { d.waiting = false; d.at = ctx.now; d.paused = null; last.at = ctx.now; return "Initial Deliberation started"; }
       if (to === "day") { d.day += 1; startPhase(d, "dp", ctx); return "Day " + d.day + " started"; }
       startPhase(d, to, ctx);
+      if (to === "rp") return phaseName(d) + " started" + survey(d);
       return phaseName(d) + " started" + (to === "dp" && d.turn > 1 ? ". Both sides back to their full tokens" : "");
     },
     "phase.time"(d, a, ctx) {
@@ -151,6 +232,9 @@
       const us = ids.map((id) => unit(d, id)), [lon, lat] = coord(a.lon, a.lat);
       /* anti-aircraft can be put on the map, but not moved afterwards */
       if (!ctx.admin && us.some((u) => u.k === "aa" && placed(u))) throw err("immobile");
+      /* a unit marked as cut off can only fight its way out: it moves while it is in a battle, or once a way back is open */
+      const held = ctx.admin ? [] : us.filter((u) => u.cut && !inOpenBattle(d, u.id));
+      if (held.length) { const cut = cutOff(d); if (held.some((u) => cut.has(u.id))) throw err("cut-off"); }
       const fresh = us.every((u) => !placed(u)), at = where(lon, lat);
       us.forEach((u) => { u.lon = lon; u.lat = lat; });
       return { s: us[0].s, x: (us.length === 1 ? us[0].name : us.length + " " + SIDES[us[0].s].name + " units") + (fresh ? " placed " + at.replace(/^At/, "at") : " moved " + at.replace(/^At/, "to")) };
@@ -267,6 +351,32 @@
       const res = b.res === "draw" ? "both sides pulled back" : (b.res === "att") === (b.att === "r") ? "the Communist Pact won" : "the UN Joint Task Force won";
       return { s: b.att, x: "Battle near " + b.place + " closed: " + res + ". Lost " + lost.r + " Communist Pact and " + lost.b + " UN Joint Task Force units" + (names.length ? " (" + names.join(", ") + ")" : "") + (b.note ? ". " + b.note : "") };
     },
+    "check.yes"(d, a, ctx) {
+      const i = d.check.find((q) => q.id === a.id); if (!i) throw err("decided");
+      const m = outcome(d, i), S = SIDES[i.s].name, o = other(i.s);
+      const us = i.t === "take" ? [] : d.units.filter((u) => i.units.includes(u.id)), who = us.length ? S + ": " + count(us.length, "unit") + " near " + i.place : "", names = " (" + us.map((u) => u.name).join(", ") + ")";
+      if (i.t === "fall" && us.some((u) => inOpenBattle(d, u.id))) throw err("in-battle");
+      d.check = d.check.filter((q) => q !== i);
+      if (i.t === "take") {
+        d.held[i.city] = i.s; delete d.siege[i.city]; d.meter = m;
+        return { s: i.s, x: i.city + " captured by the " + S + ". Political meters: " + SIDES[o].name + " down to " + m[o] + "%, " + S + " up to " + m[i.s] + "%" };
+      }
+      if (i.t === "cut") { us.forEach((u) => { u.cut = i.n; }); return { s: i.s, x: who + " cut off from supply" + (i.n > 1 ? " for " + count(i.n, "Reaction") + ", now at half strength" : "") + names }; }
+      d.fell[i.s] += d.meter[i.s] - m[i.s]; d.meter = m;
+      d.units = d.units.filter((u) => !us.includes(u));
+      return { s: i.s, x: who + " surrendered" + names + ". Political meter down to " + m[i.s] + "%" };
+    },
+    "check.no"(d, a, ctx) {
+      const i = d.check.find((q) => q.id === a.id); if (!i) throw err("decided");
+      d.check = d.check.filter((q) => q !== i);
+      return { s: i.s, x: i.t === "take" ? i.city + " not captured, by the chair's decision" : SIDES[i.s].name + ": units near " + i.place + (i.t === "cut" ? " not counted as cut off" : " did not surrender") + ", by the chair's decision" };
+    },
+    "city.set"(d, a, ctx) {
+      const s = sideOf(a.s), name = String(a.city || ""); if (!own(CITY, name)) throw err("city");
+      if (d.held[name] === s) throw err("held");
+      d.held[name] = s; delete d.siege[name];
+      return { s, x: name + " handed over to the " + SIDES[s].name + " by a chair" };
+    },
     "admin.set"(d, a, ctx) {
       if (!ctx.admin) throw Object.assign(new Error("forbidden"), { status: 403, error: "forbidden" });
       const parts = [];
@@ -339,6 +449,7 @@
     }
     if (!own(OPS, a.op)) throw err("op");
     const out = OPS[a.op](d, a, ctx), r = typeof out === "string" ? { s: "", x: out } : out;
+    tidy(d);
     const p = diff(doc, d);
     if (!Object.keys(p).length) return doc;
     if (!ctx.quiet) addLog(d, ctx, r.s, r.x);
@@ -364,18 +475,23 @@
     if (n.paused != null && !num(n.paused, 0, 1e15)) return false;
     if (n.waiting != null && typeof n.waiting !== "boolean") return false;
     const list = (v, max, ok) => Array.isArray(v) && v.length <= max && v.every((x) => obj(x) && ok(x));
-    return list(n.units, 5000, (u) => ID.test(u.id) && (u.s === "r" || u.s === "b") && own(KIND, u.k) && str(u.name, 80) && u.name.length > 0 && ((u.lon == null && u.lat == null) || (num(u.lon, MAP.lon0 - 1, MAP.lon1 + 1) && num(u.lat, MAP.lat0 - 1, MAP.lat1 + 1)))) &&
+    return list(n.units, 5000, (u) => ID.test(u.id) && (u.s === "r" || u.s === "b") && own(KIND, u.k) && str(u.name, 80) && u.name.length > 0 && ((u.lon == null && u.lat == null) || (num(u.lon, MAP.lon0 - 1, MAP.lon1 + 1) && num(u.lat, MAP.lat0 - 1, MAP.lat1 + 1))) && (u.cut == null || whole(u.cut, 1, FALL_AT))) &&
+      obj(n.held) && Object.keys(n.held).length === Object.keys(CITY).length && Object.keys(CITY).every((c) => n.held[c] === "r" || n.held[c] === "b") &&
+      obj(n.siege) && Object.keys(n.siege).every((c) => own(CITY, c) && obj(n.siege[c]) && (n.siege[c].s === "r" || n.siege[c].s === "b") && whole(n.siege[c].turn, 0, 999)) && sides(n.fell, 0, FALL_MAX) &&
+      list(n.check, 500, (i) => ID.test(i.id) && (i.s === "r" || i.s === "b") && (i.t === "take" ? own(CITY, i.city) : (i.t === "cut" || i.t === "fall") && whole(i.n, 1, FALL_AT) && str(i.place, 80) && Array.isArray(i.units) && i.units.every((id) => ID.test(id)))) &&
       list(n.battles, 2000, (b) => ID.test(b.id) && (b.att === "r" || b.att === "b") && str(b.place, 80) && Array.isArray(b.u) && b.u.every((q) => obj(q) && ID.test(q.id) && whole(q.x || 0, 0, 99999) && (q.k == null || own(KIND, q.k)) && (q.name == null || str(q.name, 80))) && whole(b.mr, -100, 100) && whole(b.mb, -100, 100)) &&
       Array.isArray(n.front) && n.front.length >= 2 && n.front.length <= 60 && n.front.every((p) => Array.isArray(p) && num(p[0], MAP.lon0, MAP.lon1) && num(p[1], MAP.lat0, MAP.lat1)) &&
       list(n.log, 5000, (l) => num(l.t, 0, 1e15) && str(l.x, 10000)) && list(n.hist, 1000, (h) => own(PHASE, h.ph) && num(h.at, 0, 1e15));
   }
   /* the next free number for new ids, so restored records keep unique ids */
-  const nextSeq = (n) => 1 + Math.max(0, ...["units", "battles"].flatMap((k) => n[k].map((o) => +o.id.slice(1))), ...(n.undo || []).map((x) => (x && typeof x.k === "string" ? +x.k.slice(1) || 0 : 0)));
+  const nextSeq = (n) => 1 + Math.max(0, ...["units", "battles", "check"].flatMap((k) => (n[k] || []).map((o) => +o.id.slice(1))), ...(n.undo || []).map((x) => (x && typeof x.k === "string" ? +x.k.slice(1) || 0 : 0)));
   /* Games saved before units had names held one stack per country and kind: each stack becomes that many named units.
      A broken file is handed back as it is, for valid() to refuse. */
   function upgrade(doc) {
     /* games made before the clock waited for Start: one that never left its opening phase goes back to not started */
     if (obj(doc) && doc.waiting === undefined && doc.ph === "idp" && doc.turn === 0 && Array.isArray(doc.hist) && doc.hist.length === 1) doc = Object.assign({}, doc, { waiting: true, paused: null });
+    /* games from before cities could be taken: everyone holds what they started with */
+    if (obj(doc) && doc.held === undefined) doc = Object.assign({}, doc, ground());
     const stack = (u) => obj(u) && u.name == null && own(KIND, u.k);
     if (!obj(doc) || !Array.isArray(doc.units) || !Array.isArray(doc.battles) || !doc.units.some(stack)) return doc;
     if (!doc.units.every((u) => obj(u) && typeof u.id === "string") || !doc.battles.every((b) => obj(b) && typeof b.id === "string" && Array.isArray(b.u))) return doc;
@@ -401,5 +517,5 @@
   }
 
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
-    initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid };
+    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid, contested, cutOff, outcome, other, isLand };
 });

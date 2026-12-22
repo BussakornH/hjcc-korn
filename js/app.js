@@ -1,6 +1,6 @@
 /* The operator console: top bar, page rail, keeping in step with the server, and the actions every page shares. */
 import { call, me, signOut } from "./api.js";
-import { esc, ic, I, flag, clock, theme, themeLabel, toast, fill, errText, cls } from "./ui.js";
+import { esc, ic, I, flag, clock, theme, themeLabel, toast, fill, errText, cls, plural } from "./ui.js";
 import mapPage from "./pages/map.js";
 import forcesPage from "./pages/forces.js";
 import combatPage from "./pages/combat.js";
@@ -62,9 +62,9 @@ function tick() {
   c.parentElement.title = ctx.doc.waiting ? "Not started" : ctx.doc.paused ? "Clock paused" : l < 0 ? "Over time" : "Time left in this phase";
 }
 function drawRail() {
-  const d = ctx.doc, open = d.battles.filter((b) => b.open).length, waiting = d.units.filter((u) => u.lon == null).length;
+  const d = ctx.doc, open = d.battles.filter((b) => b.open).length, waiting = d.units.filter((u) => u.lon == null).length, ask = d.check.length;
   fill($("rail"), NAV.filter((n) => n[0] !== "admin" || ctx.admin()).map(([k, t, i]) => {
-    const badge = k === "combat" && open ? `<b>${open}</b>` : k === "map" && waiting ? `<b>${waiting}</b>` : "";
+    const badge = k === "combat" && open ? `<b>${open}</b>` : k === "map" && ask ? `<b title="Decisions waiting">${ask}<span class="vh"> decisions waiting</span></b>` : k === "map" && waiting ? `<b title="Units to place">${waiting}<span class="vh"> units to place</span></b>` : "";
     return `<a href="#${k}"${ctx.name === k ? ' aria-current="page"' : ""}>${ic(I[i])}${t}${badge}</a>`;
   }).join(""));
 }
@@ -113,9 +113,13 @@ ${d.waiting ? `<p class="hint" style="margin-top:10px">The clock starts when you
   },
   async next(b) {
     const to = b.dataset.to, label = b.textContent;
-    if (to === "dp" && ctx.doc.ph === "rp") { const open = ctx.doc.battles.filter((x) => x.open).length; if (open && !confirm(open + " battle" + (open > 1 ? "s are" : " is") + " still open. " + label + " anyway?")) return; }
+    if (ctx.doc.ph === "rp") {
+      const open = to === "dp" ? ctx.doc.battles.filter((x) => x.open).length : 0, ask = ctx.doc.check.length, are = (n, one) => n + " " + one + (n > 1 ? "s are" : " is");
+      const left = [open ? are(open, "battle") + " still open." : "", ask ? are(ask, "decision") + " still waiting on the Map page." : ""].filter(Boolean).join(" ");
+      if (left && !confirm(left + " " + label + " anyway?")) return;
+    }
     const r = await ctx.act({ op: "phase.next", to });
-    if (r.ok) toast(label.replace(/^Start /, "") + " started" + ((to === "dp" && ctx.doc.turn > 1) || to === "day" ? ". Tokens refilled." : "."));
+    if (r.ok) toast(label.replace(/^Start /, "") + " started" + ((to === "dp" && ctx.doc.turn > 1) || to === "day" ? ". Tokens refilled." : to === "rp" && ctx.doc.check.length ? ". " + plural(ctx.doc.check.length, "decision") + " waiting on the Map page." : "."));
   },
   async undo(b) { const x = C.lastUndo(ctx.doc); if (!x) return; const r = await ctx.act({ op: "undo", k: x.k }); if (r.ok) toast("Undid: " + x.x); },
   theme() { flip(); drawTop(); if (ctx.page && ctx.page.theme) ctx.page.theme(ctx); },

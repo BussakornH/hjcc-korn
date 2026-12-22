@@ -1,6 +1,6 @@
 /* Forces page: add units by name and type for one side, and keep the list of them. Pattern: list / index, with the add form above the list. */
 import { esc, cls, fill, toast, sym, num, plural } from "../ui.js";
-import { stepper, strength, spot } from "../parts.js";
+import { stepper, strength, spot, cutNote } from "../parts.js";
 const C = window.Core;
 const MODES = { buy: "With tokens", conscription: "Conscription", ability: "Character ability", setup: "Set-up" };
 const MODE_NOTE = {
@@ -43,7 +43,7 @@ ${f.show ? `<p role="alert" class="red" style="margin-top:8px">${esc(f.problem)}
 }
 function row(ctx, x) {
   const u = ctx.u, d = ctx.doc, editing = u.ren === x.id;
-  return `<tr><th scope="row"><div style="display:flex;align-items:center;gap:12px;font-weight:400">${sym(x.s, x.k, 26)}${editing ? `<label class="vh" for="rn">New name for ${esc(x.name)}</label><input id="rn" class="in" style="min-height:36px" data-k="rn" form="renForm" maxlength="${C.NAME_MAX}" value="${esc(u.rn == null ? x.name : u.rn)}">` : `<strong class="wrap">${esc(x.name)}</strong>`}</div></th><td>${esc(C.KIND[x.k].name)}</td><td class="mut">${esc(strength(x))}</td><td class="${x.lon == null ? "amb" : "mut"}">${esc(spot(x))}</td><td><div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;padding:6px 0">${editing
+  return `<tr><th scope="row"><div style="display:flex;align-items:center;gap:12px;font-weight:400">${sym(x.s, x.k, 26)}${editing ? `<label class="vh" for="rn">New name for ${esc(x.name)}</label><input id="rn" class="in" style="min-height:36px" data-k="rn" form="renForm" maxlength="${C.NAME_MAX}" value="${esc(u.rn == null ? x.name : u.rn)}">` : `<strong class="wrap">${esc(x.name)}</strong>`}</div></th><td>${esc(C.KIND[x.k].name)}</td><td class="mut">${esc(strength(x))}</td><td class="${x.lon == null ? "amb" : "mut"}">${esc(spot(x))}${cutNote(x)}</td><td><div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;padding:6px 0">${editing
     ? `<button type="submit" form="renForm" class="bt sm go" data-act="frc.rensave" data-id="${esc(x.id)}">Save name</button><button type="button" class="bt sm" data-act="frc.rencancel">Cancel</button>`
     : `${x.k === "militia" ? `<button type="button" class="bt sm" data-act="frc.train" data-id="${esc(x.id)}" aria-label="Train ${esc(x.name)} into infantry" title="Train into infantry for ${C.TRAIN_COST} tokens">Train</button>` : ""}<button type="button" class="bt sm" data-act="frc.show" data-id="${esc(x.id)}" aria-label="${x.lon == null ? "Place" : "Show"} ${esc(x.name)} on the map">${x.lon == null ? "Place" : "Show"}</button><button type="button" class="bt sm" data-act="frc.ren" data-id="${esc(x.id)}" aria-label="Rename ${esc(x.name)}">Rename</button>${d.battles.some((b) => b.open && b.u.some((q) => q.id === x.id)) ? `<span class="meta">In a battle</span>` : `<button type="button" class="bt sm" data-act="frc.remove" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">Remove</button>`}`}</div></td></tr>`;
 }

@@ -5,9 +5,11 @@ const C = window.Core;
 export const unitName = (u) => C.KIND[u.k].name;
 /* where a unit is, in words */
 export const spot = (u) => (u.lon == null ? "Not on the map yet" : C.where(u.lon, u.lat));
-export const strength = (u) => num(C.KIND[u.k].per) + " " + C.KIND[u.k].what;
+export const strength = (u) => num(C.KIND[u.k].per) + " " + C.KIND[u.k].what + (u.cut >= 2 ? ", half strength" : "");
+/* ", cut off" after a unit's place, once a chair has confirmed it */
+export const cutNote = (u) => (u.cut ? ", cut off" : "");
 export function unitRow(u, act, extra) {
-  return `<button type="button" class="row" data-act="${act}" data-id="${esc(u.id)}">${sym(u.s, u.k, 26)}<span class="t"><span class="wrap" style="display:block">${esc(u.name)}</span><span class="meta" style="display:block">${esc(unitName(u))}, ${esc(spot(u).replace(/^At /, "at "))}</span></span>${extra || ""}</button>`;
+  return `<button type="button" class="row" data-act="${act}" data-id="${esc(u.id)}">${sym(u.s, u.k, 26)}<span class="t"><span class="wrap" style="display:block">${esc(u.name)}</span><span class="meta" style="display:block">${esc(unitName(u))}, ${esc(spot(u).replace(/^At /, "at "))}${cutNote(u)}</span></span>${extra || ""}</button>`;
 }
 /* Today's phases across the bottom of the map, with each side's actions under them */
 export function timeline(d, now) {

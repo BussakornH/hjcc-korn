@@ -86,6 +86,8 @@ export const ERR = {
   phase: "The phase changed meanwhile. Look at the top bar and try again.", "too-soon": "The phase only just changed. Click again if you meant it.", unit: "That unit is gone.",
   battle: "That battle is gone.", closed: "That battle is already closed.", result: "Pick a result first.", nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
   busy: "Too many changes at once. Try again.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.",   front: "A front line needs at least two points.", "front-long": "A front line can have 60 points at most. Take one out first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
+  "cut-off": "That unit is cut off from supply. It can only move while it is in a battle: start one from its panel on the map.", decided: "That was already decided.",
+  held: "That side already holds that city.", city: "That is not a city a side can hold.",
   "in-battle": "That unit is in an open battle. Mark it lost there, or take it out of the battle first.", number: "That number is out of range.", "too-large": "That file is too big."
 };
 export const errText = (code) => ERR[code] || "That did not work (" + (code || "error") + ").";

@@ -62,10 +62,15 @@ button.row:hover,a.row:hover{background:var(--b2)}
 .world>img{position:absolute;inset:0;width:100%;height:100%}
 .un{position:absolute;transform:translate(-50%,-50%);padding:0;border:0;background:transparent;line-height:0;filter:drop-shadow(0 0 1px #000)}
 .un b{position:absolute;left:100%;bottom:-3px;margin-left:1px;font-size:14px;line-height:16px;color:var(--ink);text-shadow:0 0 2px var(--halo),0 0 3px var(--halo),0 0 4px var(--halo)}
+.un i{position:absolute;inset:-5px;border:2px dotted var(--ink)}
+.un i::after{content:attr(data-n);position:absolute;right:-2px;top:-17px;padding:0 4px;background:var(--b1);border:1px solid var(--ink);font:700 12px/14px B612,Verdana,sans-serif;color:var(--ink);white-space:nowrap}
 .un em{position:absolute;left:50%;top:-22px;transform:translateX(-50%);font-style:normal;font-size:12px;line-height:18px;padding:0 6px;background:var(--b1);border:1px solid var(--act);white-space:nowrap;color:var(--ink)}
 .un[aria-pressed=true]::before{content:"";position:absolute;inset:-7px;border:2px solid var(--act)}
 .city{position:absolute;transform:translate(-3px,-50%);display:flex;align-items:center;gap:6px;font-size:12px;line-height:1;color:var(--mut);white-space:nowrap;text-shadow:0 0 2px var(--halo),0 0 3px var(--halo),0 0 4px var(--halo);pointer-events:none}
 .city::before{content:"";width:6px;height:6px;background:var(--mut)}
+.city.own{transform:translate(-5px,-50%);gap:8px}.city.own::before{width:9px;height:9px;background:currentColor;box-shadow:0 0 0 1px var(--halo)}.city.own.red::before{transform:rotate(45deg)}
+.city.red{color:var(--red)}.city.blu{color:var(--blu)}
+.city.hot{font-weight:700}.city.hot::before{outline:2px solid var(--ink);outline-offset:3px}
 .tb{position:absolute;display:flex;background:var(--b1);border:1px solid var(--ln)}
 .tb button,.tb a{min-width:40px;height:38px;padding:0 12px;border:0;border-right:1px solid var(--ln);background:transparent;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--mut)}
 .tb>:last-child{border-right:0}

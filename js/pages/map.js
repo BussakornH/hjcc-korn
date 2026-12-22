@@ -1,7 +1,7 @@
 /* Map page: units on the left, the war map beside them, today along the bottom. */
 import { esc, ic, I, sym, cls, fill, toast, plural } from "../ui.js";
 import { createMap } from "../map.js";
-import { unitRow, strength, timeline, spot } from "../parts.js";
+import { unitRow, strength, timeline, spot, cutNote } from "../parts.js";
 const C = window.Core;
 let map = null;
 
@@ -20,7 +20,42 @@ function waiting(ctx) {
       return (g.length > 1 ? card(g.map((x) => x.id), s, k, "All " + g.length + " " + kind.toLowerCase(), "Drag to place them together") : "") + g.map((x) => card([x.id], s, k, x.name, kind)).join("");
     }).join("");
   };
-  return `<div class="hd"><h2>To place</h2><span class="mut num" title="units">${off.length}</span></div><div class="sc">${off.length ? `<p class="pad hint" style="border-bottom:1px solid var(--ln)">Drag a unit onto the map. Or click it, then click the map.</p>${side("r")}${side("b")}` : `<p class="empty">Nothing waiting. New units from the <a href="#forces" style="text-decoration:underline">Forces</a> page land here.</p>`}</div>`;
+  return `<div class="sc">${off.length ? `<p class="pad hint" style="border-bottom:1px solid var(--ln)">Drag a unit onto the map. Or click it, then click the map.</p>${side("r")}${side("b")}` : `<p class="empty">Nothing waiting. New units from the <a href="#forces" style="text-decoration:underline">Forces</a> page land here.</p>`}</div>`;
+}
+/* cities and supply: what the last Reaction asks the chairs to decide, then who holds which city */
+const SHORT = { r: "Pact", b: "UN" };
+function question(d, i) {
+  const S = C.SIDES[i.s].name, m = C.outcome(d, i), o = C.other(i.s), us = i.units ? d.units.filter((x) => i.units.includes(x.id)) : [];
+  const [title, text, yes, no] = i.t === "take" ? [
+    "Capture " + i.city + "?", S + " units have stood there unopposed since Reaction " + ((d.siege[i.city] || {}).turn || "?") + ". " + C.SIDES[o].name + " meter " + d.meter[o] + "% to " + m[o] + "%, " + S + " " + d.meter[i.s] + "% to " + m[i.s] + "%.", "Capture " + i.city, "Leave it"
+  ] : i.t === "cut" ? [
+    plural(us.length, "unit") + " cut off near " + i.place, S + ": " + us.map((x) => x.name).join(", ") + ". " + (i.n > 1 ? "Second Reaction in a row: half strength in battles." : "First Reaction: they can only move by fighting their way out."), "Mark cut off", "Leave them"
+  ] : [
+    plural(us.length, "unit") + " surrender near " + i.place + "?", S + ": " + us.map((x) => x.name).join(", ") + ". Third Reaction in a row without supply. They leave the map, and the meter goes from " + d.meter[i.s] + "% to " + m[i.s] + "%.", "Accept surrender", "Leave them"
+  ];
+  return `<div class="pad" style="border-bottom:1px solid var(--ln)"><h4 class="wrap" style="font-size:14px;margin:0 0 4px">${esc(title)}</h4><p class="hint wrap" style="margin-bottom:10px">${esc(text)}</p><div class="cols2"><button type="button" class="bt sm" data-act="map.yes" data-id="${esc(i.id)}">${esc(yes)}</button><button type="button" class="bt sm" data-act="map.no" data-id="${esc(i.id)}" aria-label="${esc(no + ": " + title)}">${esc(no)}</button></div></div>`;
+}
+function ground(ctx) {
+  const d = ctx.doc, city = (n) => {
+    const hot = d.siege[n], to = C.other(d.held[n]), note = hot ? `<strong class="amb">Contested since Reaction ${hot.turn}</strong>` : C.CITY[n].cap ? "Capital" : C.CITY[n].port ? "Port" : "";
+    return `<div class="row"><span class="t"><span style="display:block">${esc(n)}</span>${note ? `<span class="meta" style="display:block">${note}</span>` : ""}</span><button type="button" class="bt sm" data-act="map.give" data-c="${esc(n)}" data-s="${to}" aria-label="Give ${esc(n)} to the ${esc(C.SIDES[to].name)}">Give to ${SHORT[to]}</button></div>`;
+  };
+  const side = (s) => { const mine = Object.keys(C.CITY).filter((n) => d.held[n] === s); return `<h3 class="sub">${esc(C.SIDES[s].name)}, ${mine.length === 1 ? "1 city" : mine.length + " cities"}</h3>${mine.map(city).join("")}`; };
+  return `<div class="sc">${d.check.length ? `<h3 class="sub">Waiting for you</h3>${d.check.map((i) => question(d, i)).join("")}` : ""}${side("r")}${side("b")}<p class="pad hint">Checked at the start of every Reaction. A side takes a city by standing within 15 km of it, with no enemy land unit there, for two Reactions in a row. Giving a city by hand leaves the meters alone.</p></div>`;
+}
+const right = (ctx) => {
+  const d = ctx.doc, t = ctx.u.tab || "place", off = d.units.filter((x) => x.lon == null).length, tab = (k, name, n) => `<button type="button" data-act="map.tab" data-t="${k}" aria-pressed="${t === k}">${name}${n ? ` <span class="num">${n}</span>` : ""}</button>`;
+  return `<div style="flex:none;padding:8px 12px;border-bottom:1px solid var(--ln)"><h2 class="vh">Units to place, and cities</h2><div class="seg" role="group" aria-label="Show">${tab("place", "To place", off)}${tab("ground", "Cities", d.check.length)}</div></div>${t === "ground" ? ground(ctx) : waiting(ctx)}`;
+};
+/* tracing supply takes a few milliseconds, so it is done once for each version of the game */
+let traced = { doc: null };
+const cutNow = (d) => (traced.doc === d ? traced : (traced = { doc: d, set: C.cutOff(d) })).set;
+const inBattle = (d, x) => d.battles.some((b) => b.open && b.u.some((q) => q.id === x.id));
+/* a unit's supply in words, and whether being cut off holds it in place */
+function supply(d, x) {
+  if (x.lon == null || !C.isLand(x)) return { text: "", stuck: false };
+  const now = cutNow(d).has(x.id);
+  return { text: now ? (x.cut ? "Cut off, " + plural(x.cut, "Reaction") : "Cut off, counts from the next Reaction") : x.cut ? "Open again" : "Open", now, stuck: !!(now && x.cut && !inBattle(d, x)) };
 }
 /* put units down; the ones that were waiting stay unpicked, so the next can follow */
 async function put(ctx, ids, lon, lat) { Object.assign(ctx.u, { placing: false, hold: null }); await ctx.act({ op: "unit.move", ids, lon, lat }); ctx.redraw(); }
@@ -36,14 +71,14 @@ function left(ctx) {
   }
   const K = C.KIND[sel.k], mates = beside(d, sel);
   const open = d.battles.filter((b) => b.open), inB = open.filter((b) => b.u.some((q) => q.id === sel.id));
-  const off = sel.lon == null, fixed = !off && sel.k === "aa" && !ctx.admin(), key = "rn_" + sel.id;
+  const off = sel.lon == null, fixed = !off && sel.k === "aa" && !ctx.admin(), sup = supply(d, sel), held = sup.stuck && !ctx.admin(), key = "rn_" + sel.id;
   return `<div class="hd" style="justify-content:flex-start;padding-left:8px"><button type="button" class="bt sq" style="border-color:transparent" aria-label="Back to all units" data-act="map.pick" data-id="">${ic(I.back)}</button><h1 class="wrap">${esc(sel.name)}</h1></div>
-<div class="sc"><div class="pad" style="display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--ln)">${sym(sel.s, sel.k, 44)}<div><strong class="${cls(sel.s)}">${esc(C.SIDES[sel.s].name)}</strong><div class="meta">${esc(K.name)}, ${esc(spot(sel).replace(/^At /, "at "))}</div></div></div>
+<div class="sc"><div class="pad" style="display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--ln)">${sym(sel.s, sel.k, 44)}<div><strong class="${cls(sel.s)}">${esc(C.SIDES[sel.s].name)}</strong><div class="meta">${esc(K.name)}, ${esc(spot(sel).replace(/^At /, "at "))}${cutNote(sel)}</div></div></div>
 <form class="pad" autocomplete="off" style="border-bottom:1px solid var(--ln)"><label class="fld" style="margin:0 0 8px"><span>Name</span><input id="rn" class="in" data-k="${key}" maxlength="${C.NAME_MAX}" value="${esc(u[key] == null ? sel.name : u[key])}"></label><button type="submit" class="bt sm" data-act="map.rename">Save name</button></form>
-<dl class="kv pad"><div><dt>Strength</dt><dd class="num">${esc(strength(sel))}</dd></div><div><dt>Cost to raise one</dt><dd class="num">${K.cost} tokens</dd></div>${sel.lon == null ? "" : `<div><dt>Position</dt><dd class="num">${sel.lat.toFixed(2)}°N ${sel.lon.toFixed(2)}°E</dd></div>`}</dl>
+<dl class="kv pad"><div><dt>Strength</dt><dd class="num">${esc(strength(sel))}</dd></div><div><dt>Cost to raise one</dt><dd class="num">${K.cost} tokens</dd></div>${sel.lon == null ? "" : `<div><dt>Position</dt><dd class="num">${sel.lat.toFixed(2)}°N ${sel.lon.toFixed(2)}°E</dd></div>`}${sup.text ? `<div><dt>Supply</dt><dd class="${sup.now ? "amb" : ""}">${esc(sup.text)}</dd></div>` : ""}</dl>
 ${K.note ? `<p class="pad hint" style="padding-top:0">${esc(K.note)}</p>` : ""}
 <div class="pad" style="border-top:1px solid var(--ln);display:grid;gap:8px">
-${fixed ? `<p class="hint">Anti-aircraft units cannot move.</p>` : `<button type="button" class="bt ${u.placing === "one" ? "go" : ""}" data-act="map.move" data-w="one">${u.placing === "one" ? "Click the map where it goes" : off ? "Place on the map" : "Move"}</button>${mates.length ? `<button type="button" class="bt ${u.placing === "all" ? "go" : ""}" data-act="map.move" data-w="all">${u.placing === "all" ? "Click the map where they go" : "Move all " + (mates.length + 1) + " together"}</button>` : ""}<p class="hint" style="margin-top:-2px">${mates.length ? "Dragging the marker moves all " + (mates.length + 1) + "." : off ? "Or drag it in from the panel on the right." : "Or drag it on the map."}</p>`}
+${sup.stuck ? `<p class="hint">Cut off from supply: it can only move while it is in a battle, to fight its way out.${ctx.admin() ? " As an administrator you can still move it." : ""}</p>` : ""}${fixed ? `<p class="hint">Anti-aircraft units cannot move.</p>` : held ? "" : `<button type="button" class="bt ${u.placing === "one" ? "go" : ""}" data-act="map.move" data-w="one">${u.placing === "one" ? "Click the map where it goes" : off ? "Place on the map" : "Move"}</button>${mates.length ? `<button type="button" class="bt ${u.placing === "all" ? "go" : ""}" data-act="map.move" data-w="all">${u.placing === "all" ? "Click the map where they go" : "Move all " + (mates.length + 1) + " together"}</button>` : ""}<p class="hint" style="margin-top:-2px">${mates.length ? "Dragging the marker moves all " + (mates.length + 1) + "." : off ? "Or drag it in from the panel on the right." : "Or drag it on the map."}</p>`}
 ${off ? "" : inB.length ? inB.map((b) => `<a class="bt" href="#combat?${esc(b.id)}">Open the battle near ${esc(b.place)}</a>`).join("") : `<button type="button" class="bt" data-act="map.fight">Start a battle here</button>${open.map((b) => `<button type="button" class="bt" data-act="map.join" data-b="${esc(b.id)}">Add to the battle near ${esc(b.place)}</button>`).join("")}`}
 ${sel.k === "militia" ? `<button type="button" class="bt" data-act="map.train">Train into infantry (${C.TRAIN_COST} tokens)</button>` : ""}
 </div>
@@ -53,7 +88,8 @@ ${inB.length ? "" : `<div class="pad"><button type="button" class="bt warnb" sty
 }
 function mapState(ctx) {
   const d = ctx.doc, u = ctx.u, sel = u.sel && d.units.find((x) => x.id === u.sel);
-  return { list: units(ctx), sel: sel ? sel.id : null, front: d.front, cities: u.cities !== false, line: u.line !== false, units: u.units !== false, editing: !!u.edit, placing: !!(u.placing === "hold" ? u.hold && u.hold.length : u.placing && sel), hl: new Set() };
+  const asked = u.tab === "ground" ? d.check.flatMap((i) => i.units || []) : [];
+  return { list: units(ctx), held: d.held, siege: d.siege, sel: sel ? sel.id : null, front: d.front, cities: u.cities !== false, line: u.line !== false, units: u.units !== false, editing: !!u.edit, placing: !!(u.placing === "hold" ? u.hold && u.hold.length : u.placing && sel), hl: new Set(asked) };
 }
 function tools(ctx) {
   const u = ctx.u, on = (k) => u[k] !== false;
@@ -68,7 +104,7 @@ const together = (ctx) => { const x = ctx.doc.units.find((v) => v.id === ctx.u.s
 export default {
   title: "Map",
   mount(el, ctx) {
-    el.innerHTML = `<div style="flex:1;min-height:0;display:flex"><section class="pan l" id="mL" style="width:296px" aria-label="Units"></section><div style="position:relative;flex:1;min-width:0;display:flex"><div id="mM" style="flex:1"></div><div id="mT"></div></div><section class="pan r" id="mR" style="width:264px" aria-label="Units to place"></section></div><div id="mB"></div>`;
+    el.innerHTML = `<div style="flex:1;min-height:0;display:flex"><section class="pan l" id="mL" style="width:296px" aria-label="Units"></section><div style="position:relative;flex:1;min-width:0;display:flex"><div id="mM" style="flex:1"></div><div id="mT"></div></div><section class="pan r" id="mR" style="width:264px" aria-label="Units to place, and cities"></section></div><div id="mB"></div>`;
     el.querySelector("#mR").addEventListener("dragstart", (e) => { const c = e.target.closest("[data-ids]"); if (!c) return; e.dataTransfer.setData("text/sentinel-units", c.dataset.ids); e.dataTransfer.effectAllowed = "move"; });
     const u = ctx.u; u.view = u.view || {};
     map = createMap(el.querySelector("#mM"), {
@@ -85,9 +121,12 @@ export default {
     const u = ctx.u;
     if (u.sel && !ctx.doc.units.some((x) => x.id === u.sel)) u.sel = null;
     if (u.hold) { u.hold = u.hold.filter((i) => ctx.doc.units.some((x) => x.id === i && x.lon == null)); if (!u.hold.length) Object.assign(u, { hold: null, placing: false }); }
+    /* new decisions bring their panel to the front, once */
+    if (ctx.doc.check.length && !u.asked) u.tab = "ground";
+    u.asked = ctx.doc.check.length > 0;
     fill(document.getElementById("mL"), left(ctx));
     fill(document.getElementById("mT"), tools(ctx));
-    fill(document.getElementById("mR"), waiting(ctx));
+    fill(document.getElementById("mR"), right(ctx));
     fill(document.getElementById("mB"), timeline(ctx.doc, ctx.now()));
     map.update(mapState(ctx));
   },
@@ -98,6 +137,10 @@ export default {
     "map.layer": (b, ctx) => { const k = b.dataset.k; ctx.u[k] = ctx.u[k] === false; ctx.redraw(); },
     "map.edit": (b, ctx) => { ctx.u.edit = !ctx.u.edit; ctx.u.line = true; ctx.redraw(); },
     "map.frontreset": (b, ctx) => { if (confirm("Put the front line back on the 38th parallel?")) ctx.act({ op: "front.set", pts: [[124.55, 38], [125.6, 38], [126.6, 38], [127.6, 38], [128.7, 38]] }); },
+    "map.tab": (b, ctx) => { ctx.u.tab = b.dataset.t; ctx.redraw(); },
+    "map.yes": async (b, ctx) => { const r = await ctx.act({ op: "check.yes", id: b.dataset.id }); if (r.ok) toast(ctx.doc.log[0].x); },
+    "map.no": async (b, ctx) => { const r = await ctx.act({ op: "check.no", id: b.dataset.id }); if (r.ok) toast("Left as it is. Asked again at the next Reaction if nothing changes."); },
+    "map.give": async (b, ctx) => { const r = await ctx.act({ op: "city.set", city: b.dataset.c, s: b.dataset.s }); if (r.ok) toast(b.dataset.c + " handed over. Undo is in the top bar."); },
     "map.hold": (b, ctx) => { const ids = b.dataset.ids.split(" "), same = ctx.u.placing === "hold" && ctx.u.hold.join(" ") === b.dataset.ids; Object.assign(ctx.u, { sel: null, hold: same ? null : ids, placing: same ? false : "hold" }); ctx.redraw(); },
     "map.move": (b, ctx) => { ctx.u.placing = ctx.u.placing === b.dataset.w ? false : b.dataset.w; ctx.redraw(); },
     "map.fight": async (b, ctx) => { const r = await ctx.act({ op: "battle.open", units: together(ctx) }); if (r.ok) ctx.go("combat?" + r.made); },
