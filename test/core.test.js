@@ -141,6 +141,9 @@ test("steppers can send a change the server adds, so fast clicks all count", () 
   assert.equal(bb.u.find((q) => q.id === s.id).x, 3); assert.equal(bb.mr, 2); assert.equal(bb.mb, -1);
   d = run(d, { op: "battle.set", id: b, lose: { id: s.id, d: 50 } });
   assert.equal(d.battles[0].u.find((q) => q.id === s.id).x, 7, "losses stop at the stack's size");
+  for (let i = 0; i < 3; i++) d = run(d, { op: "raise", c: "South Korea", mode: "setup", items: { infantry: 400 } });
+  d = run(d, { op: "unit.count", id: s.id, d: 1 });
+  assert.equal(d.units.find((u) => u.id === s.id).n, 1208, "a big stack is not cut down to 999");
 });
 test("militia are trained where they stand", () => {
   let d = run(C.initial(0), { op: "raise", c: "North Korea", items: { militia: 3 }, mode: "setup" });

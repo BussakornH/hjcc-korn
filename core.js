@@ -186,7 +186,7 @@
       return { s: u.s, x: u.c + " " + KIND[u.k].name.toLowerCase() + " moved " + where(lon, lat).replace(/^At/, "to") };
     },
     "unit.count"(d, a, ctx) {
-      const u = unit(d, a.id), n = a.d != null ? Math.max(0, Math.min(999, u.n + int(a.d, -999, 999))) : int(a.n, 0, 999);
+      const u = unit(d, a.id), n = a.d != null ? Math.max(0, Math.min(99999, u.n + int(a.d, -999, 999))) : int(a.n, 0, 99999);
       const was = u.n;
       /* 12: a stack in an open battle stays until the battle closes, so its losses are not lost */
       if (n === 0 && d.battles.some((b) => b.open && b.u.some((q) => q.id === u.id))) throw err("in-battle");
