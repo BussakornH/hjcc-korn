@@ -3,6 +3,7 @@
 import { esc, ic, I, cls, fill, toast, sym, hhmm } from "../ui.js";
 import { createMap } from "../map.js";
 import { stepper } from "../parts.js";
+import { landAt, landText } from "../ground.js";
 const C = window.Core;
 let map = null;
 
@@ -30,7 +31,9 @@ function result(ctx, b) {
   if (!b) return `<div class="hd"><h2>Result</h2></div>`;
   const R = [["att", "Attacker wins"], ["def", "Defender holds"], ["draw", "Both pull back"]];
   const m = (s, k) => `<div class="row" style="min-height:64px"><span class="t">${esc(C.SIDES[s].name)}<span class="meta" style="display:block">${ctx.doc.meter[s]}% to <strong class="${cls(s)} num">${Math.max(0, Math.min(100, ctx.doc.meter[s] + b[k]))}%</strong></span></span>${b.open ? stepper(b[k] > 0 ? "up " + b[k] : b[k] < 0 ? "down " + -b[k] : "no change", "cbt.mless", "cbt.mmore", `data-m="${k}"`, C.SIDES[s].name + " meter change", 86) : `<strong>${b[k] > 0 ? "up " + b[k] : b[k] < 0 ? "down " + -b[k] : "no change"}</strong>`}</div>`;
-  return `<div class="hd"><h2>Result</h2>${b.open ? "" : `<span class="mut">Closed at ${hhmm(b.done)}</span>`}</div><div class="sc"><div class="pad" style="border-bottom:1px solid var(--ln)"><p style="margin-bottom:12px" class="mut">The rules give no attack or defence numbers, so the chair decides.</p><div role="group" aria-label="Result" style="display:grid;gap:8px">${R.map(([k, t]) => `<button type="button" class="bt pickb" style="justify-content:flex-start" aria-pressed="${b.res === k}" ${b.open ? `data-act="cbt.res" data-r="${k}"` : "disabled"}>${t}</button>`).join("")}</div></div>
+  /* what the land is like where the first unit still standing is */
+  const first = b.u.map((q) => live(ctx, q)).find((v) => v && v.lon != null), land = b.open && first ? landAt(first.lon, first.lat) : null, tanks = land && land.rough && b.u.some((q) => (live(ctx, q) || {}).k === "tank");
+  return `<div class="hd"><h2>Result</h2>${b.open ? "" : `<span class="mut">Closed at ${hhmm(b.done)}</span>`}</div><div class="sc"><div class="pad" style="border-bottom:1px solid var(--ln)"><p style="margin-bottom:12px" class="mut">The rules give no attack or defence numbers, so the chair decides.</p>${land ? `<p style="margin-bottom:12px"><strong>${esc(landText(land))}</strong><span class="meta" style="display:block">${esc(land.province)}${tanks ? ". Tanks are slow in rough ground." : ""}</span></p>` : ""}<div role="group" aria-label="Result" style="display:grid;gap:8px">${R.map(([k, t]) => `<button type="button" class="bt pickb" style="justify-content:flex-start" aria-pressed="${b.res === k}" ${b.open ? `data-act="cbt.res" data-r="${k}"` : "disabled"}>${t}</button>`).join("")}</div></div>
 <h3 class="sub">Political meter</h3>${m("r", "mr")}${m("b", "mb")}</div>
 ${b.open ? `<div class="ft" style="flex-direction:column"><button type="button" class="bt ${b.res ? "go" : ""}" aria-disabled="${!b.res}" data-act="cbt.close">Close this battle</button>${b.res ? `<p class="hint">Takes the losses off the map and moves the meters.</p>` : `<p class="hint">Pick a result first.</p>`}</div>` : ""}`;
 }
@@ -52,9 +55,10 @@ export default {
     fill(document.getElementById("cM"), mid(ctx, b));
     fill(document.getElementById("cR"), result(ctx, b));
     const ins = new Set(b ? b.u.map((q) => q.id) : []), pts = b ? b.u.map((q) => live(ctx, q)).filter(Boolean) : [];
-    map.update({ list: ctx.doc.units, front: ctx.doc.front, held: ctx.doc.held, siege: ctx.doc.siege, hl: ins, dim: b ? ins : null, cities: true, line: true, units: true });
+    map.update({ list: ctx.doc.units, doc: ctx.doc, hl: ins, dim: b ? ins : null, cities: true, units: true });
     if (b && u.centred !== b.id && pts.length) { u.centred = b.id; map.center(pts.reduce((t, p) => t + p.lon, 0) / pts.length, pts.reduce((t, p) => t + p.lat, 0) / pts.length, 3600); }
   },
+  theme(ctx) { this.update(ctx); },
   unmount() { if (map) map.destroy(); map = null; },
   noteFor: (ctx) => { const b = battle(ctx); return b ? b.id : null; },
   click: {

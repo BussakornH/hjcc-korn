@@ -124,7 +124,8 @@ test("bad input is refused, never stored", () => {
   bad(d, { op: "raise", s: "r", items: [null] }, "kind");
   bad(d, { op: "unit.split", id: "u1" }, "op");
   bad(d, { op: "dir.add", c: "China", title: "No such thing any more" }, "op");
-  bad(d, { op: "front.set", pts: [[1, 2]] }, "front");
+  bad(d, { op: "front.set", pts: [[126, 38], [127, 38]] }, "op");
+  bad(d, { op: "ground.paint", s: "r", r: 15, pts: [] }, "stroke"); bad(d, { op: "ground.paint", s: "r", r: 900, pts: [[126, 38]] }, "number"); bad(d, { op: "ground.paint", s: "r", r: 15, pts: [[1, 2]] }, "place");
 });
 
 test("undo names the change it means and will not undo someone else's newer one", () => {
@@ -170,7 +171,7 @@ test("a backup is checked record by record, and restored ids stay unique", () =>
   bad(d, { op: "admin.restore", doc: broken((x) => x.units[0].name = "") }, "backup", { admin: true });
   bad(d, { op: "admin.restore", doc: broken((x) => x.units[0].name = { a: 1 }) }, "backup", { admin: true });
   bad(d, { op: "admin.restore", doc: broken((x) => x.meter.r = "80") }, "backup", { admin: true });
-  bad(d, { op: "admin.restore", doc: broken((x) => x.front = [[1, 2]]) }, "backup", { admin: true });
+  bad(d, { op: "admin.restore", doc: broken((x) => x.ground = "5r5b") }, "backup", { admin: true });
   const r = run(d, { op: "admin.restore", doc: broken((x) => delete x.seq) }, { admin: true });
   const before = r.units.map((u) => u.id);
   const r2 = add(r, "r", "infantry", 1);
@@ -223,13 +224,12 @@ test("typed text loses invisible and text-direction characters", () => {
   const d = run(C.initial(0), { op: "meter.adjust", s: "r", d: 1, why: "\u202ecrisis\u200b at\u2066 Kaesong\ufeff" });
   assert.match(d.log[0].x, /: crisis at Kaesong$/);
 });
-test("a battle lists each unit once, and a front line that is too long says so", () => {
+test("a battle lists each unit once", () => {
   let d = add(C.initial(0), "r", "infantry", 1);
   const id = d.units[0].id;
   d = run(d, { op: "unit.move", id, lon: 127, lat: 38 });
   d = run(d, { op: "battle.open", units: [id, id, id] });
   assert.equal(d.battles[0].u.length, 1);
-  bad(d, { op: "front.set", pts: Array.from({ length: 61 }, () => [126, 38]) }, "front-long");
 });
 test("an undone step is marked so the timeline can leave it out", () => {
   let d = run(C.initial(0), { op: "meter.adjust", s: "r", d: -20 });
@@ -257,20 +257,87 @@ test("a game left running from before the clock waited goes back to not started"
 });
 
 /* ---------- cities and supply ---------- */
-/* put units straight onto the map: [side, type, longitude, latitude, name] */
-const field = (d, list) => list.reduce((g, [s, k, lon, lat, name]) => { g = add(g, s, k, 1, { name }); return run(g, { op: "unit.move", id: g.units[g.units.length - 1].id, lon, lat }); }, d);
+/* put units on the map: [side, type, longitude, latitude, name, ...the places it marched through to get there] */
+const field = (d, list) => list.reduce((g, [s, k, lon, lat, name, ...way]) => {
+  g = add(g, s, k, 1, { name }); const id = g.units[g.units.length - 1].id;
+  return [...way, [lon, lat]].reduce((h, [x, y]) => run(h, { op: "unit.move", id, lon: x, lat: y }), g);
+}, d);
+const go = (d, name, lon, lat, o) => run(d, { op: "unit.move", id: named(d, name).id, lon, lat }, o);
 const deliberating = () => run(started(), { op: "phase.next", to: "dp" });
 const react = (d) => run(d, { op: "phase.next", to: "rp" });
 const nextReaction = (d) => react(run(d, { op: "phase.next", to: "dp" }));
 const named = (d, name) => d.units.find((u) => u.name === name);
 const ask = (d, t) => d.check.find((i) => i.t === t);
-const SEOUL = [126.98, 37.57];
-/* a UN unit in Daejeon with the enemy 40 km off on all four sides */
-const DAEJEON = [127.38, 36.35];
-const RING = [["r", "infantry", 127.38, 36.71, "North"], ["r", "infantry", 127.83, 36.35, "East"], ["r", "infantry", 127.38, 35.99, "South"], ["r", "infantry", 126.93, 36.35, "West"], ["b", "infantry", ...DAEJEON, "Garrison"]];
+const cutNames = (d) => [...C.cutOff(d)].map((id) => d.units.find((u) => u.id === id).name).sort();
+/* who holds the ground at a place: r or b */
+const holds = (d, lon, lat) => ({ 1: "r", 2: "b" })[C.unpack(d.ground)[C.cellAt(lon, lat)]];
+const SEOUL = [126.98, 37.57], DAEJEON = [127.38, 36.35];
+const GUARDS = ["r", "infantry", 126.98, 37.65, "1st Guards", [126.9, 38.2]];
+/* a UN unit in Daejeon with the enemy 25 km off on all four sides: their ground closes around it */
+const RING = [["b", "infantry", ...DAEJEON, "Garrison"], ["r", "infantry", 127.38, 36.575, "North"], ["r", "infantry", 127.666, 36.35, "East"], ["r", "infantry", 127.38, 36.125, "South"], ["r", "infantry", 127.094, 36.35, "West"]];
+/* the same, with a way back north for the units around it */
+const besieged = (d, extra) => run(field(d, RING.concat(extra || [])), { op: "ground.paint", s: "r", r: 12, pts: Array.from({ length: 16 }, (_, i) => [127.38, 38.1 - i * 0.1]) });
+/* two Pact divisions that marched down to Daejeon and Daegu, and a UN landing at Incheon that took Seoul */
+const SOUTH = [["r", "infantry", 127.4, 36.3, "4th", [127, 38.2], [127, 37.4]], ["r", "infantry", 128.4, 35.9, "6th", [127.6, 38.2], [127.8, 37.1]]];
+const LANDING = [["b", "landing", 126.45, 37.4, "Craft"], ["b", "infantry", ...SEOUL, "Marines", [126.63, 37.47]]];
 
+/* ---------- ground ---------- */
+test("ground starts at the 38th parallel, and standing on your own side takes nothing", () => {
+  const d = field(C.initial(0), [["r", "infantry", 127, 38.04, "Guards"], ["b", "infantry", 127.6, 37.96, "7th"]]);
+  assert.equal(d.ground, C.initial(0).ground);
+  assert.deepEqual([holds(d, 127, 38.1), holds(d, 127, 37.9), holds(d, 126.98, 37.57), holds(d, 125.36, 37.93)], ["r", "b", "b", "b"], "Ongjin is the UN's, though no city is there");
+});
+test("a unit that enters enemy ground takes the ground around it, and a strip along its way", () => {
+  let d = field(C.initial(0), [["r", "tank", 127.7, 37.3, "105th", [127.7, 38.2]]]);
+  assert.deepEqual([[127.7, 37.3], [127.7, 37.45], [127.7, 37.7], [127.7, 37.9]].map((p) => holds(d, ...p)), ["r", "r", "r", "r"]);
+  assert.deepEqual([[127.7, 36.95], [128.2, 37.3], [128, 37.7]].map((p) => holds(d, ...p)), ["b", "b", "b"], "and no more than that");
+  assert.equal(d.undo.length, 3);
+  d = run(d, { op: "undo" }); assert.equal(holds(d, 127.7, 37.3), "b", "undo gives the ground back");
+  d = field(C.initial(0), [["r", "infantry", 128.4, 36.6, "Raiders"]]);
+  assert.deepEqual([holds(d, 128.4, 36.6), holds(d, 128.4, 37.3)], ["r", "b"], "dropped behind the lines it holds only its own patch");
+  d = field(C.initial(0), [["b", "infantry", 126.7, 39.3, "Airborne", [126.7, 37.2]]]);
+  assert.equal(holds(d, 126.7, 38.4), "r", "more than 200 km is transport, not a march");
+});
+test("ships and planes take no ground, and an empty patch goes back once its unit is gone", () => {
+  let d = field(C.initial(0), [["r", "fighter", 127.7, 37.3, "MiGs"], ["r", "light", 126.6, 37.4, "Boats"]]);
+  assert.equal(d.ground, C.initial(0).ground);
+  d = field(C.initial(0), [["r", "infantry", 128.4, 36.6, "Raiders"]]);
+  d = run(d, { op: "unit.remove", id: named(d, "Raiders").id });
+  assert.equal(d.ground, C.initial(0).ground);
+});
+test("ground nearer to an enemy unit stays with the enemy and is disputed; cities keep their own until captured", () => {
+  let d = field(C.initial(0), [["b", "infantry", 127.7, 37.5, "7th"], ["r", "infantry", 127.7, 37.7, "Guards", [127.7, 38.1]]]);
+  assert.deepEqual([holds(d, 127.7, 37.52), holds(d, 127.7, 37.68)], ["b", "r"]);
+  const q = C.disputed(d); assert.deepEqual([q[C.cellAt(127.7, 37.6)], q[C.cellAt(127.7, 37.2)], q[C.cellAt(127.7, 38.1)]], [1, 0, 0]);
+  d = field(C.initial(0), [GUARDS]);
+  assert.deepEqual([holds(d, ...SEOUL), holds(d, 126.98, 37.75)], ["b", "r"]);
+  assert.equal(C.disputed(d)[C.cellAt(...SEOUL)], 1, "a contested city shows as disputed");
+  d = run(d, { op: "city.set", city: "Seoul", s: "r" }); assert.equal(holds(d, ...SEOUL), "r");
+});
+test("provinces count what each side holds", () => {
+  const p = C.provinces(C.initial(0));
+  assert.deepEqual([p.a, p.p.s, p.q.s], [{ r: 100, b: 0, s: "r" }, "b", "b"]); assert.equal(Object.keys(p).length, 15);
+  assert.equal(p.g.s, "", "the 38th parallel runs through Gangwon"); assert.ok(p.g.r > 30 && p.g.b > 30 && p.g.r + p.g.b === 100);
+});
+test("a chair can paint ground by hand and set it back to the parallel, units included", () => {
+  let d = run(field(C.initial(0), [["r", "infantry", 128.4, 36.6, "Raiders"]]), { op: "ground.paint", s: "b", r: 20, pts: [[126.2, 38.6], [126.4, 38.6]] });
+  assert.equal(holds(d, 126.3, 38.6), "r", "a patch with nobody on it, closed in by the enemy, does not last");
+  d = run(d, { op: "ground.paint", s: "b", r: 20, pts: [[126.3, 38.1], [126.3, 38.3], [126.3, 38.5]] });
+  assert.equal(holds(d, 126.3, 38.5), "b");
+  d = run(d, { op: "ground.reset" });
+  assert.deepEqual([holds(d, 126.3, 38.5), holds(d, 128.4, 36.6)], ["r", "r"]);
+});
+test("a front line drawn by hand in an older game becomes ground", () => {
+  const old = field(C.initial(0), []); delete old.ground; old.front = [[124.5, 37], [128, 37], [130, 37]];
+  const d = C.upgrade(old);
+  assert.deepEqual([holds(d, 127, 37.2), holds(d, 127, 36.8), "front" in d], ["r", "b", false]); assert.ok(C.valid(d));
+  old.front = "broken"; assert.equal(C.upgrade(old).ground, C.initial(0).ground);
+  assert.equal(C.upgrade(d), d, "only once");
+});
+
+/* ---------- cities and supply ---------- */
 test("a city is contested first, and can only be taken at the next Reaction, when a chair says so", () => {
-  let d = react(field(deliberating(), [["r", "infantry", 126.98, 37.65, "1st Guards"]]));
+  let d = react(field(deliberating(), [GUARDS]));
   assert.deepEqual(d.siege, { Seoul: { s: "r", turn: 1 } }); assert.equal(d.check.length, 0); assert.equal(d.held.Seoul, "b");
   assert.match(d.log[0].x, /Contested: Seoul/);
   d = nextReaction(d);
@@ -288,42 +355,46 @@ test("any other city moves the meters by 5 and 3", () => {
   assert.equal(d.held.Wonsan, "b"); assert.deepEqual(d.meter, { r: 75, b: 83 });
 });
 test("defenders, ships and planes keep a city from being taken", () => {
-  let d = react(field(deliberating(), [["r", "infantry", 126.98, 37.65, "1st Guards"], ["b", "militia", 126.98, 37.5, "Home guard"]]));
+  let d = react(field(deliberating(), [GUARDS, ["b", "militia", 126.98, 37.5, "Home guard"]]));
   assert.deepEqual(d.siege, {}, "one defending land unit is enough");
   d = react(field(deliberating(), [["r", "fighter", ...SEOUL, "MiGs"], ["r", "light", 126.6, 37.45, "Boats"]]));
   assert.deepEqual(d.siege, {}, "ships and planes cannot take ground");
-  d = react(field(deliberating(), [["r", "infantry", 126.98, 37.65, "1st Guards"]]));
+  d = react(field(deliberating(), [GUARDS]));
   d = field(run(d, { op: "phase.next", to: "dp" }), [["b", "infantry", ...SEOUL, "Relief"]]);
   d = react(d);
   assert.deepEqual([d.siege, d.check.length], [{}, 0], "relieved during the Deliberation");
 });
-test("a front line cuts nobody off; a ring does, and an opening lets them out", () => {
-  const line = [125.8, 126.6, 127.4, 128.2].flatMap((x, i) => [["r", "infantry", x, 38.05, "P" + i], ["b", "infantry", x, 37.95, "U" + i]]);
-  assert.equal(C.cutOff(field(C.initial(0), line)).size, 0);
-  const ring = field(C.initial(0), RING);
-  assert.deepEqual([...C.cutOff(ring)], [named(ring, "Garrison").id]);
-  assert.equal(C.cutOff(field(C.initial(0), RING.filter((u) => u[4] !== "South"))).size, 0);
+test("a front line cuts nobody off; a closed ring does, until someone opens a way back", () => {
+  const line = [125.8, 126.6, 127.4, 128.2].flatMap((x, i) => [["b", "infantry", x, 37.95, "U" + i], ["r", "infantry", x, 38.05, "P" + i]]);
+  assert.deepEqual(cutNames(field(C.initial(0), line)), []);
+  let d = field(C.initial(0), RING);
+  assert.ok(cutNames(d).includes("Garrison"));
+  assert.ok(!cutNames(field(C.initial(0), RING.slice(0, 4))).includes("Garrison"), "three sides are not enough");
+  d = run(d, { op: "unit.remove", id: named(d, "South").id });
+  assert.ok(cutNames(d).includes("Garrison"), "the ground stays the enemy's until somebody takes it back");
+  d = field(d, [["b", "infantry", 127.38, 36.1, "Relief", [127.38, 35.7]]]);
+  assert.ok(!cutNames(d).includes("Garrison"));
 });
-test("cutting off the south takes a line from coast to coast, not Seoul alone", () => {
-  const south = [["r", "infantry", 127.4, 36.3, "Daejeon"], ["r", "infantry", 128.4, 35.9, "Daegu"]], landed = [["b", "landing", 126.45, 37.4, "Craft"], ["b", "infantry", 126.63, 37.47, "Marines"], ["b", "infantry", ...SEOUL, "7th"]];
-  assert.equal(C.cutOff(field(C.initial(0), [...south, ...landed])).size, 0);
-  const line = field(C.initial(0), [...south, ...landed, ...[127.6, 128.2, 128.75].map((x, i) => ["b", "infantry", x, 37.5, "L" + i])]);
-  assert.deepEqual([...C.cutOff(line)].sort(), [named(line, "Daejeon").id, named(line, "Daegu").id].sort());
+test("the Incheon landing cuts off the south once it reaches the hills in the east", () => {
+  let d = field(C.initial(0), SOUTH); assert.deepEqual(cutNames(d), []);
+  d = field(d, LANDING); assert.deepEqual(cutNames(d), [], "Seoul alone is not enough");
+  d = go(d, "Marines", 128, 37.55); assert.deepEqual(cutNames(d), ["4th", "6th"]);
 });
 test("the UN is supplied through held ports and landing craft, which enemy warships can shut", () => {
   const lost = (d, ...names) => names.reduce((g, city) => run(g, { op: "city.set", city, s: "r" }), d);
   const base = lost(field(C.initial(0), [["b", "infantry", 128.9, 35.3, "Pusan"]]), "Incheon", "Gangneung");
-  assert.equal(C.cutOff(base).size, 0);
+  assert.deepEqual(cutNames(base), []);
   const sub = field(base, [["r", "sub", 129.2, 34.9, "Whiskey"]]);
-  assert.equal(C.cutOff(sub).size, 1, "a submarine off the last port cuts it");
-  assert.equal(C.cutOff(field(sub, [["b", "light", 129.1, 35, "Escort"]])).size, 0, "warships of your own keep it open");
-  const beach = lost(field(C.initial(0), [["r", "infantry", 127, 37.75, "A"], ["r", "infantry", 127.1, 37.2, "B"], ["r", "infantry", 126.7, 37.8, "C"], ["b", "infantry", 126.63, 37.47, "Marines"]]), "Incheon");
-  assert.equal(C.cutOff(beach).size, 1);
-  assert.equal(C.cutOff(field(beach, [["b", "landing", 126.45, 37.4, "Craft"]])).size, 0, "landing craft supply a beach");
-  assert.equal(C.cutOff(field(C.initial(0), [["b", "infantry", 126.5, 33.4, "Jeju"], ["b", "infantry", 130.4, 33.6, "Fukuoka"], ["r", "infantry", 126.55, 33.45, "Raiders"]])).size, 0, "islands and Japan have no road to trace");
+  assert.deepEqual(cutNames(sub), ["Pusan"], "a submarine off the last port cuts it");
+  assert.deepEqual(cutNames(field(sub, [["b", "light", 129.1, 35, "Escort"]])), [], "warships of your own keep it open");
+  const taken = run(lost(C.initial(0), "Incheon", "Seoul"), { op: "ground.paint", s: "r", r: 60, pts: [[126.7, 37.7], [127, 37.4], [127, 37.1]] });
+  const beach = field(taken, [["b", "infantry", 126.7, 37.3, "Marines"]]);
+  assert.deepEqual(cutNames(beach), ["Marines"]);
+  assert.deepEqual(cutNames(field(beach, [["b", "landing", 126.5, 37.3, "Craft"]])), [], "landing craft supply a beach");
+  assert.deepEqual(cutNames(field(C.initial(0), [["b", "infantry", 126.5, 33.4, "Jeju"], ["b", "infantry", 130.4, 33.6, "Fukuoka"], ["b", "infantry", 126, 42, "Manchuria"]])), [], "islands and places outside Korea have no road to trace");
 });
 test("cut off: held in place, then half strength, then surrender, each only when confirmed", () => {
-  let d = react(field(deliberating(), RING));
+  let d = react(besieged(deliberating()));
   const id = named(d, "Garrison").id, yes = (g, t) => run(g, { op: "check.yes", id: ask(g, t).id });
   assert.deepEqual([ask(d, "cut").n, ask(d, "cut").units, named(d, "Garrison").cut], [1, [id], undefined]);
   run(d, { op: "unit.move", id, lon: 127.4, lat: 36.3 });   /* not confirmed yet, so it can still move */
@@ -344,25 +415,26 @@ test("cut off: held in place, then half strength, then surrender, each only when
   bad(d, { op: "check.yes", id: "c1" }, "decided");
 });
 test("an opened way back frees units at once and starts the count over", () => {
-  let d = react(field(deliberating(), RING));
+  let d = react(besieged(deliberating()));
   d = run(d, { op: "check.yes", id: ask(d, "cut").id });
   const id = named(d, "Garrison").id;
   d = run(d, { op: "unit.remove", id: named(d, "South").id });
+  bad(d, { op: "unit.move", id, lon: 127.4, lat: 36.3 }, "cut-off");
+  d = field(d, [["b", "infantry", 127.38, 36.1, "Relief", [127.38, 35.7]]]);
   d = run(d, { op: "unit.move", id, lon: 127.4, lat: 36.3 });
   d = nextReaction(d);
   assert.equal("cut" in named(d, "Garrison"), false); assert.equal(d.check.length, 0);
 });
 test("surrenders cost a side 10 on the meter at most in one Reaction", () => {
-  let d = field(deliberating(), RING.slice(0, 4));
-  d = add(d, "b", "infantry", 14); d = run(d, { op: "unit.move", ids: d.units.filter((u) => u.s === "b").map((u) => u.id), lon: DAEJEON[0], lat: DAEJEON[1] });
+  let d = add(besieged(deliberating()), "b", "infantry", 14); d = run(d, { op: "unit.move", ids: d.units.filter((u) => u.s === "b").map((u) => u.id), lon: DAEJEON[0], lat: DAEJEON[1] });
   for (let i = 0; i < 2; i++) { d = i ? nextReaction(d) : react(d); d = run(d, { op: "check.yes", id: ask(d, "cut").id }); }
   d = nextReaction(d); d = run(d, { op: "check.yes", id: ask(d, "fall").id });
   assert.equal(d.units.length, 4); assert.equal(d.meter.b, 70);
 });
 test("decisions about units that are gone, or a city already handed over, are dropped", () => {
-  let d = react(field(deliberating(), RING));
+  let d = react(besieged(deliberating()));
   d = run(d, { op: "unit.remove", id: named(d, "Garrison").id }); assert.equal(d.check.length, 0);
-  d = nextReaction(react(field(deliberating(), [["r", "infantry", 126.98, 37.65, "1st Guards"]]))); assert.ok(ask(d, "take"));
+  d = nextReaction(react(field(deliberating(), [GUARDS]))); assert.ok(ask(d, "take"));
   d = run(d, { op: "city.set", city: "Seoul", s: "r" });
   assert.deepEqual([d.check, d.siege, d.meter.b], [[], {}, 80], "handing a city over leaves the meters alone");
   bad(d, { op: "city.set", city: "Seoul", s: "r" }, "held"); bad(d, { op: "city.set", city: "Tokyo", s: "r" }, "city"); bad(d, { op: "city.set", city: "constructor", s: "r" }, "city");

@@ -48,15 +48,17 @@
   ];
   /* the map image covers this box, drawn plainly (longitude and latitude straight across) */
   const MAP = { w: 2560, h: 2052, lon0: 118, lon1: 137, lat0: 32, lat1: 44 };
-  const FRONT_START = [[124.55, 38], [125.6, 38], [126.6, 38], [127.6, 38], [128.7, 38]];
   /* House rules for cities and supply: the draft has none. s: who holds it at the start. port: can supply the UN. cap: a capital, worth more. */
   const CITY = {
     Pyongyang: { s: "r", cap: 1 }, Wonsan: { s: "r", port: 1 }, Hungnam: { s: "r", port: 1 }, Sinuiju: { s: "r" }, Chongjin: { s: "r", port: 1 },
     Seoul: { s: "b", cap: 1 }, Incheon: { s: "b", port: 1 }, Kaesong: { s: "b" }, Gangneung: { s: "b", port: 1 }, Daejeon: { s: "b" }, Daegu: { s: "b" }, Gwangju: { s: "b" }, Busan: { s: "b", port: 1 }
   };
-  const TAKE_KM = 15, ZONE_KM = 30, SEA_KM = 50, FALL_AT = 3, FALL_MAX = 10;
-  /* The mainland as a grid, row by row from the north west: s sea, k Korea, n the land north of it. Made by scripts/land.py. Supply is traced over it. */
-  const LAND = { lon: 123, lat: 43.5, step: 0.1, cols: 80, rows: 96, cells: "469n2k77n5k75n5k62n3k10n6k3n1s58n1k10n9k3n1s67n9k2n2s62n15k1n2s62n12k6s49n5k7n11k8s48n23k9s48n22k10s48n21k11s38n2k7n3k1n17k12s36n5k6n1k4n15k13s36n7k10n14k13s35n15k2n15k13s34n34k12s33n35k12s33n34k13s31n36k13s30n38k12s27n40k13s25n39k16s23n39k18s21n41k18s19n41k20s17n41k22s16n41k23s14n42k24s14n40k26s13n36k31s12n2s34k32s3n1s1n11s30k50s1k2s26k51s1k5s24k58s22k58s20k1s1k58s20k59s23k56s26k54s27k52s30k51s31k48s33k46s34k45s36k44s36k44s37k41s39k45s36k43s7k1s30k45s4k2s4k1s25k44s2k6s1k1s27k53s28k55s25k55s26k55s26k54s27k53s27k54s26k49s31k48s33k46s34k48s32k48s1k1s29k49s1k1s30k50s29k51s29k51s29k52s28k1s1k50s30k51s28k51s29k50s30k50s30k49s30k50s30k49s30k50s29k49s24k3s1k54s22k1s1k56s13k2s3k2s5k55s11k5s2k5s1k56s8k1s3k67s8k1s4k66s3k1s4k2s1k73s4k361s".replace(/(\d+)([skn])/g, (m, n, c) => c.repeat(+n)) };
+  /* TAKE: how close land units stand to take a city. HOLD: the ground a land unit takes around itself when it enters enemy ground. TRAIL: the ground it
+     takes on each side of its way there. A move longer than MARCH is transport and leaves no trail. CORE: the ground a city keeps until it is captured. */
+  const TAKE_KM = 15, HOLD_KM = 20, TRAIL_KM = 10, MARCH_KM = 200, CORE_KM = 8, SEA_KM = 50, BEACH_KM = 30, FALL_AT = 3, FALL_MAX = 10;
+  /* The land as a grid, row by row from the north west: s sea, n the land north of Korea, any other letter one of Korea's provinces (names in js/geo.js).
+     Made by scripts/map.py. Ground is held, and supply is traced, cell by cell. */
+  const LAND = { lon: 123, lat: 43.5, step: 0.05, cols: 160, rows: 208, cells: "1738n1a158n5a155n8a151n9a151n9a150n10a151n10a8n3s138n12a7n3s1n2s135n13a1n1s6n4s135n16a6n3s135n16a6n3s127n2a3n20a3n5s125n28a2n5s125n23a2s3a1n6s124n24a4s1a7s124n23a13s123n21a16s121n23a16s119n1b22a18s112n1b1n3b2n1b21a19s101n17b22a20s102n14b23a21s102n15b21a22s102n16b20a22s77n2c24n15b19a23s74n1c1n5c22n15b17a25s74n7c24n14b15a26s72n9c1b24n14b14a26s72n9c2b23n15b12a27s71n7c6b22n15b12a27s71n7c8b1n1b17n15b13a27s70n10c12b5n3b4n15b15a26s70n10c39b17a24s68n13c39b16a24s67n15c39b14a25s66n17c37b15a25s66n17c37b14a26s64n20c3b3c30b14a26s63n27c30b14a26s62n28c30b14a26s61n27c32b15a25s60n28c31b16a25s55n1c1n31c31b16a25s53n35c31b12a29s53n34c33b8a32s51n34c35b7a33s49n35c37b3a36s45n5d32c39b3a36s43n9d29c42b37s40n12d28c42b38s41n11d28c41b39s37n15d27c40b41s35n17d26c39b43s34n19d25c3e33b46s32n22d23c5e30b48s30n26d1c1d18c6e31b47s30n30d14c9e28b49s28n32d13c10e26b51s27n32d12c11e25b53s27n32d11c11e18b4s1b56s26n1s31d2c1d5c15e17b62s25n1s40d16e16b62s24n1s1d1s39d16e14b64s13n1s2n1s6n1s1d3s32d1e2d12e17b1s1b66s12n10s1n7s28d17e16b69s5n26s4d1s21d18e15b70s4n29s2d1s17d21e16b103s1d3s1d3s11d22e17b106s1d3s2d1s4d1s25e17b106s1d4s1d1s2d2s26e16b117s28e15b117s28e16b117s27e7b1g1b4g120s26e8b7g1s1b117s30e3b6g120s32e2b6g119s35e8g117s25e5f4e13g70s1n41s14e2f11e6f2e16g109s13e4f11e7f17g106s16e3f1e2f5e2f1e7f18g105s17e8f1e11f19g104s11e24f22g103s10e25f24g101s9e25f26g101s8e25f29g97s2e31f31g96s31f33g93s34f34g88s2e2s34f34g92s34f35g89s37f34g89s38f34g87s41f33g86s41f33g86s40f3g3h29g84s36f12h28g82s37f1h1f13h27g87s1f4s25f19h24g89s27f20h25g79s1h7s13f2s12f23h24g78s1h6s14f3s11f24h24g86s2f2s7f4s10f1s24h25g88s2f2s3f5s2f1s3f5s23h27g89s3f1s1f10s1f1s2h1s24h28g86s3f19s24h29g106s1h1s23h30g107s25h28g111s24h26g108s26h26g34s2o70s3h1s24h27g33s2o70s1h3s24h28g108s24h29g108s22h31g103s1h1s24h31g96s1h8s1h1s22h4g2i2g2i22g106s21h1i3g8i21g107s19h15i18g2o107s17h21i2g2o1g5o2g3o101s3j4s13h22i17o99s8j2s11h22i18o100s8j1s2h6j1h23i19o96s2j2s18j23i19o95s24j17i2o3i20o94s25j13i28o95s22j15i28o97s20j12i31o97s20j11i31o98s1j2s18j9i32o99s1j2s18j10i31o98s1j2s18j10i31o98s1j2s20j7i32o101s21j7i30o102s20j7i31o103s19j9i29o103s21j9i27o102s22j8i28o104s6j3l11j8i28o105s4j5l1j4l5j1s6i29o105s2j13l3j1l1j2l1i1l1s30o2s2o99s27l33o100s27l33o99s27l1p33o99s25l7p28o100s24l9p27o101s22l11p26o100s23l11p17o4p4o100s23l15p2o2p7o1p1o9p104s19l23p1o13p101s22l37p100s7l1m16l34p101s2m5l3m2l1m12l34p101s2m4l7m11l35p101s3m2l8m2l2m3l3m1l34p101s25m33p101s26m33p102s26m31p101s2m1s26m18p2s9p98s1m1s3m3s26m14p2s1p3s1p3s3p101s1m4s28m4p1s9p6s1p110s28m3p3s8p4s1p112s1m1s27m2s2p2s3p3s1p4s2p106s2m4s1m1s24m2s1m1s2p1s2p6s8p107s1m4s21m3s4m1s3p1s1p7s1p1s1p1s2p104s2m2s1m4s21m3s4m2s4p8s1p1s2p105s1m3s2m2s1m1s16m1s1m1s1m3s2m1s1m2s1p1s2p11s1p95s1m10s1m5s17m3s4m2s2m2s1m32s2n96s14m3s7m4s2m30s3n91s2m3s15m3s5m5s1m32s3n95s3m2s6m1s4m2s1m1s5m5s1m31s3n94s4m2s6m1s3m3s2m2s1m2s1m36s2n94s5m3s3m3s1m48s3n31s1n62s3m5s2m1s2m2s2m47s2n102s2m1s2m51s2n30s2n124s3n31s2n124s2n32s2n70s2m5s1m46s2n32s2n124s1n33s2n158s2n158s2n158s2n154s3n2s1n151s9n133s2n14s11n133s3n13s11n134s1n14s11n148s12n143s2n3s12n142s18n71s7q59s2n4s17n67s12q57s3n2s19n65s13q58s24n64s14q50s1n1s1n5s24n63s14q52s2n1s4n1s23n63s11q48s1n5s2n1s29n65s1q62s1n3s28n133s27n135s8n5s12n".replace(/(\d+)([a-z])/g, (m, n, c) => c.repeat(+n)) };
 
   const err = (code) => Object.assign(new Error(code), { status: 400, error: code });
   const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
@@ -85,11 +87,11 @@
       hist: [{ ph: "idp", turn: 0, day: 1, at: now }],
       meter: { r: METER_START, b: METER_START }, tok: { r: TOKENS, b: TOKENS }, inc: { r: TOKENS, b: TOKENS },
       raised: { r: 0, b: 0 }, spent: { r: 0, b: 0 },
-      units: [], front: FRONT_START.map((p) => p.slice()), battles: [], log: [], undo: [], ...ground()
+      units: [], battles: [], log: [], undo: [], ground: START, ...holders()
     };
   }
   /* who holds which city, which are contested and since which Reaction, what the chairs still have to decide, and the meter already lost to surrenders this Reaction */
-  function ground() { return { held: Object.fromEntries(Object.keys(CITY).map((n) => [n, CITY[n].s])), siege: {}, check: [], fell: { r: 0, b: 0 } }; }
+  function holders() { return { held: Object.fromEntries(Object.keys(CITY).map((n) => [n, CITY[n].s])), siege: {}, check: [], fell: { r: 0, b: 0 } }; }
   const phaseName = (d) => (d.ph === "dp" || d.ph === "rp" ? PHASE[d.ph].name + " " + d.turn : PHASE[d.ph].name);
   /* what the operator's main button starts next */
   function nextSteps(d) {
@@ -120,32 +122,99 @@
     const by = other(d.held[name]), at = cityAt(name);
     return anyNear(standing(d, by, isLand), at, TAKE_KM) && !anyNear(standing(d, d.held[name], isLand), at, TAKE_KM) ? by : null;
   }
-  /* The land units of both sides with no way back to supply. A route may not cross ground within 30 km of an enemy land unit, unless one of
-     its own land units is nearer: otherwise every unit on the front line would count as cut off. Supply comes from China and the Soviet Union
-     for the Pact, from held ports for the UN, and for both over the beach from their own landing craft. Warships close by shut a port or a
-     beach unless the side has warships there too. Units on islands, at sea or in Japan have no road to trace and never count. */
+  /* ---------- ground ---------- */
+  const SIZE = LAND.cells.length, WIDE = LAND.cols, isKorea = (i) => LAND.cells[i] !== "s" && LAND.cells[i] !== "n";
+  const mid = (i) => [LAND.lon + ((i % WIDE) + 0.5) * LAND.step, LAND.lat - (Math.floor(i / WIDE) + 0.5) * LAND.step];
+  const colOf = (lon) => Math.floor((lon - LAND.lon) / LAND.step), rowOf = (lat) => Math.floor((LAND.lat - lat) / LAND.step);
+  const cellAt = (lon, lat) => { const x = colOf(lon), y = rowOf(lat); return x < 0 || y < 0 || x >= WIDE || y >= LAND.rows ? -1 : y * WIDE + x; };
+  /* every cell whose middle is within r km of a point */
+  function around(at, r, f) {
+    const c = colOf(at[0]), t = rowOf(at[1]), a = Math.ceil(r / 87.5 / LAND.step) + 1, b = Math.ceil(r / 111 / LAND.step) + 1;
+    for (let y = Math.max(0, t - b); y <= Math.min(LAND.rows - 1, t + b); y++) for (let x = Math.max(0, c - a); x <= Math.min(WIDE - 1, c + a); x++) { const i = y * WIDE + x, k = km(mid(i), at); if (k <= r) f(i, k); }
+  }
+  const ashore = (at, r, ok) => { let best = -1, far = Infinity; around(at, r, (i, k) => { if (k < far && ok(i)) { far = k; best = i; } }); return best; };
+  const beside = (i, f) => { const x = i % WIDE; if (x) f(i - 1); if (x < WIDE - 1) f(i + 1); if (i >= WIDE) f(i - WIDE); if (i < SIZE - WIDE) f(i + WIDE); };
+  /* walk from the first cells to every cell that ok lets through */
+  function flood(first, ok, seen) { const todo = [], go = (i) => { if (i >= 0 && !seen[i] && ok(i)) { seen[i] = 1; todo.push(i); } }; first.forEach(go); for (let n = 0; n < todo.length; n++) beside(todo[n], go); return todo; }
+  const KOREA = []; for (let i = 0; i < SIZE; i++) if (isKorea(i)) KOREA.push(i);
+  const MAIN = new Uint8Array(SIZE); flood([cellAt(126.98, 37.57)], (i) => LAND.cells[i] !== "s", MAIN);   /* what can be walked to from Seoul */
+  /* who holds each cell of Korea, kept in the game as runs ("4180r5043b") and used as a grid: 0 not Korea, 1 the Pact, 2 the UN */
+  const NUM = { r: 1, b: 2 };
+  const pack = (g) => { let out = "", n = 0, was = 0; KOREA.forEach((i) => { if (g[i] !== was && n) { out += n + (was === 1 ? "r" : "b"); n = 0; } was = g[i]; n++; }); return out + n + (was === 1 ? "r" : "b"); };
+  function unpack(t) { const g = new Uint8Array(SIZE); let at = 0; String(t).replace(/(\d+)([rb])/g, (m, n, s) => { for (let k = +n; k > 0 && at < KOREA.length; k--) g[KOREA[at++]] = NUM[s]; return m; }); return g; }
+  /* on 25 June 1950: the Pact north of the 38th parallel, the UN south of it */
+  const HOME = new Uint8Array(SIZE); KOREA.forEach((i) => { HOME[i] = mid(i)[1] > 38 ? 1 : 2; });
+  const START = pack(HOME);
+  /* Ground that was alone from the start and has none of the 13 cities (the Ongjin peninsula, islands): it is not swept up as a pocket */
+  const APART = new Uint8Array(SIZE);
+  (function () { const seen = new Uint8Array(SIZE), towns = new Set(Object.keys(CITY).map((n) => cellNear(n))); KOREA.forEach((i) => { if (seen[i]) return; const part = flood([i], (j) => HOME[j] === HOME[i], seen); if (!part.some((j) => towns.has(j))) part.forEach((j) => { APART[j] = 1; }); }); })();
+  function cellNear(name) { return ashore(cityAt(name), 12, isKorea); }
+  /* Land units that enter enemy ground take it: what is around them, and a strip along the way they came. Ground nearer to an enemy land unit stays
+     with the enemy, and a city keeps its own ground until it is captured. moves: { s, at, from } */
+  function claim(d, moves) {
+    const was = unpack(d.ground), g = was.slice(), keep = { r: new Set(), b: new Set() };
+    Object.keys(CITY).forEach((n) => around(cityAt(n), CORE_KM, (i) => keep[d.held[n]].add(i)));
+    moves.forEach(({ s, at, from }) => {
+      const me = NUM[s], foes = standing(d, other(s), isLand).map((u) => [u.lon, u.lat]);
+      const theirs = (p) => { const i = ashore(p, 8, isKorea); return i >= 0 && was[i] !== me; };
+      const take = (p, r) => around(p, r, (i, k) => { if (g[i] && g[i] !== me && !keep[other(s)].has(i) && !foes.some((f) => km(f, mid(i)) < k)) g[i] = me; });
+      const far = from ? km(from, at) : Infinity;
+      if (far <= MARCH_KM && ashore(from, 8, (i) => LAND.cells[i] !== "s") >= 0) for (let k = 3; k < far; k += 3) { const p = [from[0] + (at[0] - from[0]) * k / far, from[1] + (at[1] - from[1]) * k / far]; if (theirs(p)) take(p, TRAIL_KM); }
+      if (theirs(at)) take(at, HOLD_KM);
+    });
+    d.ground = pack(g);
+  }
+  const everyone = (d) => ["r", "b"].flatMap((s) => standing(d, s, isLand).map((u) => ({ s, at: [u.lon, u.lat], from: null })));
+  /* a city that changes hands takes the ground around it along */
+  function cityGround(d, name) {
+    const s = d.held[name], g = unpack(d.ground), foes = standing(d, other(s), isLand).map((u) => [u.lon, u.lat]);
+    around(cityAt(name), TAKE_KM, (i, k) => { if (g[i] && (k <= CORE_KM || !foes.some((f) => km(f, mid(i)) < k))) g[i] = NUM[s]; });
+    d.ground = pack(g);
+  }
+  /* ground with no land unit and no city of its side that the other side has closed off goes over to the other side */
+  function sweep(d) {
+    const g = unpack(d.ground), seen = new Uint8Array(SIZE), full = new Set(); let moved = false;
+    d.units.forEach((u) => { if (placed(u) && isLand(u)) { const i = ashore([u.lon, u.lat], 12, (j) => g[j] === NUM[u.s]); if (i >= 0) full.add(i); } });
+    Object.keys(CITY).forEach((n) => { const i = ashore(cityAt(n), 12, (j) => g[j] === NUM[d.held[n]]); if (i >= 0) full.add(i); });
+    KOREA.forEach((i) => {
+      if (seen[i]) return;
+      const me = g[i], part = flood([i], (j) => g[j] === me, seen);
+      if (part.some((j) => full.has(j) || APART[j])) return;
+      let edge = false; part.forEach((j) => beside(j, (q) => { if (g[q] && g[q] !== me) edge = true; }));
+      if (edge) { part.forEach((j) => { g[j] = 3 - me; }); moved = true; }
+    });
+    if (moved) d.ground = pack(g);
+  }
+  /* Ground both sides are fighting over: within reach of land units of both, or around a city that is contested right now */
+  function disputed(d) {
+    const near = { r: new Uint8Array(SIZE), b: new Uint8Array(SIZE) }, out = new Uint8Array(SIZE);
+    ["r", "b"].forEach((s) => standing(d, s, isLand).forEach((u) => around([u.lon, u.lat], HOLD_KM, (i) => { near[s][i] = 1; })));
+    KOREA.forEach((i) => { if (near.r[i] && near.b[i]) out[i] = 1; });
+    Object.keys(CITY).forEach((n) => { if (contested(d, n)) around(cityAt(n), TAKE_KM, (i) => { if (isKorea(i)) out[i] = 1; }); });
+    return out;
+  }
+  /* how much of each province each side holds, in percent */
+  function provinces(d) {
+    const g = unpack(d.ground), n = {}; KOREA.forEach((i) => { const p = n[LAND.cells[i]] = n[LAND.cells[i]] || { r: 0, b: 0 }; p[g[i] === 1 ? "r" : "b"]++; });
+    Object.values(n).forEach((p) => { const all = p.r + p.b, r = p.r / all * 100; p.r = r > 0 && r < 1 ? 1 : r < 100 && r > 99 ? 99 : Math.round(r); p.b = 100 - p.r; p.s = p.r >= 90 ? "r" : p.b >= 90 ? "b" : ""; });
+    return n;
+  }
+  /* The land units of both sides with no way back to supply over ground their side holds. Supply comes from China and the Soviet Union for the Pact,
+     from held ports for the UN, and for both over the beach from their own landing craft. Warships close by shut a port or a beach unless the side has
+     warships there too. Units on islands, at sea or outside Korea have no road to trace and never count. */
   function cutOff(d) {
-    const out = new Set(), N = LAND.cells.length, W = LAND.cols;
-    const col = (lon) => Math.floor((lon - LAND.lon) / LAND.step), row = (lat) => Math.floor((LAND.lat - lat) / LAND.step);
-    const mid = (i) => [LAND.lon + ((i % W) + 0.5) * LAND.step, LAND.lat - (Math.floor(i / W) + 0.5) * LAND.step];
-    const around = (at, r, f) => { const c = col(at[0]), t = row(at[1]); for (let y = Math.max(0, t - 5); y <= Math.min(LAND.rows - 1, t + 5); y++) for (let x = Math.max(0, c - 5); x <= Math.min(W - 1, c + 5); x++) { const i = y * W + x, k = km(mid(i), at); if (k <= r) f(i, k); } };
-    const ashore = (at, r) => { let best = -1, far = Infinity; around(at, r, (i, k) => { if (LAND.cells[i] !== "s" && k < far) { far = k; best = i; } }); return best; };
-    const nearestOf = (us) => { const a = new Float64Array(N).fill(Infinity); us.forEach((u) => around([u.lon, u.lat], ZONE_KM, (i, k) => { if (k < a[i]) a[i] = k; })); return a; };
+    const out = new Set(), g = unpack(d.ground);
     ["r", "b"].forEach((s) => {
       const mine = standing(d, s, isLand); if (!mine.length) return;
-      const foe = nearestOf(standing(d, other(s), isLand)), own_ = nearestOf(mine);
-      const open = (i) => LAND.cells[i] !== "s" && !(foe[i] <= ZONE_KM && foe[i] < own_[i]);
-      const seen = new Uint8Array(N), todo = [], from = (i) => { if (i >= 0 && !seen[i] && open(i)) { seen[i] = 1; todo.push(i); } };
+      const open = (i) => MAIN[i] && (g[i] === NUM[s] || (s === "r" && LAND.cells[i] === "n")), first = [];
       const shut = (at) => anyNear(standing(d, other(s), isWarship), at, SEA_KM) && !anyNear(standing(d, s, isWarship), at, SEA_KM);
-      if (s === "r") for (let i = 0; i < N; i++) { if (LAND.cells[i] === "n") from(i); }
-      else Object.keys(CITY).forEach((n) => { if (CITY[n].port && d.held[n] === s && !shut(cityAt(n))) from(ashore(cityAt(n), ZONE_KM)); });
-      standing(d, s, (u) => u.k === "landing").forEach((u) => { if (!shut([u.lon, u.lat])) around([u.lon, u.lat], ZONE_KM, from); });
-      while (todo.length) { const i = todo.pop(), x = i % W; if (x) from(i - 1); if (x < W - 1) from(i + 1); if (i >= W) from(i - W); if (i < N - W) from(i + W); }
+      if (s === "r") { for (let i = 0; i < SIZE; i++) if (LAND.cells[i] === "n") first.push(i); }
+      else Object.keys(CITY).forEach((n) => { if (CITY[n].port && d.held[n] === s && !shut(cityAt(n))) first.push(ashore(cityAt(n), 12, open)); });
+      standing(d, s, (u) => u.k === "landing").forEach((u) => { if (!shut([u.lon, u.lat])) around([u.lon, u.lat], BEACH_KM, (i) => first.push(i)); });
+      const seen = new Uint8Array(SIZE); flood(first, open, seen);
       mine.forEach((u) => {
-        const i = ashore([u.lon, u.lat], 25); if (i < 0) return;
-        const x = i % W, y = Math.floor(i / W); let ok = false;
-        for (let b = Math.max(0, y - 1); b <= Math.min(LAND.rows - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(W - 1, x + 1); a++) if (seen[b * W + a]) ok = true;
-        if (!ok) out.add(u.id);
+        const at = ashore([u.lon, u.lat], 15, (i) => LAND.cells[i] !== "s"); if (at < 0 || !MAIN[at] || !isKorea(at)) return;
+        if (ashore([u.lon, u.lat], 8, (i) => seen[i]) < 0) out.add(u.id);
       });
     });
     return out;
@@ -179,7 +248,7 @@
     return (fresh.length ? ". Contested: " + fresh.join(", ") : "") + (d.check.length ? ". " + count(d.check.length, "decision") + " waiting on the map" : "");
   }
   /* drop decisions that no longer mean anything: the units are gone, or the city already changed hands */
-  function tidy(d) { d.check = d.check.filter((i) => (i.t === "take" ? d.held[i.city] !== i.s : i.units.some((id) => d.units.some((u) => u.id === id)))); }
+  function tidy(d) { sweep(d); d.check = d.check.filter((i) => (i.t === "take" ? d.held[i.city] !== i.s : i.units.some((id) => d.units.some((u) => u.id === id)))); }
   const inOpenBattle = (d, id) => d.battles.some((b) => b.open && b.u.some((q) => q.id === id));
   function addLog(d, ctx, s, x) { d.log.unshift({ t: ctx.now, s: s || "", x, by: ctx.u }); if (d.log.length > 600) d.log.length = 600; }
   /* A typed name is used as it is when one unit gets it and nobody on that side has it. Otherwise units are numbered: Infantry 1, Infantry 2. */
@@ -236,7 +305,9 @@
       const held = ctx.admin ? [] : us.filter((u) => u.cut && !inOpenBattle(d, u.id));
       if (held.length) { const cut = cutOff(d); if (held.some((u) => cut.has(u.id))) throw err("cut-off"); }
       const fresh = us.every((u) => !placed(u)), at = where(lon, lat);
+      const moves = us.filter(isLand).map((u) => ({ s: u.s, at: [lon, lat], from: placed(u) ? [u.lon, u.lat] : null }));
       us.forEach((u) => { u.lon = lon; u.lat = lat; });
+      claim(d, moves.filter((m, i) => moves.findIndex((q) => q.s === m.s && String(q.from) === String(m.from)) === i));
       return { s: us[0].s, x: (us.length === 1 ? us[0].name : us.length + " " + SIDES[us[0].s].name + " units") + (fresh ? " placed " + at.replace(/^At/, "at") : " moved " + at.replace(/^At/, "to")) };
     },
     "unit.rename"(d, a, ctx) {
@@ -297,11 +368,15 @@
       d.meter[s] = Math.max(0, Math.min(100, d.meter[s] + by));
       return { s, x: SIDES[s].name + " political meter " + (by >= 0 ? "up " : "down ") + Math.abs(by) + " to " + d.meter[s] + "%" + (why ? ": " + why : "") };
     },
-    "front.set"(d, a, ctx) {
-      if (!Array.isArray(a.pts) || a.pts.length < 2) throw err("front");
-      if (a.pts.length > 60) throw err("front-long");
-      d.front = a.pts.map((p) => coord(p && p[0], p && p[1]));
-      return { s: "", x: "Front line redrawn" };
+    /* a chair corrects the map by hand: the ground along a stroke goes to one side */
+    "ground.paint"(d, a, ctx) {
+      const s = sideOf(a.s), r = int(a.r, 3, 60); if (!Array.isArray(a.pts) || !a.pts.length || a.pts.length > 300) throw err("stroke");
+      const g = unpack(d.ground); a.pts.map((p) => coord(p && p[0], p && p[1])).forEach((p) => around(p, r, (i) => { if (g[i]) g[i] = NUM[s]; }));
+      d.ground = pack(g);
+      return { s, x: "Ground given to the " + SIDES[s].name + " by hand" };
+    },
+    "ground.reset"(d, a, ctx) {
+      d.ground = START; claim(d, everyone(d)); return { s: "", x: "Ground set back to the 38th parallel, with the units where they stand" };
     },
     "battle.open"(d, a, ctx) {
       const ids = Array.isArray(a.units) ? [...new Set(a.units)].slice(0, 200) : [];
@@ -358,7 +433,7 @@
       if (i.t === "fall" && us.some((u) => inOpenBattle(d, u.id))) throw err("in-battle");
       d.check = d.check.filter((q) => q !== i);
       if (i.t === "take") {
-        d.held[i.city] = i.s; delete d.siege[i.city]; d.meter = m;
+        d.held[i.city] = i.s; delete d.siege[i.city]; d.meter = m; cityGround(d, i.city);
         return { s: i.s, x: i.city + " captured by the " + S + ". Political meters: " + SIDES[o].name + " down to " + m[o] + "%, " + S + " up to " + m[i.s] + "%" };
       }
       if (i.t === "cut") { us.forEach((u) => { u.cut = i.n; }); return { s: i.s, x: who + " cut off from supply" + (i.n > 1 ? " for " + count(i.n, "Reaction") + ", now at half strength" : "") + names }; }
@@ -374,7 +449,7 @@
     "city.set"(d, a, ctx) {
       const s = sideOf(a.s), name = String(a.city || ""); if (!own(CITY, name)) throw err("city");
       if (d.held[name] === s) throw err("held");
-      d.held[name] = s; delete d.siege[name];
+      d.held[name] = s; delete d.siege[name]; cityGround(d, name);
       return { s, x: name + " handed over to the " + SIDES[s].name + " by a chair" };
     },
     "admin.set"(d, a, ctx) {
@@ -480,18 +555,29 @@
       obj(n.siege) && Object.keys(n.siege).every((c) => own(CITY, c) && obj(n.siege[c]) && (n.siege[c].s === "r" || n.siege[c].s === "b") && whole(n.siege[c].turn, 0, 999)) && sides(n.fell, 0, FALL_MAX) &&
       list(n.check, 500, (i) => ID.test(i.id) && (i.s === "r" || i.s === "b") && (i.t === "take" ? own(CITY, i.city) : (i.t === "cut" || i.t === "fall") && whole(i.n, 1, FALL_AT) && str(i.place, 80) && Array.isArray(i.units) && i.units.every((id) => ID.test(id)))) &&
       list(n.battles, 2000, (b) => ID.test(b.id) && (b.att === "r" || b.att === "b") && str(b.place, 80) && Array.isArray(b.u) && b.u.every((q) => obj(q) && ID.test(q.id) && whole(q.x || 0, 0, 99999) && (q.k == null || own(KIND, q.k)) && (q.name == null || str(q.name, 80))) && whole(b.mr, -100, 100) && whole(b.mb, -100, 100)) &&
-      Array.isArray(n.front) && n.front.length >= 2 && n.front.length <= 60 && n.front.every((p) => Array.isArray(p) && num(p[0], MAP.lon0, MAP.lon1) && num(p[1], MAP.lat0, MAP.lat1)) &&
+      str(n.ground, 60000) && /^(\d{1,5}[rb])+$/.test(n.ground) && n.ground.split(/[rb]/).reduce((t, v) => t + +v, 0) === KOREA.length &&
       list(n.log, 5000, (l) => num(l.t, 0, 1e15) && str(l.x, 10000)) && list(n.hist, 1000, (h) => own(PHASE, h.ph) && num(h.at, 0, 1e15));
   }
   /* the next free number for new ids, so restored records keep unique ids */
   const nextSeq = (n) => 1 + Math.max(0, ...["units", "battles", "check"].flatMap((k) => (n[k] || []).map((o) => +o.id.slice(1))), ...(n.undo || []).map((x) => (x && typeof x.k === "string" ? +x.k.slice(1) || 0 : 0)));
+  function fromFront(front) {
+    const ok = Array.isArray(front) && front.length >= 2 && front.length <= 60 && front.every((p) => Array.isArray(p) && num(p[0], 0, 360) && num(p[1], -90, 90)); if (!ok) return START;
+    const ring = [[0, front[0][1]], ...front, [360, front[front.length - 1][1]], [360, 90], [0, 90]], g = new Uint8Array(SIZE);
+    KOREA.forEach((i) => { const [x, y] = mid(i); let north = false; ring.forEach((a, k) => { const b = ring[(k + 1) % ring.length]; if (a[1] > y !== b[1] > y && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) north = !north; }); g[i] = north ? 1 : 2; });
+    return pack(g);
+  }
   /* Games saved before units had names held one stack per country and kind: each stack becomes that many named units.
      A broken file is handed back as it is, for valid() to refuse. */
   function upgrade(doc) {
     /* games made before the clock waited for Start: one that never left its opening phase goes back to not started */
     if (obj(doc) && doc.waiting === undefined && doc.ph === "idp" && doc.turn === 0 && Array.isArray(doc.hist) && doc.hist.length === 1) doc = Object.assign({}, doc, { waiting: true, paused: null });
     /* games from before cities could be taken: everyone holds what they started with */
-    if (obj(doc) && doc.held === undefined) doc = Object.assign({}, doc, ground());
+    if (obj(doc) && doc.held === undefined) doc = Object.assign({}, doc, holders());
+    /* games from when the front line was drawn by hand: what lay north of it is the Pact's, and units beyond it hold ground there */
+    if (obj(doc) && doc.ground === undefined && Array.isArray(doc.units) && doc.units.every((u) => obj(u) && own(KIND, u.k))) {
+      doc = Object.assign({}, doc, { ground: fromFront(doc.front) }); delete doc.front;
+      if (obj(doc.held) && Object.keys(CITY).every((n) => own(NUM, doc.held[n]))) claim(doc, everyone(doc));
+    }
     const stack = (u) => obj(u) && u.name == null && own(KIND, u.k);
     if (!obj(doc) || !Array.isArray(doc.units) || !Array.isArray(doc.battles) || !doc.units.some(stack)) return doc;
     if (!doc.units.every((u) => obj(u) && typeof u.id === "string") || !doc.battles.every((b) => obj(b) && typeof b.id === "string" && Array.isArray(b.u))) return doc;
@@ -517,5 +603,5 @@
   }
 
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
-    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid, contested, cutOff, outcome, other, isLand };
+    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM };
 });

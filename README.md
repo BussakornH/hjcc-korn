@@ -49,7 +49,8 @@ What the rules say, and where the draft is silent:
 - Political meter: starts at 80%. Below 15% a red banner warns that the government may collapse.
 - Starting forces and characters are not in the draft: nothing is placed until the chairs set it up.
 - Cities and supply are house rules, agreed with the owner on 22 December 2026, because the draft has none. `survey` in `core.js` runs at the start of every Reaction and only lists what it found (`check`); a chair confirms or leaves each one on the Map page, under Cities. Taking a city needs a land unit within 15 km and no defending land unit for two Reactions in a row, and moves the meters 5 and 3 (10 and 5 for Seoul and Pyongyang). Units cut off from supply are held in place, then at half strength, then surrender. Chairs can also hand a city over by hand.
-- Supply is traced over a small grid of the mainland (`LAND` in `core.js`, made from the map picture by `scripts/land.py`). Ground within 30 km of an enemy land unit is shut unless one of the side's own land units is nearer; without that, every unit on the front line would count as cut off.
+- The ground is held cell by cell (5 km) in `ground`, and nobody draws a front line: `claim` in `core.js` runs when a land unit moves and gives its side what it enters, `sweep` clears closed-off patches with nobody on them, and the map draws the result (`js/ground.js`). Flat colour is a side's own ground, 45° lines are ground it advanced into, red and blue stripes are contested. "Paint by hand" lets a chair correct it. Being cut off means having no way back to supply over ground of one's own side.
+- Provinces are those of June 1950, put together from today's borders, so their edges are approximate where borders moved since.
 - Units have a name and a type, one unit per record, under **Communist Pact** or **United Nations Joint Task Force**. There are no countries. A new unit has no position: it waits in the panel on the right of the Map page until a chair drags it onto the map (or clicks it, then clicks the map). Units of one type standing together share a map marker with a count.
 
 ## Vercel setup (once)
@@ -69,6 +70,10 @@ What the rules say, and where the draft is silent:
 Seed local accounts with the same `npm run account` command when no `.env.local` is present.
 `DEV_DB_LATENCY=15 npm run dev` delays every local database call by up to 15 ms, like a network database does.
 `npm test` runs the rule tests in `test/`.
+
+## The map
+`scripts/map.py` makes the relief pictures (`img/map-*.jpg`, `img/relief/`), the shapes in `js/geo.js` and the land grid in `core.js` (`LAND`). It is only needed again to change them.
+Borders, rivers and lakes: © OpenStreetMap contributors and Overture Maps Foundation, ODbL. Heights: Terrain Tiles on AWS (Mapzen; SRTM, GMTED2010, ETOPO1).
 
 ## Design
 The look and the UI rules are in `.ux-profile.md`. The approved screens are on the design canvas the owner keeps.
