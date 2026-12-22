@@ -38,7 +38,8 @@ export function createMap(host, o) {
   const toLL = (x, y) => { const r = world.getBoundingClientRect(); return [M.lon0 + (x - r.left) / r.width * (M.lon1 - M.lon0), M.lat1 - (y - r.top) / r.height * (M.lat1 - M.lat0)]; };
   const pt = (p) => [lx(p[0]) * M.w, ly(p[1]) * M.h];
   const onMap = (p) => [Math.max(M.lon0, Math.min(M.lon1, p[0])), Math.max(M.lat0, Math.min(M.lat1, p[1]))];
-  /* the line drawn twice, shifted a little to each side: red to the left of the way it was drawn (north, as it starts), blue to the right */
+  /* the line drawn twice, shifted a little to each side. The line runs west to east, and a positive shift is its left, which is north:
+     red (the Communist Pact) goes there, blue (the UN) goes south */
   function shifted(ps, d) {
     return ps.map((p, i) => {
       const a = ps[Math.max(0, i - 1)], b = ps[Math.min(ps.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
@@ -47,7 +48,7 @@ export function createMap(host, o) {
   }
   function drawFront() {
     const ps = front.map(pt), on = st.line !== false, k = M.w / (view.w || M.w);
-    fl.innerHTML = on && ps.length > 1 ? `<polyline points="${shifted(ps, -2.6 * k)}" fill="none" stroke="var(--red)" stroke-width="4" vector-effect="non-scaling-stroke"/><polyline points="${shifted(ps, 2.6 * k)}" fill="none" stroke="var(--blu)" stroke-width="4" vector-effect="non-scaling-stroke"/>` : "";
+    fl.innerHTML = on && ps.length > 1 ? `<polyline points="${shifted(ps, 2.6 * k)}" fill="none" stroke="var(--red)" stroke-width="4" vector-effect="non-scaling-stroke"/><polyline points="${shifted(ps, -2.6 * k)}" fill="none" stroke="var(--blu)" stroke-width="4" vector-effect="non-scaling-stroke"/>` : "";
     if (!st.editing || !on) { fe.innerHTML = ""; return; }
     let h = "";
     ps.forEach((p, i) => {
@@ -56,12 +57,20 @@ export function createMap(host, o) {
     });
     fe.innerHTML = h;
   }
+  /* units of one side and type standing together share a marker, so the map stays readable */
+  function groups(list) {
+    const out = [];
+    list.forEach((u) => { const g = out.find((q) => q.s === u.s && q.k === u.k && C.km([q.lon, q.lat], [u.lon, u.lat]) < 15); if (g) g.list.push(u); else out.push({ s: u.s, k: u.k, lon: u.lon, lat: u.lat, list: [u] }); });
+    return out;
+  }
   function drawUnits() {
     const sel = st.sel, hl = st.hl || new Set(), dim = st.dim || null;
     const back = focusMark(units);
-    units.innerHTML = st.units === false ? "" : (st.list || []).map((u) => {
-      const K = C.KIND[u.k], name = u.c + " " + K.name.toLowerCase() + ", " + u.n + (u.n === 1 ? " unit" : " units");
-      return `<button type="button" class="un${hl.has(u.id) ? " hl" : ""}${dim && !dim.has(u.id) ? " dim" : ""}" data-id="${esc(u.id)}" aria-pressed="${u.id === sel}" aria-label="${esc(name)}" title="${esc(name)}" style="left:${lx(u.lon) * 100}%;top:${ly(u.lat) * 100}%">${sym(u.s, u.k, 28)}<b class="num">${u.n}</b>${u.id === sel ? `<em>${esc(K.name)}</em>` : ""}</button>`;
+    units.innerHTML = st.units === false ? "" : groups((st.list || []).filter((u) => u.lon != null)).map((g) => {
+      const picked = g.list.find((x) => x.id === sel), u = picked || g.list[0], n = g.list.length, ids = g.list.map((x) => x.id);
+      const what = C.SIDES[g.s].name + " " + C.KIND[g.k].name.toLowerCase();
+      const name = n === 1 ? u.name + ", " + what : n + " " + what + " units: " + g.list.map((x) => x.name).join(", ");
+      return `<button type="button" class="un${ids.some((i) => hl.has(i)) ? " hl" : ""}${dim && !ids.some((i) => dim.has(i)) ? " dim" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${!!picked}" aria-label="${esc(name)}" title="${esc(name)}" style="left:${lx(g.lon) * 100}%;top:${ly(g.lat) * 100}%">${sym(g.s, g.k, 28)}${n > 1 ? `<b class="num">${n}</b>` : ""}${picked ? `<em>${esc(picked.name)}</em>` : ""}</button>`;
     }).join("");
     if (back) back();
   }
@@ -73,7 +82,7 @@ export function createMap(host, o) {
     if (fp && st.editing) {
       if (fp.dataset.mid) { const i = +fp.dataset.mid; front.splice(i, 0, onMap(toLL(e.clientX, e.clientY))); drag.pt = i; } else drag.pt = +fp.dataset.pt;
       drawFront();
-    } else if (un) { drag.un = un; drag.id = un.dataset.id; }
+    } else if (un && !st.placing) { drag.un = un; drag.id = un.dataset.id; drag.ids = un.dataset.ids.split(" "); }
     else { drag.pan = { cx: view.cx, cy: view.cy }; world.classList.add("panning"); }
     world.setPointerCapture(e.pointerId);
   });
@@ -98,7 +107,7 @@ export function createMap(host, o) {
     const d = drag; drag = null; world.classList.remove("panning");
     if (d.pt != null) { if (dirtyFront || d.moved) { dirtyFront = false; o.onFront && o.onFront(front.map((p) => [+p[0].toFixed(3), +p[1].toFixed(3)])); } return; }
     if (d.un) {
-      if (d.moved && o.canMove && o.canMove(d.id)) { const [lon, lat] = toLL(e.clientX, e.clientY); o.onMove && o.onMove(d.id, lon, lat); }
+      if (d.moved && o.canMove && o.canMove(d.id)) { const [lon, lat] = toLL(e.clientX, e.clientY); o.onMove && o.onMove(d.id, lon, lat, d.ids); }
       else if (!d.moved) o.onSelect && o.onSelect(d.id);
       return;
     }
@@ -110,6 +119,11 @@ export function createMap(host, o) {
     const fp = e.target.closest(".fpt"); if (!fp || !st.editing || fp.dataset.mid || front.length < 3) return;
     front.splice(+fp.dataset.pt, 1); drawFront(); o.onFront && o.onFront(front.map((p) => p.slice()));
   });
+  /* units dragged in from the panel beside the map */
+  const ours = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("text/sentinel-units");
+  host.addEventListener("dragover", (e) => { if (!ours(e) || !o.onDrop) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; host.classList.add("drop"); });
+  host.addEventListener("dragleave", (e) => { if (!host.contains(e.relatedTarget)) host.classList.remove("drop"); });
+  host.addEventListener("drop", (e) => { host.classList.remove("drop"); if (!ours(e) || !o.onDrop) return; e.preventDefault(); const [lon, lat] = toLL(e.clientX, e.clientY); o.onDrop(e.dataTransfer.getData("text/sentinel-units").split(" "), lon, lat); });
   /* the keyboard: Enter or Space on a unit picks it */
   units.addEventListener("click", (e) => { const un = e.target.closest(".un"); if (un && e.detail === 0) o.onSelect && o.onSelect(un.dataset.id); });
   host.addEventListener("wheel", (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX, e.clientY); }, { passive: false });

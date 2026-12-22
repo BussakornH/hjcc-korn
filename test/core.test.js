@@ -4,6 +4,10 @@ const test = require("node:test"), assert = require("node:assert/strict"), C = r
 let clock = 1000;
 const ctx = (o) => Object.assign({ u: "op", now: (clock += 5000), admin: false }, o || {});
 const run = (d, a, o) => C.apply(d, a, ctx(o));
+/* add units: s side, k type; mode defaults to set-up so tokens stay out of the way */
+const add = (d, s, k, count, more) => run(d, Object.assign({ op: "raise", s, k, count, mode: "setup" }, more || {}));
+/* a new game whose clock a chair has started */
+const started = () => run(C.initial(0), { op: "phase.next", to: "idp" });
 const bad = (d, a, code, o) => assert.throws(() => run(d, a, o), (e) => e.error === code);
 
 test("starts at Initial Deliberation with 120 tokens and 80% meters", () => {
@@ -11,68 +15,93 @@ test("starts at Initial Deliberation with 120 tokens and 80% meters", () => {
   assert.equal(d.ph, "idp"); assert.deepEqual(d.tok, { r: 120, b: 120 }); assert.deepEqual(d.meter, { r: 80, b: 80 });
 });
 test("phases follow the rules and tokens refill at each Deliberation", () => {
-  let d = C.initial(0);
+  let d = started();
   bad(d, { op: "phase.next", to: "rp" }, "phase");
   d = run(d, { op: "phase.next", to: "dp" }); assert.equal(d.turn, 1);
-  d = run(d, { op: "raise", c: "China", items: { infantry: 2 } });
+  d = run(d, { op: "raise", s: "r", k: "infantry", count: 2 });
   assert.equal(d.tok.r, 112);
   d = run(d, { op: "phase.next", to: "rp" });
   d = run(d, { op: "phase.next", to: "dp" }); assert.equal(d.turn, 2); assert.equal(d.tok.r, 120); assert.equal(d.raised.r, 0);
   d = run(d, { op: "phase.next", to: "rp" }); d = run(d, { op: "phase.next", to: "cp" }); d = run(d, { op: "phase.next", to: "day" });
   assert.equal(d.day, 2); assert.equal(d.ph, "dp"); assert.equal(d.turn, 3);
 });
-test("raising: 10 unit limit, tokens, research and militia training", () => {
-  let d = run(C.initial(0), { op: "phase.next", to: "dp" });
-  bad(d, { op: "raise", c: "South Korea", items: { infantry: 11 } }, "limit");
-  bad(d, { op: "raise", c: "South Korea", items: { capital: 10 }, rd: 30 }, "tokens");
-  d = run(d, { op: "raise", c: "South Korea", items: { militia: 5 }, rd: 30 });
-  assert.equal(d.tok.b, 120 - 10 - 30); assert.equal(d.inc.b, 130); assert.equal(d.raised.b, 5);
-  d = run(d, { op: "raise", c: "South Korea", cv: 3 });
-  const mil = d.units.find((u) => u.c === "South Korea" && u.k === "militia"), inf = d.units.find((u) => u.c === "South Korea" && u.k === "infantry");
-  assert.equal(mil.n, 2); assert.equal(inf.n, 3); assert.equal(d.raised.b, 5); assert.equal(d.tok.b, 74);
-  bad(d, { op: "raise", c: "South Korea", cv: 3 }, "militia");
-  d = run(d, { op: "raise", c: "South Korea", items: { infantry: 30 }, mode: "conscription" });
-  assert.equal(d.raised.b, 5);
-  bad(d, { op: "raise", c: "South Korea", items: { infantry: 12 }, mode: "conscription" }, "conscription");
-  d = run(d, { op: "raise", c: "Japan", items: { light: 2 }, mode: "setup" });
-  const j = d.units.find((u) => u.c === "Japan");
-  assert.ok(C.km([j.lon, j.lat], C.COUNTRY.Japan.sea) < 40, "ships appear just off the coast");
-  d = run(d, { op: "raise", c: "Japan", items: { light: 1, capital: 1 }, mode: "setup" });
-  const ships = d.units.filter((u) => u.c === "Japan");
-  assert.equal(ships.find((u) => u.k === "light").n, 3, "the same kind joins the stack already there");
-  assert.ok(C.km([ships[0].lon, ships[0].lat], [ships[1].lon, ships[1].lat]) > 30, "different kinds do not sit on top of each other");
+test("each unit is added by name and type, under one of two sides", () => {
+  assert.deepEqual([C.SIDES.r.name, C.SIDES.b.long], ["Communist Pact", "United Nations Joint Task Force"]);
+  let d = run(C.initial(0), { op: "raise", s: "r", k: "infantry", name: "1st Guards" });
+  assert.deepEqual([d.units[0].name, d.units[0].k, d.units[0].s], ["1st Guards", "infantry", "r"]);
+  assert.match(d.log[0].x, /^Communist Pact added 1st Guards \(infantry\) for 4 tokens$/);
+  assert.equal("lon" in d.units[0], false, "a new unit waits to be put on the map");
+  d = run(d, { op: "raise", s: "r", k: "infantry", name: "1st Guards" });
+  assert.equal(d.units[1].name, "1st Guards 2", "a name already taken is numbered");
+  d = run(d, { op: "raise", s: "b", k: "tank", count: 3 });
+  assert.deepEqual(d.units.slice(2).map((u) => u.name), ["Tanks 1", "Tanks 2", "Tanks 3"]);
+  assert.equal(d.tok.b, 120 - 18);
+  d = run(d, { op: "unit.rename", id: d.units[0].id, name: "  Guards Rifle  " });
+  assert.equal(d.units[0].name, "Guards Rifle");
+  bad(d, { op: "unit.rename", id: d.units[0].id, name: "\u200b " }, "name");
+  d = run(d, { op: "unit.remove", id: d.units[0].id });
+  assert.equal(d.units.length, 4);
+  bad(d, { op: "raise", s: "x", k: "infantry" }, "side");
 });
-test("units move, split, merge; anti-aircraft cannot move", () => {
-  let d = run(C.initial(0), { op: "raise", c: "North Korea", items: { infantry: 4, aa: 1 }, mode: "setup" });
-  const inf = d.units.find((u) => u.k === "infantry"), aa = d.units.find((u) => u.k === "aa");
-  d = run(d, { op: "unit.move", id: inf.id, lon: 126.5, lat: 38.3 });
-  assert.match(d.log[0].x, /north/);
-  bad(d, { op: "unit.move", id: aa.id, lon: 126.5, lat: 38.3 }, "immobile");
-  bad(d, { op: "unit.move", id: inf.id, lon: 150, lat: 38.3 }, "place");
-  d = run(d, { op: "unit.split", id: inf.id, n: 1 });
-  assert.equal(d.units.filter((u) => u.k === "infantry").length, 2);
-  const small = d.units.filter((u) => u.k === "infantry")[1];
-  d = run(d, { op: "unit.merge", id: small.id, into: inf.id });
-  assert.equal(d.units.find((u) => u.id === inf.id).n, 4);
+test("raising: 10 unit limit, tokens, research, conscription and militia training", () => {
+  let d = run(started(), { op: "phase.next", to: "dp" });
+  bad(d, { op: "raise", s: "b", k: "infantry", count: 11 }, "limit");
+  d = run(d, { op: "research", s: "b", n: 30 });
+  assert.equal(d.tok.b, 90); assert.equal(d.inc.b, 130);
+  bad(d, { op: "raise", s: "b", k: "capital", count: 10 }, "tokens");
+  d = run(d, { op: "raise", s: "b", k: "militia", count: 5 });
+  assert.equal(d.tok.b, 80); assert.equal(d.raised.b, 5);
+  d = run(d, { op: "unit.train", id: d.units[0].id });
+  assert.equal(d.units[0].k, "infantry"); assert.equal(d.tok.b, 78); assert.equal(d.raised.b, 5);
+  bad(d, { op: "unit.train", id: d.units[0].id }, "militia");
+  d = run(d, { op: "raise", s: "b", mode: "conscription", items: [{ k: "militia", count: 15 }, { k: "infantry", count: 10, name: "Volunteers" }] });
+  assert.equal(d.units.length, 30); assert.equal(d.raised.b, 5); assert.equal(d.tok.b, 78);
+  bad(d, { op: "raise", s: "b", k: "infantry", count: 12, mode: "conscription" }, "conscription");
+  bad(d, { op: "raise", s: "b", mode: "conscription", items: [{ k: "infantry", count: 30 }, { k: "militia", count: 11 }] }, "conscription");
+  bad(d, { op: "raise", s: "b", mode: "conscription", items: [] }, "empty");
 });
-test("a battle takes losses off the units and moves the meters when it closes", () => {
-  let d = run(C.initial(0), { op: "raise", c: "North Korea", items: { infantry: 4 }, mode: "setup" });
-  d = run(d, { op: "raise", c: "South Korea", items: { infantry: 3 }, mode: "setup" });
-  const n = d.units.find((u) => u.c === "North Korea"), s = d.units.find((u) => u.c === "South Korea");
-  d = run(d, { op: "unit.move", id: n.id, lon: 126.98, lat: 37.9 });
-  d = run(d, { op: "battle.open", units: [n.id] });
+test("units move one or several at a time; anti-aircraft only for an administrator", () => {
+  let d = add(add(C.initial(0), "r", "infantry", 3), "r", "aa", 1);
+  const inf = d.units.filter((u) => u.k === "infantry").map((u) => u.id), aa = d.units.find((u) => u.k === "aa").id;
+  d = run(d, { op: "unit.move", id: inf[0], lon: 126.5, lat: 38.3 });
+  assert.match(d.log[0].x, /^Infantry 1 placed .*north/);
+  d = run(d, { op: "undo" }); assert.equal("lon" in d.units[0], false, "undo takes it off the map again");
+  d = run(d, { op: "unit.move", id: inf[0], lon: 126.5, lat: 38.3 });
+  d = run(d, { op: "unit.move", id: inf[0], lon: 126.4, lat: 38.3 });
+  assert.match(d.log[0].x, /^Infantry 1 moved /);
+  d = run(d, { op: "unit.move", id: aa, lon: 125.7, lat: 39 });   /* anti-aircraft can be put down by anyone */
+  d = run(d, { op: "unit.move", ids: inf, lon: 126.6, lat: 38.2 });
+  assert.equal(d.units.filter((u) => u.lon === 126.6 && u.lat === 38.2).length, 3);
+  assert.match(d.log[0].x, /^3 Communist Pact units moved/);
+  bad(d, { op: "unit.move", id: aa, lon: 126.5, lat: 38.3 }, "immobile");
+  bad(d, { op: "unit.move", id: aa, lon: 126.5, lat: 38.3, force: true }, "immobile");
+  run(d, { op: "unit.move", id: aa, lon: 126.5, lat: 38.3 }, { admin: true });
+  bad(d, { op: "unit.move", id: inf[0], lon: 150, lat: 38.3 }, "place");
+});
+test("a battle takes lost units off the map and moves the meters when it closes", () => {
+  let d = run(C.initial(0), { op: "raise", s: "r", k: "infantry", count: 2, mode: "setup" });
+  d = add(d, "b", "infantry", 1, { name: "Capital Division" });
+  const [n, spare, s] = d.units.map((u) => u.id);
+  bad(d, { op: "battle.open", units: [n] }, "unplaced");
+  d = run(d, { op: "unit.move", id: s, lon: 126.98, lat: 37.57 });
+  d = run(d, { op: "unit.move", id: n, lon: 126.98, lat: 37.9 });
+  d = run(d, { op: "battle.open", units: [n] });
   const b = d.battles[0];
-  assert.equal(b.u.length, 2, "the South Korean stack in Seoul is pulled in");
+  assert.equal(b.u.length, 2, "the UN unit in Seoul is pulled in");
   bad(d, { op: "battle.close", id: b.id }, "result");
-  d = run(d, { op: "battle.set", id: b.id, lose: { id: s.id, x: 3 } });
+  bad(d, { op: "unit.remove", id: s }, "in-battle");
+  bad(d, { op: "battle.set", id: b.id, add: spare }, "unplaced");
+  d = run(d, { op: "battle.set", id: b.id, lose: { id: s, x: 1 } });
+  bad(d, { op: "battle.set", id: b.id, lose: { id: s, x: 2 } }, "number");
   d = run(d, { op: "battle.set", id: b.id, res: "att", mr: 3, mb: -5 });
   assert.equal(d.undo.filter((x) => x.op === "battle.set").length, 1, "edits fold into one undo step");
   d = run(d, { op: "battle.close", id: b.id });
-  assert.equal(d.units.some((u) => u.id === s.id), false);
+  assert.equal(d.units.some((u) => u.id === s), false); assert.equal(d.units.length, 2);
   assert.equal(d.meter.r, 83); assert.equal(d.meter.b, 75);
-  assert.match(d.log[0].x, /Communist side won/);
+  assert.match(d.log[0].x, /Communist Pact won.*Capital Division/);
+  assert.equal(d.battles[0].u.find((q) => q.id === s).name, "Capital Division", "the record keeps the name");
   d = run(d, { op: "undo" });
-  assert.equal(d.units.find((u) => u.id === s.id).n, 3); assert.equal(d.battles[0].open, true);
+  assert.equal(d.units.find((u) => u.id === s).name, "Capital Division"); assert.equal(d.battles[0].open, true);
 });
 test("only administrators override, reset or restore", () => {
   const d = C.initial(0);
@@ -86,19 +115,20 @@ test("only administrators override, reset or restore", () => {
 });
 test("the viewer sees only meters and the turn", () => {
   const v = C.viewerOf(C.initial(0), 60000);
-  assert.deepEqual(Object.keys(v).sort(), ["day", "hist", "left", "len", "meter", "now", "paused", "ph", "phase", "turn", "v"]);
-  assert.equal(v.left, 40 * 60 - 60);
+  assert.deepEqual(Object.keys(v).sort(), ["day", "hist", "left", "len", "meter", "now", "paused", "ph", "phase", "turn", "v", "waiting"]);
+  assert.equal(v.left, 40 * 60, "not running until started"); assert.equal(v.waiting, true);
 });
 test("bad input is refused, never stored", () => {
   const d = C.initial(0);
-  bad(d, { op: "nope" }, "op"); bad(d, { op: "__proto__" }, "op"); bad(d, { op: "raise", c: "Narnia" }, "country");
-  bad(d, { op: "raise", c: "China", items: { __proto__: 1, constructor: 2 } }, "kind");
+  bad(d, { op: "nope" }, "op"); bad(d, { op: "__proto__" }, "op"); bad(d, { op: "raise", s: "r", k: "constructor" }, "kind");
+  bad(d, { op: "raise", s: "r", items: [null] }, "kind");
+  bad(d, { op: "unit.split", id: "u1" }, "op");
   bad(d, { op: "dir.add", c: "China", title: "No such thing any more" }, "op");
   bad(d, { op: "front.set", pts: [[1, 2]] }, "front");
 });
 
 test("undo names the change it means and will not undo someone else's newer one", () => {
-  let d = run(C.initial(0), { op: "raise", c: "China", items: { infantry: 1 }, mode: "setup" }, { u: "a" });
+  let d = run(C.initial(0), { op: "raise", s: "r", k: "infantry", mode: "setup" }, { u: "a" });
   const mine = d.undo[0].k;
   d = run(d, { op: "meter.adjust", s: "b", d: -7 }, { u: "b" });
   bad(d, { op: "undo", k: mine }, "undo-moved");
@@ -107,75 +137,48 @@ test("undo names the change it means and will not undo someone else's newer one"
   d = run(d, { op: "undo", k: mine });
   assert.equal(d.units.length, 0);
 });
-test("steppers can send a change the server adds, so fast clicks all count", () => {
-  let d = run(C.initial(0), { op: "raise", c: "North Korea", items: { infantry: 4 }, mode: "setup" });
-  d = run(d, { op: "raise", c: "South Korea", items: { infantry: 5 }, mode: "setup" });
-  const n = d.units.find((u) => u.s === "r"), s = d.units.find((u) => u.s === "b");
-  d = run(d, { op: "unit.count", id: s.id, d: 1 }); d = run(d, { op: "unit.count", id: s.id, d: 1 });
-  assert.equal(d.units.find((u) => u.id === s.id).n, 7);
-  d = run(d, { op: "unit.move", id: n.id, lon: s.lon, lat: s.lat + 0.1 });
-  d = run(d, { op: "battle.open", units: [n.id] });
-  const b = d.battles[0].id;
-  for (let i = 0; i < 3; i++) d = run(d, { op: "battle.set", id: b, lose: { id: s.id, d: 1 } });
-  d = run(d, { op: "battle.set", id: b, dmr: 1 }); d = run(d, { op: "battle.set", id: b, dmr: 1 }); d = run(d, { op: "battle.set", id: b, dmb: -1 });
-  const bb = d.battles[0];
-  assert.equal(bb.u.find((q) => q.id === s.id).x, 3); assert.equal(bb.mr, 2); assert.equal(bb.mb, -1);
-  d = run(d, { op: "battle.set", id: b, lose: { id: s.id, d: 50 } });
-  assert.equal(d.battles[0].u.find((q) => q.id === s.id).x, 7, "losses stop at the stack's size");
-  for (let i = 0; i < 3; i++) d = run(d, { op: "raise", c: "South Korea", mode: "setup", items: { infantry: 400 } });
-  d = run(d, { op: "unit.count", id: s.id, d: 1 });
-  assert.equal(d.units.find((u) => u.id === s.id).n, 1208, "a big stack is not cut down to 999");
+test("battle meter steppers can send a change the server adds, so fast clicks all count", () => {
+  let d = add(add(C.initial(0), "r", "infantry", 1), "b", "infantry", 1);
+  d = run(d, { op: "unit.move", id: d.units[0].id, lon: 127, lat: 38 });
+  d = run(d, { op: "battle.open", units: [d.units[0].id] });
+  const id = d.battles[0].id;
+  d = run(d, { op: "battle.set", id, dmr: 1 }); d = run(d, { op: "battle.set", id, dmr: 1 }); d = run(d, { op: "battle.set", id, dmb: -1 });
+  assert.equal(d.battles[0].mr, 2); assert.equal(d.battles[0].mb, -1);
 });
-test("militia are trained where they stand", () => {
-  let d = run(C.initial(0), { op: "raise", c: "North Korea", items: { militia: 3 }, mode: "setup" });
-  const m = d.units.find((u) => u.k === "militia");
-  d = run(d, { op: "unit.move", id: m.id, lon: 126.6, lat: 38.1 });
-  d = run(d, { op: "raise", c: "North Korea", cv: 2, from: m.id });
-  const left = d.units.find((u) => u.id === m.id), inf = d.units.find((u) => u.k === "infantry");
-  assert.equal(left.k, "militia"); assert.equal(left.n, 1);
-  assert.ok(C.km([inf.lon, inf.lat], [126.6, 38.1]) < 10, "the infantry stay at the front"); assert.equal(inf.n, 2);
-  d = run(d, { op: "raise", c: "North Korea", cv: 1, from: m.id });
-  assert.equal(d.units.find((u) => u.id === m.id).k, "infantry", "a fully trained stack becomes infantry in place");
-  bad(d, { op: "raise", c: "North Korea", cv: 1, from: "u999" }, "militia");
-});
-test("a stack in an open battle keeps its losses when merged, and cannot be counted down to 0", () => {
-  let d = run(C.initial(0), { op: "raise", c: "North Korea", items: { infantry: 4 }, mode: "setup" });
-  d = run(d, { op: "raise", c: "South Korea", items: { infantry: 3 }, mode: "setup" });
-  const a = d.units.find((u) => u.s === "r"), s = d.units.find((u) => u.s === "b");
-  d = run(d, { op: "unit.move", id: a.id, lon: s.lon, lat: s.lat + 0.1 });
-  d = run(d, { op: "unit.split", id: a.id, n: 2 });
-  const other = d.units.find((u) => u.s === "r" && u.id !== a.id);
-  d = run(d, { op: "battle.open", units: [a.id] });
-  const b = d.battles[0].id;
-  d = run(d, { op: "battle.set", id: b, lose: { id: a.id, x: 2 } });
-  bad(d, { op: "unit.count", id: s.id, n: 0 }, "in-battle");
-  d = run(d, { op: "unit.merge", id: a.id, into: other.id });
-  const q = d.battles[0].u.find((z) => z.id === other.id);
-  assert.ok(q, "the stack it joined takes its place in the battle"); assert.equal(q.x, 2);
-  d = run(d, { op: "battle.set", id: b, res: "def" }); d = run(d, { op: "battle.close", id: b });
-  assert.equal(d.units.find((u) => u.id === other.id).n, 2, "the losses were applied");
+test("a game saved with country stacks becomes named units, battle losses included", () => {
+  const old = C.initial(0);
+  old.units = [{ id: "u1", s: "r", c: "China", k: "infantry", n: 3, lon: 126.5, lat: 38 }, { id: "u2", s: "b", c: "Japan", k: "light", n: 1, lon: 128, lat: 35 }];
+  old.battles = [{ id: "b3", at: 1, turn: 0, place: "Seoul", att: "r", u: [{ id: "u1", x: 2 }, { id: "u2", x: 0 }], res: "att", mr: 0, mb: 0, note: "", open: true }];
+  old.seq = 4; old.undo = [{ k: "x9", op: "raise", t: 1, s: "r", x: "old", p: {} }];
+  const d = C.upgrade(old);
+  assert.deepEqual(d.units.map((u) => u.name), ["China infantry 1", "China infantry 2", "China infantry 3", "Japan light ships 1"]);
+  assert.equal(new Set(d.units.map((u) => u.id)).size, 4);
+  assert.deepEqual(d.battles[0].u.map((q) => q.x), [1, 1, 0, 0]);
+  assert.equal(d.undo.length, 0); assert.ok(C.valid(d));
+  assert.equal(C.upgrade(d), d, "a game already changed over is left alone");
+  const done = run(old, { op: "battle.close", id: "b3" });
+  assert.equal(done.units.length, 2);
+  const back = run(C.initial(0), { op: "admin.restore", doc: old }, { admin: true });
+  assert.equal(back.units.length, 4);
 });
 test("a backup is checked record by record, and restored ids stay unique", () => {
-  let d = run(C.initial(0), { op: "raise", c: "China", items: { tank: 1 }, mode: "setup" });
+  let d = add(C.initial(0), "r", "tank", 1);
   const good = JSON.parse(JSON.stringify(d));
   const broken = (f) => { const x = JSON.parse(JSON.stringify(good)); f(x); return x; };
   bad(d, { op: "admin.restore", doc: broken((x) => x.units[0].k = "cavalry") }, "backup", { admin: true });
   bad(d, { op: "admin.restore", doc: broken((x) => x.units[0].id = 'u1" onclick="x') }, "backup", { admin: true });
-  bad(d, { op: "admin.restore", doc: broken((x) => x.units[0].n = -3) }, "backup", { admin: true });
+  bad(d, { op: "admin.restore", doc: broken((x) => x.units[0].name = "") }, "backup", { admin: true });
+  bad(d, { op: "admin.restore", doc: broken((x) => x.units[0].name = { a: 1 }) }, "backup", { admin: true });
   bad(d, { op: "admin.restore", doc: broken((x) => x.meter.r = "80") }, "backup", { admin: true });
   bad(d, { op: "admin.restore", doc: broken((x) => x.front = [[1, 2]]) }, "backup", { admin: true });
   const r = run(d, { op: "admin.restore", doc: broken((x) => delete x.seq) }, { admin: true });
   const before = r.units.map((u) => u.id);
-  const r2 = run(r, { op: "raise", c: "China", items: { infantry: 1 }, mode: "setup" });
+  const r2 = add(r, "r", "infantry", 1);
   const fresh = r2.units.find((u) => u.k === "infantry").id;
   assert.ok(!before.includes(fresh), "a new unit after a restore without seq gets a new id");
 });
-test("each kind has its own staging spot", () => {
-  const spots = Object.keys(C.KIND).filter((k) => C.KIND[k].dom !== "sea").map((k) => C.stagingSpot("South Korea", k));
-  for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) assert.ok(C.km(spots[i], spots[j]) > 30);
-});
 test("pausing, extra time and meter changes", () => {
-  let d = run(C.initial(0), { op: "phase.pause" }, { now: 60000 });
+  let d = run(run(C.initial(0), { op: "phase.next", to: "idp" }, { now: 0 }), { op: "phase.pause" }, { now: 60000 });
   assert.equal(C.remaining(d, 600000), 40 * 60 - 60, "the clock stops while paused");
   d = run(d, { op: "phase.pause" }, { now: 120000 });
   assert.equal(C.remaining(d, 120000), 40 * 60 - 60, "and restarts where it stopped");
@@ -184,7 +187,7 @@ test("pausing, extra time and meter changes", () => {
 });
 
 test("a second click cannot skip a phase", () => {
-  let d = run(C.initial(0), { op: "phase.next", to: "dp" }, { now: 10000 });
+  let d = run(run(C.initial(0), { op: "phase.next", to: "idp" }, { now: 0 }), { op: "phase.next", to: "dp" }, { now: 10000 });
   bad(d, { op: "phase.next", to: "rp" }, "too-soon", { now: 10400 });
   d = run(d, { op: "phase.next", to: "rp" }, { now: 12000 });
   bad(d, { op: "phase.next", to: "cp" }, "too-soon", { now: 12150 });
@@ -194,11 +197,12 @@ test("a second click cannot skip a phase", () => {
   assert.equal(d.ph, "rp", "after an undo the phase can be started again at once");
 });
 test("what is spent during Initial Deliberation stays spent in Deliberation 1", () => {
-  let d = run(C.initial(0), { op: "raise", c: "South Korea", items: { infantry: 10 }, rd: 30 });
+  let d = run(started(), { op: "raise", s: "b", k: "infantry", count: 10 });
+  d = run(d, { op: "research", s: "b", n: 30 });
   assert.equal(d.tok.b, 50);
   d = run(d, { op: "phase.next", to: "dp" });
   assert.equal(d.tok.b, 60, "not given back, plus the research bonus"); assert.equal(d.tok.r, 120); assert.equal(d.raised.b, 10);
-  bad(d, { op: "raise", c: "South Korea", items: { infantry: 1 } }, "limit");
+  bad(d, { op: "raise", s: "b", k: "infantry" }, "limit");
   d = run(d, { op: "phase.next", to: "rp" }); d = run(d, { op: "phase.next", to: "dp" });
   assert.equal(d.tok.b, 130); assert.equal(d.raised.b, 0);
 });
@@ -219,19 +223,10 @@ test("typed text loses invisible and text-direction characters", () => {
   const d = run(C.initial(0), { op: "meter.adjust", s: "r", d: 1, why: "\u202ecrisis\u200b at\u2066 Kaesong\ufeff" });
   assert.match(d.log[0].x, /: crisis at Kaesong$/);
 });
-test("a split or training split at the edge of the map stays on the map", () => {
-  let d = run(C.initial(0), { op: "raise", c: "China", items: { infantry: 2, militia: 3 }, mode: "setup" });
-  const inf = d.units.find((u) => u.k === "infantry"), mil = d.units.find((u) => u.k === "militia");
-  d = run(d, { op: "unit.move", id: inf.id, lon: C.MAP.lon1, lat: C.MAP.lat0 });
-  d = run(d, { op: "unit.move", id: mil.id, lon: C.MAP.lon1, lat: C.MAP.lat1 });
-  d = run(d, { op: "unit.split", id: inf.id, n: 1 });
-  d = run(d, { op: "raise", c: "China", cv: 1, from: mil.id });
-  assert.ok(d.units.every((u) => u.lon >= C.MAP.lon0 && u.lon <= C.MAP.lon1 && u.lat >= C.MAP.lat0 && u.lat <= C.MAP.lat1));
-  d.units.forEach((u) => run(d, { op: "unit.move", id: u.id, lon: u.lon, lat: u.lat }));
-});
-test("a battle lists each stack once, and a front line that is too long says so", () => {
-  let d = run(C.initial(0), { op: "raise", c: "China", items: { infantry: 2 }, mode: "setup" });
+test("a battle lists each unit once, and a front line that is too long says so", () => {
+  let d = add(C.initial(0), "r", "infantry", 1);
   const id = d.units[0].id;
+  d = run(d, { op: "unit.move", id, lon: 127, lat: 38 });
   d = run(d, { op: "battle.open", units: [id, id, id] });
   assert.equal(d.battles[0].u.length, 1);
   bad(d, { op: "front.set", pts: Array.from({ length: 61 }, () => [126, 38]) }, "front-long");
@@ -242,4 +237,21 @@ test("an undone step is marked so the timeline can leave it out", () => {
   d = run(d, { op: "undo" }); d = run(d, { op: "undo" });
   assert.deepEqual(d.log.filter((l) => !/^Undid/.test(l.x)).map((l) => !!l.un), [true, true]);
   assert.equal(d.log.filter((l) => /^Undid/.test(l.x)).every((l) => !l.un), true);
+});
+test("no clock runs until a chair presses Start", () => {
+  let d = C.initial(0);
+  assert.equal(C.remaining(d, 90 * 60000), 40 * 60, "an hour and a half later it still reads 40:00");
+  assert.deepEqual(C.nextSteps(d).map((n) => n.label), ["Start Initial Deliberation"]);
+  bad(d, { op: "phase.next", to: "dp" }, "phase"); bad(d, { op: "phase.pause" }, "waiting");
+  d = run(d, { op: "phase.next", to: "idp" }, { now: 600000 });
+  assert.equal(C.remaining(d, 660000), 40 * 60 - 60);
+  bad(d, { op: "phase.next", to: "dp" }, "too-soon", { now: 600300 });
+  d = run(d, { op: "undo" }, { now: 601000 });
+  assert.equal(d.waiting, true); assert.equal(C.remaining(d, 9e6), 40 * 60);
+});
+test("a game left running from before the clock waited goes back to not started", () => {
+  const old = C.initial(0); delete old.waiting;
+  assert.equal(C.upgrade(old).waiting, true);
+  const played = JSON.parse(JSON.stringify(old)); played.ph = "dp"; played.turn = 1; played.hist.push({ ph: "dp", turn: 1, day: 1, at: 5 });
+  assert.equal(C.upgrade(played), played, "a game under way is left alone");
 });

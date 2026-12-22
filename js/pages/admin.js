@@ -28,7 +28,7 @@ function logPart(ctx) {
 function sidePart(ctx) {
   const d = ctx.doc, u = ctx.u, t = u.o || (u.o = {}), o = {};
   ["meter", "tok", "inc"].forEach((g) => (o[g] = { r: t[g + "r"] != null ? t[g + "r"] : d[g].r, b: t[g + "b"] != null ? t[g + "b"] : d[g].b }));
-  const rows = [["meter", "r", "Communist meter", "%"], ["meter", "b", "UN meter", "%"], ["tok", "r", "Communist tokens", ""], ["tok", "b", "UN tokens", ""], ["inc", "r", "Communist tokens each turn", ""], ["inc", "b", "UN tokens each turn", ""]];
+  const rows = [["meter", "r", "Communist Pact meter", "%"], ["meter", "b", "UN Task Force meter", "%"], ["tok", "r", "Communist Pact tokens", ""], ["tok", "b", "UN Task Force tokens", ""], ["inc", "r", "Pact tokens each turn", ""], ["inc", "b", "UN tokens each turn", ""]];
   const dif = rows.filter(([g, s]) => o[g][s] !== d[g][s]).length;
   return `<div class="hd"><h2>Override the game</h2></div><div class="sc">${rows.map(([g, s, n, unit]) => `<div class="row" style="min-height:54px"><span class="t">${n}${o[g][s] !== d[g][s] ? `<span class="meta" style="display:block">now ${d[g][s]}${unit}</span>` : ""}</span>${stepper(o[g][s] + unit, "adm.oless", "adm.omore", `data-g="${g}" data-s="${s}"`, n, 56)}</div>`).join("")}
 <div class="pad"><button type="button" class="bt ${dif ? "go" : ""}" style="width:100%" aria-disabled="${!dif}" data-act="adm.osave">${dif ? "Save " + dif + (dif === 1 ? " override" : " overrides") : "No overrides to save"}</button><p class="meta" style="margin-top:10px">Skips the rules. Every override goes in the log with your name.</p></div>

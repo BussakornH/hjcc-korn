@@ -8,5 +8,5 @@ module.exports = L.wrap(async (req, res) => {
   if (!me) return L.send(res, 401, { error: "auth" });
   if (req.method !== "GET") return L.send(res, 405, { error: "method" });
   const now = Date.now(), d = (await L.db.getKv("kw:game")) || Core.initial(now);
-  L.send(res, 200, Core.viewerOf(d, now));
+  L.send(res, 200, Core.viewerOf(Core.upgrade(d), now));
 });

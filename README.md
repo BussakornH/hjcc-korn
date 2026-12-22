@@ -43,11 +43,12 @@ What the rules say, and where the draft is silent:
 - 10 units a side per turn when bought with tokens. Conscription (20 to 40 units, the entire cabinet) and character abilities are free and do not count toward the 10: the draft is silent, and the owner confirmed this on 22 December 2026. "Set-up" is free placement for the starting positions.
 - Directives are collected with a Google Form, outside this site. The chairs check them against the rules themselves (espionage as a cabinet directive, the entire cabinet for conscription, 3 press releases per side per Deliberation) and enter the results here: units on Forces and the map, the meter from the top bar.
 - Tokens spent during Initial Deliberation are not given back: they count against Deliberation 1, and so do those units against its 10.
+- No clock starts by itself. A new game shows 40:00 until a chair presses Start Initial Deliberation, and every later phase starts on its own button.
 - Phase changes must be at least 1.5 seconds apart, so a second click cannot skip a phase.
 - Combat: the draft has no attack or defence numbers, so the chair sets the losses and the result. Closing a battle takes the losses off the map and moves the meters.
 - Political meter: starts at 80%. Below 15% a red banner warns that the government may collapse.
 - Starting forces and characters are not in the draft: nothing is placed until the chairs set it up.
-- New units appear at a staging point per country (`COUNTRY` in `core.js`): North Vietnam, which is off the map, uses Shenyang.
+- Units have a name and a type, one unit per record, under **Communist Pact** or **United Nations Joint Task Force**. There are no countries. A new unit has no position: it waits in the panel on the right of the Map page until a chair drags it onto the map (or clicks it, then clicks the map). Units of one type standing together share a map marker with a count.
 
 ## Vercel setup (once)
 1. Project → Storage → add a **Neon Postgres** database (Marketplace). It injects `DATABASE_URL`.
