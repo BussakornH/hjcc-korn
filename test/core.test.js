@@ -35,11 +35,11 @@ test("raising: 10 unit limit, tokens, research and militia training", () => {
   bad(d, { op: "raise", c: "South Korea", items: { infantry: 12 }, mode: "conscription" }, "conscription");
   d = run(d, { op: "raise", c: "Japan", items: { light: 2 }, mode: "setup" });
   const j = d.units.find((u) => u.c === "Japan");
-  assert.ok(C.km([j.lon, j.lat], C.COUNTRY.Japan.sea) < 20, "ships appear just off the coast");
+  assert.ok(C.km([j.lon, j.lat], C.COUNTRY.Japan.sea) < 40, "ships appear just off the coast");
   d = run(d, { op: "raise", c: "Japan", items: { light: 1, capital: 1 }, mode: "setup" });
   const ships = d.units.filter((u) => u.c === "Japan");
   assert.equal(ships.find((u) => u.k === "light").n, 3, "the same kind joins the stack already there");
-  assert.ok(C.km([ships[0].lon, ships[0].lat], [ships[1].lon, ships[1].lat]) > 5, "different kinds do not sit on top of each other");
+  assert.ok(C.km([ships[0].lon, ships[0].lat], [ships[1].lon, ships[1].lat]) > 30, "different kinds do not sit on top of each other");
 });
 test("directive checks follow the rules", () => {
   const d = run(C.initial(0), { op: "phase.next", to: "dp" });
@@ -114,4 +114,94 @@ test("bad input is refused, never stored", () => {
   bad(d, { op: "raise", c: "China", items: { __proto__: 1, constructor: 2 } }, "kind");
   bad(d, { op: "dir.add", c: "China", title: "   " }, "title");
   bad(d, { op: "front.set", pts: [[1, 2]] }, "front");
+});
+
+test("undo names the change it means and will not undo someone else's newer one", () => {
+  let d = run(C.initial(0), { op: "raise", c: "China", items: { infantry: 1 }, mode: "setup" }, { u: "a" });
+  const mine = d.undo[0].k;
+  d = run(d, { op: "meter.adjust", s: "b", d: -7 }, { u: "b" });
+  bad(d, { op: "undo", k: mine }, "undo-moved");
+  d = run(d, { op: "undo", k: d.undo[0].k });
+  assert.equal(d.meter.b, 80);
+  d = run(d, { op: "undo", k: mine });
+  assert.equal(d.units.length, 0);
+});
+test("steppers can send a change the server adds, so fast clicks all count", () => {
+  let d = run(C.initial(0), { op: "raise", c: "North Korea", items: { infantry: 4 }, mode: "setup" });
+  d = run(d, { op: "raise", c: "South Korea", items: { infantry: 5 }, mode: "setup" });
+  const n = d.units.find((u) => u.s === "r"), s = d.units.find((u) => u.s === "b");
+  d = run(d, { op: "unit.count", id: s.id, d: 1 }); d = run(d, { op: "unit.count", id: s.id, d: 1 });
+  assert.equal(d.units.find((u) => u.id === s.id).n, 7);
+  d = run(d, { op: "unit.move", id: n.id, lon: s.lon, lat: s.lat + 0.1 });
+  d = run(d, { op: "battle.open", units: [n.id] });
+  const b = d.battles[0].id;
+  for (let i = 0; i < 3; i++) d = run(d, { op: "battle.set", id: b, lose: { id: s.id, d: 1 } });
+  d = run(d, { op: "battle.set", id: b, dmr: 1 }); d = run(d, { op: "battle.set", id: b, dmr: 1 }); d = run(d, { op: "battle.set", id: b, dmb: -1 });
+  const bb = d.battles[0];
+  assert.equal(bb.u.find((q) => q.id === s.id).x, 3); assert.equal(bb.mr, 2); assert.equal(bb.mb, -1);
+  d = run(d, { op: "battle.set", id: b, lose: { id: s.id, d: 50 } });
+  assert.equal(d.battles[0].u.find((q) => q.id === s.id).x, 7, "losses stop at the stack's size");
+  for (let i = 0; i < 3; i++) d = run(d, { op: "raise", c: "South Korea", mode: "setup", items: { infantry: 400 } });
+  d = run(d, { op: "unit.count", id: s.id, d: 1 });
+  assert.equal(d.units.find((u) => u.id === s.id).n, 1208, "a big stack is not cut down to 999");
+});
+test("militia are trained where they stand", () => {
+  let d = run(C.initial(0), { op: "raise", c: "North Korea", items: { militia: 3 }, mode: "setup" });
+  const m = d.units.find((u) => u.k === "militia");
+  d = run(d, { op: "unit.move", id: m.id, lon: 126.6, lat: 38.1 });
+  d = run(d, { op: "raise", c: "North Korea", cv: 2, from: m.id });
+  const left = d.units.find((u) => u.id === m.id), inf = d.units.find((u) => u.k === "infantry");
+  assert.equal(left.k, "militia"); assert.equal(left.n, 1);
+  assert.ok(C.km([inf.lon, inf.lat], [126.6, 38.1]) < 10, "the infantry stay at the front"); assert.equal(inf.n, 2);
+  d = run(d, { op: "raise", c: "North Korea", cv: 1, from: m.id });
+  assert.equal(d.units.find((u) => u.id === m.id).k, "infantry", "a fully trained stack becomes infantry in place");
+  bad(d, { op: "raise", c: "North Korea", cv: 1, from: "u999" }, "militia");
+});
+test("a stack in an open battle keeps its losses when merged, and cannot be counted down to 0", () => {
+  let d = run(C.initial(0), { op: "raise", c: "North Korea", items: { infantry: 4 }, mode: "setup" });
+  d = run(d, { op: "raise", c: "South Korea", items: { infantry: 3 }, mode: "setup" });
+  const a = d.units.find((u) => u.s === "r"), s = d.units.find((u) => u.s === "b");
+  d = run(d, { op: "unit.move", id: a.id, lon: s.lon, lat: s.lat + 0.1 });
+  d = run(d, { op: "unit.split", id: a.id, n: 2 });
+  const other = d.units.find((u) => u.s === "r" && u.id !== a.id);
+  d = run(d, { op: "battle.open", units: [a.id] });
+  const b = d.battles[0].id;
+  d = run(d, { op: "battle.set", id: b, lose: { id: a.id, x: 2 } });
+  bad(d, { op: "unit.count", id: s.id, n: 0 }, "in-battle");
+  d = run(d, { op: "unit.merge", id: a.id, into: other.id });
+  const q = d.battles[0].u.find((z) => z.id === other.id);
+  assert.ok(q, "the stack it joined takes its place in the battle"); assert.equal(q.x, 2);
+  d = run(d, { op: "battle.set", id: b, res: "def" }); d = run(d, { op: "battle.close", id: b });
+  assert.equal(d.units.find((u) => u.id === other.id).n, 2, "the losses were applied");
+});
+test("a backup is checked record by record, and restored ids stay unique", () => {
+  let d = run(C.initial(0), { op: "raise", c: "China", items: { tank: 1 }, mode: "setup" });
+  const good = JSON.parse(JSON.stringify(d));
+  const broken = (f) => { const x = JSON.parse(JSON.stringify(good)); f(x); return x; };
+  bad(d, { op: "admin.restore", doc: broken((x) => x.units[0].k = "cavalry") }, "backup", { admin: true });
+  bad(d, { op: "admin.restore", doc: broken((x) => x.units[0].id = 'u1" onclick="x') }, "backup", { admin: true });
+  bad(d, { op: "admin.restore", doc: broken((x) => x.units[0].n = -3) }, "backup", { admin: true });
+  bad(d, { op: "admin.restore", doc: broken((x) => x.meter.r = "80") }, "backup", { admin: true });
+  bad(d, { op: "admin.restore", doc: broken((x) => x.front = [[1, 2]]) }, "backup", { admin: true });
+  const r = run(d, { op: "admin.restore", doc: broken((x) => delete x.seq) }, { admin: true });
+  const before = r.units.map((u) => u.id);
+  const r2 = run(r, { op: "raise", c: "China", items: { infantry: 1 }, mode: "setup" });
+  const fresh = r2.units.find((u) => u.k === "infantry").id;
+  assert.ok(!before.includes(fresh), "a new unit after a restore without seq gets a new id");
+});
+test("each kind has its own staging spot", () => {
+  const spots = Object.keys(C.KIND).filter((k) => C.KIND[k].dom !== "sea").map((k) => C.stagingSpot("South Korea", k));
+  for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) assert.ok(C.km(spots[i], spots[j]) > 30);
+});
+test("pausing, extra time, meter changes, directive edits and removal", () => {
+  let d = run(C.initial(0), { op: "phase.pause" }, { now: 60000 });
+  assert.equal(C.remaining(d, 600000), 40 * 60 - 60, "the clock stops while paused");
+  d = run(d, { op: "phase.pause" }, { now: 120000 });
+  assert.equal(C.remaining(d, 120000), 40 * 60 - 60, "and restarts where it stopped");
+  d = run(d, { op: "phase.time", add: 300 }); assert.equal(d.len, 45 * 60);
+  d = run(d, { op: "meter.adjust", s: "r", d: -90 }); assert.equal(d.meter.r, 0, "the meter stops at 0");
+  d = run(d, { op: "dir.add", c: "Japan", title: "Typo" });
+  const id = d.dirs[0].id;
+  d = run(d, { op: "dir.edit", id, title: "Fixed" }); assert.equal(d.dirs[0].title, "Fixed");
+  d = run(d, { op: "dir.remove", id }); assert.equal(d.dirs.length, 0);
 });

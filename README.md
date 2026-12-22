@@ -32,7 +32,10 @@ A token lasts 12 hours and is tied to the account's password hash: resetting the
 The whole game is one JSON document under the key `kw:game`. Every change is a POST to `/api/state` with an `op`; `core.js` checks it
 against the rules, and the write only lands if nobody else wrote in between (otherwise it is run again on their version), so two chairs
 working at once never erase each other. Pages ask for the game every 2.5 seconds with the version they have and get "same" back when
-nothing changed. The last 25 changes can be undone; undo keeps only what each change touched.
+nothing changed. The last 25 changes can be undone; undo keeps only what each change touched. An Undo button names the change it
+means, so it is refused, not applied to someone else's work, when another chair has made a newer change. A page ignores an answer
+older than the game it already shows, and a button whose action is still on its way ignores more clicks (+/− steppers send a change
+the server adds, so every click counts).
 Before "Start the game over" or a restore, the server keeps a copy of the game under `kw:before-reset`.
 
 What the rules say, and where the draft is silent:

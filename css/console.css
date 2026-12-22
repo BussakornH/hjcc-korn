@@ -87,6 +87,8 @@ button.row:hover,a.row:hover{background:var(--b2)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .toast{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;background:var(--b3);border-bottom:1px solid var(--ln)}
 .top{white-space:nowrap}
+.top .ns{display:none}
+@media (max-width:1640px){.top .nl{display:none}.top .ns{display:inline}}
 @media (max-width:1640px){.top>*{padding:0 10px}.top .topbtn{padding:0 12px!important;gap:10px!important}.top .mw{width:128px!important}.top #clock{font-size:26px!important}}
 @media (max-width:1420px){.top .mw{width:64px!important}.top .sname{display:none}.top .logo img{height:36px}}
 @media (prefers-reduced-motion:reduce){.app *{transition:none!important}}
@@ -127,3 +129,4 @@ textarea.in{padding:10px 12px;resize:vertical;line-height:1.5;min-height:96px}
 .badge{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--act);color:var(--ai);font-size:12px;line-height:18px;text-align:center;font-weight:700}
 .pickb[aria-pressed=true]{background:var(--ink);color:var(--b1);border-color:var(--ink);font-weight:700}
 .pickb:disabled{cursor:default}
+.pan .bt:not(.sq){white-space:normal;text-align:center;line-height:1.3;padding-top:8px;padding-bottom:8px;overflow-wrap:anywhere}

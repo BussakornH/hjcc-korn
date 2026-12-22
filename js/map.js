@@ -58,7 +58,7 @@ export function createMap(host, o) {
     const sel = st.sel, hl = st.hl || new Set(), dim = st.dim || null;
     units.innerHTML = st.units === false ? "" : (st.list || []).map((u) => {
       const K = C.KIND[u.k], name = u.c + " " + K.name.toLowerCase() + ", " + u.n + (u.n === 1 ? " unit" : " units");
-      return `<button type="button" class="un${hl.has(u.id) ? " hl" : ""}${dim && !dim.has(u.id) ? " dim" : ""}" data-id="${u.id}" aria-pressed="${u.id === sel}" aria-label="${esc(name)}" title="${esc(name)}" style="left:${lx(u.lon) * 100}%;top:${ly(u.lat) * 100}%">${sym(u.s, u.k, 28)}<b class="num">${u.n}</b>${u.id === sel ? `<em>${esc(K.name)}</em>` : ""}</button>`;
+      return `<button type="button" class="un${hl.has(u.id) ? " hl" : ""}${dim && !dim.has(u.id) ? " dim" : ""}" data-id="${esc(u.id)}" aria-pressed="${u.id === sel}" aria-label="${esc(name)}" title="${esc(name)}" style="left:${lx(u.lon) * 100}%;top:${ly(u.lat) * 100}%">${sym(u.s, u.k, 28)}<b class="num">${u.n}</b>${u.id === sel ? `<em>${esc(K.name)}</em>` : ""}</button>`;
     }).join("");
   }
 

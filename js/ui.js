@@ -53,6 +53,8 @@ export function fill(el, html) {
   try { fillNow(el, html); } finally { filling = false; }
 }
 function fillNow(el, html) {
+  if (el.__html === html) return;
+  el.__html = html;
   const a = document.activeElement, keepId = a && el.contains(a) && a.id ? a.id : null;
   let s0 = null, s1 = null; try { if (keepId) { s0 = a.selectionStart; s1 = a.selectionEnd; } } catch (e) { /* not a text field */ }
   const sc = [...el.querySelectorAll(".sc")].map((x) => x.scrollTop);
@@ -67,6 +69,7 @@ export const ERR = {
   phase: "The phase changed meanwhile. Look at the top bar and try again.", decided: "Someone already decided that directive.", directive: "That directive is gone.", unit: "That unit is gone.",
   battle: "That battle is gone.", closed: "That battle is already closed.", result: "Pick a result first.", nothing: "Nothing left to undo.", title: "Give it a title.", forbidden: "Only an administrator can do that.",
   busy: "Too many changes at once. Try again.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", merge: "Only stacks of the same kind and country can join.",
-  front: "A front line needs at least two points.", country: "Pick a country.", number: "That number is out of range.", "too-large": "That file is too big."
+  front: "A front line needs at least two points.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
+  "in-battle": "That stack is in an open battle. Record its losses there, or take it out of the battle first.", country: "Pick a country.", number: "That number is out of range.", "too-large": "That file is too big."
 };
 export const errText = (code) => ERR[code] || "That did not work (" + (code || "error") + ").";

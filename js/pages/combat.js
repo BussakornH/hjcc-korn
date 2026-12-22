@@ -13,7 +13,7 @@ function side(ctx, b, s) {
   const sent = rows.reduce((t, r) => t + r.v.n, 0), lost = rows.reduce((t, r) => t + (r.q.x || 0), 0);
   return `<section style="flex:1;min-width:0;border-top:4px solid var(--${s === "r" ? "red" : "blu"});background:var(--b1)" aria-label="${esc(C.SIDES[s].long)}"><div style="padding:14px 18px;border-bottom:1px solid var(--ln);display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:18px;line-height:1.3">${esc(C.SIDES[s].long)}</h2><span class="mut">${att ? "Attacking" : "Defending"}</span></div>
 <div style="padding:12px 18px;display:flex;gap:32px;border-bottom:1px solid var(--ln)"><div><strong class="big num">${sent}</strong><div class="meta">units in it</div></div><div><strong class="big num ${lost ? cls(s) : ""}">${lost}</strong><div class="meta">units lost</div></div></div>
-${rows.length ? rows.map(({ q, v }) => `<div class="row" style="min-height:72px;padding:0 18px">${sym(v.s, v.k, 34)}<span class="t"><span style="display:block">${esc(C.KIND[v.k].name)}</span><span class="meta" style="display:block">${plural(v.n, "unit")}, ${esc(v.c)}${v.gone ? "" : ", " + esc(C.where(v.lon, v.lat).replace(/^At /, "at "))}</span></span>${b.open ? `<div style="display:flex;align-items:center;gap:6px"><span class="meta">Lost</span>${stepper(q.x || 0, "cbt.less", "cbt.more", `data-id="${q.id}"`, "Units lost from " + v.c + " " + C.KIND[v.k].name.toLowerCase(), 34)}<button type="button" class="bt sq" style="border-color:transparent" data-act="cbt.drop" data-id="${q.id}" aria-label="Take ${esc(v.c + " " + C.KIND[v.k].name.toLowerCase())} out of this battle" title="Take out of this battle">${ic(I.no, 16)}</button></div>` : `<strong class="${q.x ? cls(s) : "mut"}">${q.x ? "lost " + q.x : "no losses"}</strong>`}</div>`).join("") : `<p class="empty">No units on this side.</p>`}</section>`;
+${rows.length ? rows.map(({ q, v }) => `<div class="row" style="min-height:72px;padding:0 18px">${sym(v.s, v.k, 34)}<span class="t"><span style="display:block">${esc(C.KIND[v.k].name)}</span><span class="meta" style="display:block">${plural(v.n, "unit")}, ${esc(v.c)}${v.gone ? "" : ", " + esc(C.where(v.lon, v.lat).replace(/^At /, "at "))}</span></span>${b.open ? `<div style="display:flex;align-items:center;gap:6px"><span class="meta">Lost</span>${stepper(q.x || 0, "cbt.less", "cbt.more", `data-id="${esc(q.id)}"`, "Units lost from " + v.c + " " + C.KIND[v.k].name.toLowerCase(), 34)}<button type="button" class="bt sq" style="border-color:transparent" data-act="cbt.drop" data-id="${esc(q.id)}" aria-label="Take ${esc(v.c + " " + C.KIND[v.k].name.toLowerCase())} out of this battle" title="Take out of this battle">${ic(I.no, 16)}</button></div>` : `<strong class="${q.x ? cls(s) : "mut"}">${q.x ? "lost " + q.x : "no losses"}</strong>`}</div>`).join("") : `<p class="empty">No units on this side.</p>`}</section>`;
 }
 function nearby(ctx, b) {
   const d = ctx.doc, ins = new Set(b.u.map((q) => q.id)), pts = b.u.map((q) => live(ctx, q)).filter(Boolean);
@@ -23,7 +23,7 @@ function mid(ctx, b) {
   if (!b) return `<p class="empty" style="padding:40px 56px">No battles yet. Pick a unit on the <a href="#map" style="text-decoration:underline">map</a> and choose Start a battle here.</p>`;
   const near = b.open ? nearby(ctx, b) : [];
   return `<div class="sc" style="flex:1"><div style="display:flex;gap:1px;background:var(--ln)">${side(ctx, b, b.att)}${side(ctx, b, b.att === "r" ? "b" : "r")}</div>
-${near.length ? `<div class="pad" style="border-top:1px solid var(--ln)"><h3 style="font-size:14px;margin-bottom:8px">Units close by, not in this battle</h3><div style="display:flex;flex-wrap:wrap;gap:8px">${near.map((v) => `<button type="button" class="bt sm" data-act="cbt.add" data-id="${v.id}">${sym(v.s, v.k, 18)} Add ${esc(v.c)} ${esc(C.KIND[v.k].name.toLowerCase())} (${v.n})</button>`).join("")}</div></div>` : ""}</div>
+${near.length ? `<div class="pad" style="border-top:1px solid var(--ln)"><h3 style="font-size:14px;margin-bottom:8px">Units close by, not in this battle</h3><div style="display:flex;flex-wrap:wrap;gap:8px">${near.map((v) => `<button type="button" class="bt sm" data-act="cbt.add" data-id="${esc(v.id)}">${sym(v.s, v.k, 18)} Add ${esc(v.c)} ${esc(C.KIND[v.k].name.toLowerCase())} (${v.n})</button>`).join("")}</div></div>` : ""}</div>
 <div style="flex:none;padding:14px 18px 18px;background:var(--b1);border-top:1px solid var(--ln)">${b.open ? `<label for="note" style="display:block;font-weight:700;margin-bottom:8px">Announcement for the Reaction phase</label><textarea rows="3" class="in" style="resize:none;min-height:72px" data-k="note" id="note" maxlength="2000" placeholder="What both sides hear when the result is read out">${esc(ctx.u.note != null && ctx.u.noteFor === b.id ? ctx.u.note : b.note)}</textarea>` : b.note ? `<p><strong>Announced:</strong> ${esc(b.note)}</p>` : `<p class="mut">No announcement was written.</p>`}</div>`;
 }
 function result(ctx, b) {
@@ -36,7 +36,7 @@ ${b.open ? `<div class="ft" style="flex-direction:column"><button type="button" 
 }
 function listing(ctx, b) {
   const d = ctx.doc;
-  return `<div class="hd"><h1>Battles</h1></div><div class="sc">${d.battles.length ? d.battles.map((x) => `<button type="button" class="row" aria-pressed="${b && x.id === b.id}" data-act="cbt.open" data-id="${x.id}" style="min-height:64px"><span class="t"><span style="display:block">Near ${esc(x.place)}</span><span class="meta" style="display:block"><span class="${cls(x.att)}">${esc(C.SIDES[x.att].name)}</span> attacking, turn ${x.turn}</span></span>${x.open ? '<strong class="amb">Open</strong>' : '<span class="mut">Closed</span>'}</button>`).join("") : `<p class="empty">None yet.</p>`}</div><div class="ft"><a class="bt gr" href="#map">Pick units on the map</a></div>`;
+  return `<div class="hd"><h1>Battles</h1></div><div class="sc">${d.battles.length ? d.battles.map((x) => `<button type="button" class="row" aria-pressed="${b && x.id === b.id}" data-act="cbt.open" data-id="${esc(x.id)}" style="min-height:64px"><span class="t"><span style="display:block">Near ${esc(x.place)}</span><span class="meta" style="display:block"><span class="${cls(x.att)}">${esc(C.SIDES[x.att].name)}</span> attacking, turn ${x.turn}</span></span>${x.open ? '<strong class="amb">Open</strong>' : '<span class="mut">Closed</span>'}</button>`).join("") : `<p class="empty">None yet.</p>`}</div><div class="ft"><a class="bt gr" href="#map">Pick units on the map</a></div>`;
 }
 export default {
   title: "Combat",
@@ -59,8 +59,8 @@ export default {
   noteFor: (ctx) => { const b = battle(ctx); return b ? b.id : null; },
   click: {
     "cbt.open": (b, ctx) => { ctx.u.cur = b.dataset.id; ctx.u.note = null; ctx.redraw(); },
-    "cbt.less": (b, ctx) => { const x = battle(ctx), q = x.u.find((q) => q.id === b.dataset.id); ctx.act({ op: "battle.set", id: x.id, lose: { id: q.id, x: Math.max(0, (q.x || 0) - 1) } }); },
-    "cbt.more": (b, ctx) => { const x = battle(ctx), q = x.u.find((q) => q.id === b.dataset.id), v = live(ctx, q); if (v && (q.x || 0) >= v.n) return; ctx.act({ op: "battle.set", id: x.id, lose: { id: q.id, x: (q.x || 0) + 1 } }); },
+    "cbt.less": (b, ctx) => { const x = battle(ctx); return ctx.act({ op: "battle.set", id: x.id, lose: { id: b.dataset.id, d: -1 } }); },
+    "cbt.more": (b, ctx) => { const x = battle(ctx); return ctx.act({ op: "battle.set", id: x.id, lose: { id: b.dataset.id, d: 1 } }); },
     "cbt.drop": (b, ctx) => { const x = battle(ctx); ctx.act({ op: "battle.set", id: x.id, drop: b.dataset.id }); },
     "cbt.add": (b, ctx) => { const x = battle(ctx); ctx.act({ op: "battle.set", id: x.id, add: b.dataset.id }); },
     "cbt.res": (b, ctx) => {
@@ -69,8 +69,8 @@ export default {
       const win = r === "draw" ? 0 : (r === "att") === attR ? 1 : -1, mr = win * 3, mb = -win * 3;
       ctx.act({ op: "battle.set", id: x.id, res: r, mr: x.res ? x.mr : mr, mb: x.res ? x.mb : mb });
     },
-    "cbt.mless": (b, ctx) => { const x = battle(ctx), k = b.dataset.m; ctx.act({ op: "battle.set", id: x.id, [k]: x[k] - 1 }); },
-    "cbt.mmore": (b, ctx) => { const x = battle(ctx), k = b.dataset.m; ctx.act({ op: "battle.set", id: x.id, [k]: x[k] + 1 }); },
+    "cbt.mless": (b, ctx) => { const x = battle(ctx), k = b.dataset.m; return ctx.act({ op: "battle.set", id: x.id, ["d" + k]: -1 }); },
+    "cbt.mmore": (b, ctx) => { const x = battle(ctx), k = b.dataset.m; return ctx.act({ op: "battle.set", id: x.id, ["d" + k]: 1 }); },
     "cbt.close": async (b, ctx) => {
       const x = battle(ctx); if (!x.res) return;
       const note = ctx.u.noteFor === x.id && ctx.u.note != null ? ctx.u.note : x.note;
