@@ -61,4 +61,4 @@ export function landAt(lon, lat) {
   if (n == null) return null;
   return { province: PROVINCES[L.cells[i]].name, kind: { p: "Plains", h: "Hills", m: "Mountains" }[KIND[n]], rough: KIND[n] === "m", high: parseInt(RELIEF.high[n], 36) * 100 };
 }
-export const landText = (at) => at.kind + (at.high >= 100 ? ", about " + at.high.toLocaleString("en-US") + " m" : "");
+export const landText = (at) => at.kind + (at.high >= 100 ? ", about " + at.high.toLocaleString("en-US") + "\u00a0m" : "");

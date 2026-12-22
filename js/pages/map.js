@@ -3,7 +3,7 @@ import { esc, ic, I, sym, cls, fill, toast, plural } from "../ui.js";
 import { createMap } from "../map.js";
 import { shapes, landAt, landText } from "../ground.js";
 import { PROVINCES } from "../geo.js";
-import { unitRow, strength, timeline, spot, cutNote } from "../parts.js";
+import { unitRow, strength, troops, timeline, spot, cutNote } from "../parts.js";
 const C = window.Core;
 let map = null;
 
@@ -31,7 +31,7 @@ function question(d, i) {
   const [title, text, yes, no] = i.t === "take" ? [
     "Capture " + i.city + "?", S + " units have stood there unopposed since Reaction " + ((d.siege[i.city] || {}).turn || "?") + ". " + C.SIDES[o].name + " meter " + d.meter[o] + "% to " + m[o] + "%, " + S + " " + d.meter[i.s] + "% to " + m[i.s] + "%.", "Capture " + i.city, "Leave it"
   ] : i.t === "cut" ? [
-    plural(us.length, "unit") + " cut off near " + i.place, S + ": " + us.map((x) => x.name).join(", ") + ". " + (i.n > 1 ? "Second Reaction in a row: half strength in battles." : "First Reaction: they can only move by fighting their way out."), "Mark cut off", "Leave them"
+    plural(us.length, "unit") + " cut off near " + i.place, S + ": " + us.map((x) => x.name).join(", ") + ". " + (i.n > 1 ? "Second Reaction in a row: they attack at half." : "First Reaction: they can only move by fighting their way out."), "Mark cut off", "Leave them"
   ] : [
     plural(us.length, "unit") + " surrender near " + i.place + "?", S + ": " + us.map((x) => x.name).join(", ") + ". Third Reaction in a row without supply. They leave the map, and the meter goes from " + d.meter[i.s] + "% to " + m[i.s] + "%.", "Accept surrender", "Leave them"
   ];
@@ -79,7 +79,7 @@ function left(ctx) {
   return `<div class="hd" style="justify-content:flex-start;padding-left:8px"><button type="button" class="bt sq" style="border-color:transparent" aria-label="Back to all units" data-act="map.pick" data-id="">${ic(I.back)}</button><h1 class="wrap">${esc(sel.name)}</h1></div>
 <div class="sc"><div class="pad" style="display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--ln)">${sym(sel.s, sel.k, 44)}<div><strong class="${cls(sel.s)}">${esc(C.SIDES[sel.s].name)}</strong><div class="meta">${esc(K.name)}, ${esc(spot(sel).replace(/^At /, "at "))}${cutNote(sel)}</div></div></div>
 <form class="pad" autocomplete="off" style="border-bottom:1px solid var(--ln)"><label class="fld" style="margin:0 0 8px"><span>Name</span><input id="rn" class="in" data-k="${key}" maxlength="${C.NAME_MAX}" value="${esc(u[key] == null ? sel.name : u[key])}"></label><button type="submit" class="bt sm" data-act="map.rename">Save name</button></form>
-<dl class="kv pad"><div><dt>Strength</dt><dd class="num">${esc(strength(sel))}</dd></div><div><dt>Cost to raise one</dt><dd class="num">${K.cost} tokens</dd></div>${sel.lon == null ? "" : `<div><dt>Position</dt><dd class="num">${sel.lat.toFixed(2)}°N ${sel.lon.toFixed(2)}°E</dd></div>`}${land ? `<div><dt>Terrain</dt><dd>${esc(landText(land))}</dd></div><div><dt>Province</dt><dd>${esc(land.province)}</dd></div>` : ""}${sup.text ? `<div><dt>Supply</dt><dd class="${sup.now ? "amb" : ""}">${esc(sup.text)}</dd></div>` : ""}</dl>
+<dl class="kv pad"><div><dt>Strength</dt><dd class="num">${strength(d, sel)}</dd></div><div><dt>Attack</dt><dd class="num">${C.attackOf(d, sel)}</dd></div><div style="grid-column:1/-1"><dt>Size</dt><dd class="num">${esc(troops(d, sel))}</dd></div>${sel.lon == null ? "" : `<div><dt>Position</dt><dd class="num">${sel.lat.toFixed(2)}°N ${sel.lon.toFixed(2)}°E</dd></div>`}${land ? `<div><dt>Terrain</dt><dd>${esc(landText(land))}</dd></div><div><dt>Province</dt><dd>${esc(land.province)}</dd></div>` : ""}${sup.text ? `<div><dt>Supply</dt><dd class="${sup.now ? "amb" : ""}">${esc(sup.text)}</dd></div>` : ""}</dl>
 ${K.note ? `<p class="pad hint" style="padding-top:0">${esc(K.note)}</p>` : ""}
 <div class="pad" style="border-top:1px solid var(--ln);display:grid;gap:8px">
 ${sup.stuck ? `<p class="hint">Cut off from supply: it can only move while it is in a battle, to fight its way out.${ctx.admin() ? " As an administrator you can still move it." : ""}</p>` : ""}${fixed ? `<p class="hint">Anti-aircraft units cannot move.</p>` : held ? "" : `<button type="button" class="bt ${u.placing === "one" ? "go" : ""}" data-act="map.move" data-w="one">${u.placing === "one" ? "Click the map where it goes" : off ? "Place on the map" : "Move"}</button>${mates.length ? `<button type="button" class="bt ${u.placing === "all" ? "go" : ""}" data-act="map.move" data-w="all">${u.placing === "all" ? "Click the map where they go" : "Move all " + (mates.length + 1) + " together"}</button>` : ""}<p class="hint" style="margin-top:-2px">${mates.length ? "Dragging the marker moves all " + (mates.length + 1) + "." : off ? "Or drag it in from the panel on the right." : "Or drag it on the map."}</p>`}

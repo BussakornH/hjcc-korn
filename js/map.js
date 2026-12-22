@@ -124,10 +124,11 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" d="${PROVINCES[k].d}"/>`
     const back = focusMark(units);
     units.innerHTML = st.units === false ? "" : groups((st.list || []).filter((u) => u.lon != null)).map((g) => {
       const picked = g.list.find((x) => x.id === sel), u = picked || g.list[0], n = g.list.length, ids = g.list.map((x) => x.id);
+      const left = st.doc ? g.list.reduce((t, x) => t + C.percent(st.doc, x), 0) / n : 100;
       const cut = Math.max(0, ...g.list.map((x) => x.cut || 0));
       const what = C.SIDES[g.s].name + " " + C.KIND[g.k].name.toLowerCase();
       const name = n === 1 ? u.name + ", " + what : n + " " + what + " units: " + g.list.map((x) => x.name).join(", "), title = name + (cut ? ". Cut off for " + cut + (cut === 1 ? " Reaction" : " Reactions") : "");
-      return `<button type="button" class="un${ids.some((i) => hl.has(i)) ? " hl" : ""}${dim && !ids.some((i) => dim.has(i)) ? " dim" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${!!picked}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${lx(g.lon) * 100}%;top:${ly(g.lat) * 100}%">${sym(g.s, g.k, 28)}${cut ? `<i data-n="Cut ${cut}"></i>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${picked ? `<em>${esc(picked.name)}</em>` : ""}</button>`;
+      return `<button type="button" class="un${ids.some((i) => hl.has(i)) ? " hl" : ""}${dim && !ids.some((i) => dim.has(i)) ? " dim" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${!!picked}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${lx(g.lon) * 100}%;top:${ly(g.lat) * 100}%">${sym(g.s, g.k, 28)}${left < 100 ? `<u><s style="width:${left}%"></s></u>` : ""}${cut ? `<i data-n="Cut ${cut}"></i>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${picked ? `<em>${esc(picked.name)}</em>` : ""}</button>`;
     }).join("");
     if (back) back();
   }
