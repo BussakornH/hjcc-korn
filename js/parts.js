@@ -22,7 +22,7 @@ export function timeline(d, now) {
   const strip = segs.map((s) => `<div style="flex:${s.b - s.a} 1 0;min-width:0;padding:5px 8px 0;border-left:1px solid var(--ln);height:44px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.35;${s.now ? `background:linear-gradient(90deg,var(--b3) ${done * 100}%,transparent ${done * 100}%);` : ""}color:var(${s.now ? "--ink" : "--mut"})">${s.now ? "<strong>" + esc(s.n) + "</strong>" : esc(s.n)}<div class="meta num">${s.later ? "later" : hhmm(s.a)}</div></div>`).join("");
   const W = Math.max(400, (typeof innerWidth === "number" ? innerWidth : 1440) - 170);
   const ev = (side) => {
-    const xs = d.log.filter((l) => l.s === side && l.t >= t0 && !/^Undid/.test(l.x)).slice(0, 40);
+    const xs = d.log.filter((l) => l.s === side && l.t >= t0 && !l.un && !/^Undid/.test(l.x)).slice(0, 40);
     let room = W;   /* newest first, from the right: each label gets the space up to the label after it */
     return xs.map((l) => {
       const x = pc(l.t) / 100 * W, space = room - x - 12, lab = space >= 120;

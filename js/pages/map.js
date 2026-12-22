@@ -58,7 +58,7 @@ export default {
       onSelect: (id) => { u.sel = id; u.placing = false; u.split = 0; ctx.redraw(); },
       onMove: async (id, lon, lat) => { u.sel = id; u.placing = false; await ctx.act({ op: "unit.move", id, lon, lat, force: ctx.admin() }); ctx.redraw(); },
       onPlace: async (lon, lat) => { const id = u.sel; u.placing = false; await ctx.act({ op: "unit.move", id, lon, lat, force: ctx.admin() }); ctx.redraw(); },
-      onFront: (pts) => ctx.act({ op: "front.set", pts })
+      onFront: async (pts) => { await ctx.act({ op: "front.set", pts }); ctx.redraw(); }
     });
   },
   update(ctx) {

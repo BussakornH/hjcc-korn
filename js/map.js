@@ -37,6 +37,7 @@ export function createMap(host, o) {
   }
   const toLL = (x, y) => { const r = world.getBoundingClientRect(); return [M.lon0 + (x - r.left) / r.width * (M.lon1 - M.lon0), M.lat1 - (y - r.top) / r.height * (M.lat1 - M.lat0)]; };
   const pt = (p) => [lx(p[0]) * M.w, ly(p[1]) * M.h];
+  const onMap = (p) => [Math.max(M.lon0, Math.min(M.lon1, p[0])), Math.max(M.lat0, Math.min(M.lat1, p[1]))];
   /* the line drawn twice, shifted a little to each side: red to the left of the way it was drawn (north, as it starts), blue to the right */
   function shifted(ps, d) {
     return ps.map((p, i) => {
@@ -70,7 +71,7 @@ export function createMap(host, o) {
     const un = e.target.closest(".un"), fp = e.target.closest(".fpt");
     drag = { x: e.clientX, y: e.clientY, moved: false };
     if (fp && st.editing) {
-      if (fp.dataset.mid) { const i = +fp.dataset.mid; front.splice(i, 0, toLL(e.clientX, e.clientY)); drag.pt = i; } else drag.pt = +fp.dataset.pt;
+      if (fp.dataset.mid) { const i = +fp.dataset.mid; front.splice(i, 0, onMap(toLL(e.clientX, e.clientY))); drag.pt = i; } else drag.pt = +fp.dataset.pt;
       drawFront();
     } else if (un) { drag.un = un; drag.id = un.dataset.id; }
     else { drag.pan = { cx: view.cx, cy: view.cy }; world.classList.add("panning"); }
@@ -81,7 +82,7 @@ export function createMap(host, o) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 5) return;
     drag.moved = true;
-    if (drag.pt != null) { front[drag.pt] = toLL(e.clientX, e.clientY); dirtyFront = true; drawFront(); }
+    if (drag.pt != null) { front[drag.pt] = onMap(toLL(e.clientX, e.clientY)); dirtyFront = true; drawFront(); }
     else if (drag.un) {
       if (!o.canMove || !o.canMove(drag.id)) return;
       const [lon, lat] = toLL(e.clientX, e.clientY);
