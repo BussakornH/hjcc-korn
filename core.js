@@ -121,7 +121,9 @@
   const placed = (u) => u.lon != null;
   const other = (s) => (s === "r" ? "b" : "r");
   const isLand = (u) => KIND[u.k].dom === "land", isWarship = (u) => u.k === "capital" || u.k === "light" || u.k === "sub";
-  const standing = (d, s, ok) => d.units.filter((u) => u.s === s && placed(u) && ok(u));
+  /* destroyed in a battle that is still open: it is on the map until the battle closes, but holds nothing any more */
+  const isGone = (d, u) => u.hp === 0 || d.battles.some((b) => b.open && b.u.some((q) => q.x && q.id === u.id));
+  const standing = (d, s, ok) => d.units.filter((u) => u.s === s && placed(u) && ok(u) && !isGone(d, u));
   const anyNear = (us, at, r) => us.some((u) => km([u.lon, u.lat], at) <= r);
   const cityAt = (name) => CITIES.find((c) => c[0] === name).slice(1, 3);
   /* the side about to take a city: its land units are there and the holder has none. Ships and planes cannot take ground. */
@@ -158,6 +160,20 @@
   function cellNear(name) { return ashore(cityAt(name), 12, isKorea); }
   /* Land units that enter enemy ground take it: what is around them, and a strip along the way they came. Ground nearer to an enemy land unit stays
      with the enemy, and a city keeps its own ground until it is captured. moves: { s, at, from } */
+  /* places for n new units around a point, LINE_KM apart: rows of five, on the same ground or water as the point itself. Where there is no room they share the point. */
+  const LINE_KM = 10, SLOTS = [];
+  for (let y = -3; y <= 3; y++) for (let x = -7; x <= 7; x++) SLOTS.push([x, y]);
+  SLOTS.sort((a, b) => a[0] ** 2 + 5 * a[1] ** 2 - b[0] ** 2 - 5 * b[1] ** 2);
+  function lineUp(d, p, n) {
+    const g = unpack(d.ground), soil = (q) => { const i = cellAt(q[0], q[1]); return i < 0 ? "s" : isKorea(i) ? g[i] : LAND.cells[i]; }, own = soil(p), out = [p];
+    for (const [x, y] of SLOTS.slice(1, n * 2 + 4)) {
+      if (out.length >= n) break;
+      const q = [Math.round((p[0] + x * LINE_KM / 87.5) * 1000) / 1000, Math.round((p[1] + y * LINE_KM / 111) * 1000) / 1000];
+      if (q[0] >= MAP.lon0 && q[0] <= MAP.lon1 && q[1] >= MAP.lat0 && q[1] <= MAP.lat1 && soil(q) === own) out.push(q);
+    }
+    while (out.length < n) out.push(p);
+    return out;
+  }
   function claim(d, moves) {
     const was = unpack(d.ground), g = was.slice(), keep = { r: new Set(), b: new Set() };
     Object.keys(CITY).forEach((n) => around(cityAt(n), CORE_KM, (i) => keep[d.held[n]].add(i)));
@@ -342,16 +358,22 @@
       const ids = Array.isArray(a.ids) ? [...new Set(a.ids)].slice(0, 500) : [a.id];
       if (!ids.length) throw err("units");
       const us = ids.map((id) => unit(d, id)), [lon, lat] = coord(a.lon, a.lat);
+      if (us.some((u) => isGone(d, u))) throw err("dead");
       /* anti-aircraft can be put on the map, but not moved afterwards */
       if (!ctx.admin && us.some((u) => u.k === "aa" && placed(u))) throw err("immobile");
       /* a unit marked as cut off can only fight its way out: it moves while it is in a battle, or once a way back is open */
       const held = ctx.admin ? [] : us.filter((u) => u.cut && !inOpenBattle(d, u.id));
       if (held.length) { const cut = cutOff(d); if (held.some((u) => cut.has(u.id))) throw err("cut-off"); }
       const fresh = us.every((u) => !placed(u)), at = where(lon, lat);
-      const moves = us.filter(isLand).map((u) => ({ s: u.s, at: [lon, lat], from: placed(u) ? [u.lon, u.lat] : null }));
-      us.forEach((u) => { u.lon = lon; u.lat = lat; });
-      claim(d, moves.filter((m, i) => moves.findIndex((q) => q.s === m.s && String(q.from) === String(m.from)) === i));
-      return { s: us[0].s, x: (us.length === 1 ? us[0].name : us.length + " " + SIDES[us[0].s].name + " units") + (fresh ? " placed " + at.replace(/^At/, "at") : " moved " + at.replace(/^At/, "to")) };
+      /* the first unit goes to the place given. Units already on the map keep their places around it, new ones line up around it */
+      const lead = placed(us[0]) ? [lon - us[0].lon, lat - us[0].lat] : null, spots = lineUp(d, [lon, lat], us.filter((u) => !lead || !placed(u)).length + (lead ? 1 : 0)); if (lead) spots.shift();
+      const inside = (v, a, b) => Math.round(Math.max(a, Math.min(b, v)) * 1000) / 1000;
+      const to = us.map((u) => (lead && placed(u) ? [inside(u.lon + lead[0], MAP.lon0, MAP.lon1), inside(u.lat + lead[1], MAP.lat0, MAP.lat1)] : spots.shift()));
+      const moves = us.map((u, i) => ({ u, s: u.s, at: to[i], from: placed(u) ? [u.lon, u.lat] : null })).filter((m) => isLand(m.u));
+      us.forEach((u, i) => { u.lon = to[i][0]; u.lat = to[i][1]; });
+      claim(d, moves.filter((m, i) => moves.findIndex((q) => q.s === m.s && String(q.at) === String(m.at) && String(q.from) === String(m.from)) === i));
+      const mixed = us.some((u) => u.s !== us[0].s);
+      return { s: mixed ? "" : us[0].s, x: (us.length === 1 ? us[0].name : us.length + " " + (mixed ? "" : SIDES[us[0].s].name + " ") + "units") + (fresh ? " placed " + at.replace(/^At/, "at") : " moved " + at.replace(/^At/, "to")) };
     },
     "unit.rename"(d, a, ctx) {
       const u = unit(d, a.id), was = u.name, name = text(a.name, NAME_MAX);
@@ -698,5 +720,5 @@
   }
 
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
-    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, WEAK, SPENT, LAST, POWER, POWER_MAX };
+    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid, isGone, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, WEAK, SPENT, LAST, POWER, POWER_MAX };
 });

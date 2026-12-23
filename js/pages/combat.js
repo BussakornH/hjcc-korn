@@ -74,8 +74,8 @@ ${guns ? `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:
 <div class="pad"><label for="note" style="display:block;font-weight:700;margin-bottom:8px">Announcement for the Reaction phase</label><textarea rows="4" class="in" style="resize:none;min-height:96px" data-k="note" id="note" maxlength="2000" placeholder="What both sides hear when the result is read out">${esc(ctx.u.note != null && ctx.u.noteFor === b.id ? ctx.u.note : b.note)}</textarea></div></div>
 <div class="ft" style="flex-direction:column"><button type="button" class="bt ${b.res ? "go" : ""}" aria-disabled="${!b.res}" data-act="cbt.close">Close this battle</button><p class="hint">${b.res ? "Takes destroyed units off the map and moves the meters." : "Pick a result first."}</p></div>`;
 }
-/* only when there is a choice to make: which battle the page shows */
-const picker = (ctx, b) => (ctx.doc.battles.length < 2 ? "" : `<select class="in" id="cbtP" aria-label="Battle to show" data-change="cbt.pick">${ctx.doc.battles.map((x) => `<option value="${esc(x.id)}"${x.id === b.id ? " selected" : ""}>Near ${esc(x.place)}, turn ${x.turn}, ${x.open ? "open" : "closed"}</option>`).join("")}</select>`);
+/* which battle the page shows */
+const picker = (ctx, b) => (!b ? "" : `<select class="in" id="cbtP" aria-label="Battle to show" data-change="cbt.pick">${ctx.doc.battles.map((x) => `<option value="${esc(x.id)}"${x.id === b.id ? " selected" : ""}>Near ${esc(x.place)}, turn ${x.turn}, ${x.open ? "open" : "closed"}</option>`).join("")}</select>`);
 export default {
   title: "Combat",
   mount(el, ctx) {
@@ -96,7 +96,7 @@ export default {
     fill(document.getElementById("cM"), mid(ctx, b));
     fill(document.getElementById("cR"), side(ctx, b));
     const ins = new Set(b ? b.u.map((q) => q.id) : []), pts = b ? b.u.map((q) => live(ctx, q)).filter((v) => v && v.lon != null) : [];
-    map.update({ list: ctx.doc.units, doc: ctx.doc, hl: ins, dim: b ? ins : null, cities: true, units: true });
+    map.update({ list: ctx.doc.units, doc: ctx.doc, dim: b ? ins : null });
     if (b && u.centred !== b.id && pts.length) { u.centred = b.id;   /* zoomed so everyone in it fits the strip */
       const lon = pts.map((p) => p.lon), lat = pts.map((p) => p.lat), a = [Math.min(...lon), Math.max(...lon)], c = [Math.min(...lat), Math.max(...lat)], W = document.getElementById("cMap").clientWidth;
       map.center((a[0] + a[1]) / 2, (c[0] + c[1]) / 2, Math.max(700, Math.min(3600, 110 / ((c[1] - c[0]) * 0.0668 || 1e-6), (W - 160) * 19 / (a[1] - a[0] || 1e-6)))); }
