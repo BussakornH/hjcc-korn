@@ -147,7 +147,6 @@ root.addEventListener("click", (e) => {
 const onField = (e) => {
   const f = e.target.closest("[data-k]"); if (!f || !ctx.page) return;
   ctx.u[f.dataset.k] = f.type === "checkbox" ? f.checked : f.value;
-  if (f.dataset.k === "note") ctx.u.noteFor = ctx.page.noteFor ? ctx.page.noteFor(ctx) : null;
   if (f.dataset.live !== undefined) ctx.redraw();
 };
 root.addEventListener("input", onField);

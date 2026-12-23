@@ -479,7 +479,7 @@
       if (!ids.length) throw err("units");
       const us = ids.map((id) => unit(d, id)), att = us[0].s;
       if (!us.every(placed)) throw err("unplaced");
-      const b = { id: nextId(d, "b"), at: ctx.now, turn: d.turn, att, u: [], o: {}, r: [], note: "", open: true };
+      const b = { id: nextId(d, "b"), at: ctx.now, turn: d.turn, att, u: [], o: {}, r: [], open: true };
       const join = (u) => b.u.push({ id: u.id, x: 0, h: hpOf(d, u) });
       us.forEach(join);
       /* enemies close by are pulled in unless some were picked; the chair can take them out again */
@@ -501,7 +501,6 @@
       }
       /* artillery out of reach: it hits and takes no damage */
       if (a.o && typeof a.o === "object" && a.o.far !== undefined) { b.o = b.o || {}; if (a.o.far) b.o.far = 1; else delete b.o.far; }
-      if (a.note !== undefined) b.note = text(a.note, 2000);
       if (a.att !== undefined) b.att = sideOf(a.att);
       ctx.quiet = true;
       return { s: b.att, x: "Battle " + battleNo(d, b) + " changed" };
@@ -530,7 +529,7 @@
       bury(d, gone);
       b.open = false; b.done = ctx.now;
       const n = (b.r || []).length;
-      return { s: b.att, x: "Battle " + battleNo(d, b) + " closed" + (n ? " after " + n + (n === 1 ? " round" : " rounds") : "") + ". Lost " + lost.r + " Communist Pact and " + lost.b + " UN Joint Task Force units" + (names.length ? " (" + names.join(", ") + ")" : "") + (b.note ? ". " + b.note : "") };
+      return { s: b.att, x: "Battle " + battleNo(d, b) + " closed" + (n ? " after " + n + (n === 1 ? " round" : " rounds") : "") + ". Lost " + lost.r + " Communist Pact and " + lost.b + " UN Joint Task Force units" + (names.length ? " (" + names.join(", ") + ")" : "") };
     },
     "check.yes"(d, a, ctx) {
       const i = d.check.find((q) => q.id === a.id); if (!i) throw err("decided");
