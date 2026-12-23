@@ -22,7 +22,7 @@ ctx.act = async (a, quiet) => {
   const r = await call("POST", "/api/state", a);
   if (r.status === 200 && r.json.doc) { hush(); take(r.json); return { ok: true, made: r.json.made }; }
   if (r.status !== 401) toast(errText(r.json.error), true);
-  if (["phase", "undo-moved", "unit", "applied", "decided"].includes(r.json.error)) pull();   /* someone else was first: show what they did */
+  if (["phase", "undo-moved", "unit", "applied", "line-up", "decided"].includes(r.json.error)) pull();   /* someone else was first: show what they did */
   return { ok: false, error: r.json.error };
 };
 function take(j) {
