@@ -1,5 +1,5 @@
 /* The war map: a relief picture of Korea, with who holds the ground, provinces, rivers, cities and units on top.
-   Drag the map to pan, scroll to zoom, drag a unit to move it, click a unit to pick it. Shift and drag, or the select tool, picks every unit in a box.
+   Drag the map to pan, scroll to zoom, drag a unit to move it, click a unit to pick it (the page decides whether that opens it or adds it to a selection).
    With the brush on, a drag gives ground to a side. */
 import { sym, esc, cls, focusMark, ic, I } from "./ui.js";
 import { PROVINCES, RIVERS, LAKES } from "./geo.js";
@@ -170,16 +170,6 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     if (units.__h !== h) { units.innerHTML = units.__h = h; if (back) back(); }
     drawNames();
   }
-  /* the box drawn with the select tool */
-  const boxOf = (a, b) => { const r = world.getBoundingClientRect(); return [Math.min(a.x, b.x) - r.left, Math.min(a.y, b.y) - r.top, Math.max(a.x, b.x) - r.left, Math.max(a.y, b.y) - r.top]; };
-  const inBox = (v) => nodes.filter((n) => !n.gone && n.x > v[0] && n.x < v[2] && n.y > v[1] && n.y < v[3]).flatMap((n) => n.list.map((u) => u.id));
-  function drawBox(v) {
-    let el = q(".selbox"); if (!v) { if (el) el.remove(); units.querySelectorAll(".in").forEach((x) => x.classList.remove("in")); return; }
-    if (!el) { el = document.createElement("div"); el.className = "selbox"; world.appendChild(el); }
-    Object.assign(el.style, { left: v[0] + "px", top: v[1] + "px", width: v[2] - v[0] + "px", height: v[3] - v[1] + "px" });
-    const ids = new Set(inBox(v)); units.querySelectorAll(".un").forEach((x) => x.classList.toggle("in", ids.has(x.dataset.id))); el.dataset.n = ids.size || "";
-  }
-
   const more = (e) => e.shiftKey || e.ctrlKey || e.metaKey;
   world.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 && e.button !== 1) return;
@@ -193,8 +183,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
       const ids = un.dataset.ids.split(" "), all = st.picks && ids.every((i) => st.picks.has(i)) && !more(e) ? [...st.picks] : ids;
       Object.assign(drag, { un, id: un.dataset.id, ids, all: ids.concat(all.filter((i) => !ids.includes(i))) });
       drag.els = [...units.querySelectorAll(".un")].filter((x) => x.dataset.ids.split(" ").some((i) => drag.all.includes(i))).map((el) => ({ el, x: parseFloat(el.style.left), y: parseFloat(el.style.top) }));
-    } else if (o.onBox && !st.placing && (st.tool === "select" || e.shiftKey)) drag.box = { x: e.clientX, y: e.clientY };
-    else drag.pan = { cx: view.cx, cy: view.cy };
+    } else drag.pan = { cx: view.cx, cy: view.cy };
     if (drag.pan) world.classList.add("panning");
     world.setPointerCapture(e.pointerId);
   });
@@ -205,7 +194,6 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     if (!drag.moved && Math.hypot(dx, dy) < 5) return;
     drag.moved = true;
     if (drag.stroke) { const p = onMap(toLL(e.clientX, e.clientY)); if (drag.stroke.length < 300 && C.km(drag.stroke[drag.stroke.length - 1], p) > brushKm() / 3) drag.stroke.push(p); drawBrush(p); }
-    else if (drag.box) drawBox(boxOf(drag.box, { x: e.clientX, y: e.clientY }));
     else if (drag.un) {
       if (!o.canMove || !drag.all.every(o.canMove)) return;
       drag.els.forEach((v) => { v.el.classList.add("dragging"); v.el.style.left = v.x + dx + "px"; v.el.style.top = v.y + dy + "px"; });
@@ -219,7 +207,6 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     if (!drag) return;
     const d = drag; drag = null; world.classList.remove("panning");
     if (d.stroke) { drawBrush(null); if (o.onPaint) o.onPaint(d.stroke.map((p) => [+p[0].toFixed(3), +p[1].toFixed(3)]), brushKm()); return; }
-    if (d.box) { drawBox(null); if (d.moved) o.onBox(inBox(boxOf(d.box, { x: e.clientX, y: e.clientY })), more(e)); else if (o.onSelect && !more(e)) o.onSelect([], false); return; }
     if (d.un) {
       if (d.moved && o.canMove && d.all.every(o.canMove)) {
         /* the marker's middle, not the pointer, is where the unit ends up */
@@ -231,7 +218,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     if (!d.moved) { const [lon, lat] = toLL(e.clientX, e.clientY); if (st.placing) o.onPlace && o.onPlace(lon, lat); else o.onSelect && o.onSelect([], more(e)); }
   };
   world.addEventListener("pointerup", end);
-  world.addEventListener("pointercancel", () => { drag = null; world.classList.remove("panning"); drawBox(null); units.__h = null; drawUnits(); });
+  world.addEventListener("pointercancel", () => { drag = null; world.classList.remove("panning"); units.__h = null; drawUnits(); });
   world.addEventListener("pointerleave", () => { if (!drag) drawBrush(null); });
   /* units dragged in from the panel beside the map */
   const ours = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("text/sentinel-units");
@@ -246,7 +233,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
 
   return {
     update(s) {
-      st = s; world.classList.toggle("placing", !!s.placing || !!s.brush || s.tool === "select");
+      st = s; world.classList.toggle("placing", !!s.placing || !!s.brush);
       if (!s.brush) drawBrush(null);
       const key = q(".key"); if (key.__h !== s.key) key.innerHTML = key.__h = s.key || "";
       drawGround(); drawFine(); if (!drag || !drag.un) drawUnits();

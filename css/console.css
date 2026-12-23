@@ -32,7 +32,7 @@ font:400 14px/1.5 B612,'IBM Plex Sans KR','Noto Sans KR',Verdana,sans-serif;colo
 .hd h1,.hd h2{font-size:16px;line-height:1.25;font-weight:700}
 .sc{position:relative;flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--ed) transparent}
 .pad{padding:16px}
-.ft{flex:none;padding:12px 16px;border-top:1px solid var(--ln);display:flex;gap:8px;background:var(--b1)}
+.ft.picked{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;box-shadow:inset 0 2px 0 var(--act)}.ft.picked h2{font-size:14px}.ft.picked .cols2>:last-child:nth-child(odd){grid-column:1/-1}.ft{flex:none;padding:12px 16px;border-top:1px solid var(--ln);display:flex;gap:8px;background:var(--b1)}
 .bt{min-height:40px;padding:0 14px;border:1px solid var(--ed);border-radius:2px;background:transparent;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;font-size:14px}
 .bt:hover{background:var(--b3)}
 .bt.go{background:var(--act);border-color:var(--act);color:var(--ai);font-weight:700}
@@ -49,7 +49,7 @@ font:400 14px/1.5 B612,'IBM Plex Sans KR','Noto Sans KR',Verdana,sans-serif;colo
 .in::placeholder{color:var(--mut);opacity:1}
 .row{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 16px;border:0;border-bottom:1px solid var(--ln);background:transparent;text-align:left}
 button.row:hover,a.row:hover{background:var(--b2)}
-.row[aria-pressed=true]{background:var(--b3);box-shadow:inset 3px 0 0 var(--act)}
+.row[aria-pressed=true],.row[aria-checked=true],.ul[aria-checked=true]{background:var(--b3);box-shadow:inset 3px 0 0 var(--act)}
 .row .t{flex:1;min-width:0}
 .sub{padding:14px 16px 6px;font-size:14px;font-weight:700;border-bottom:1px solid var(--ln)}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
@@ -64,8 +64,8 @@ button.row:hover,a.row:hover{background:var(--b2)}
 .un.crowd{display:flex;align-items:center;gap:3px}.un b{min-width:20px;padding:0 4px;font-size:12px;line-height:18px;text-align:center;background:var(--b1);border:1px solid var(--ed);color:var(--ink)}
 .un i{position:absolute;inset:-5px;border:2px dotted var(--ink)}
 .un i::after{content:attr(data-n);position:absolute;right:-2px;top:-17px;padding:0 4px;background:var(--b1);border:1px solid var(--ink);font:700 12px/14px B612,Verdana,sans-serif;color:var(--ink);white-space:nowrap}
-.un em{position:absolute;left:50%;top:-25px;transform:translateX(-50%);font-style:normal;font-size:12px;line-height:18px;padding:0 6px;background:var(--b1);border:1px solid var(--act);white-space:nowrap;color:var(--ink)}
-.un[aria-pressed=true]{z-index:2}.un[aria-pressed=true]::before,.un.in::before{content:"";position:absolute;inset:-3px;border:2px solid var(--act)}
+.un em{position:absolute;left:50%;top:-25px;transform:translateX(-50%);font-style:normal;font-size:12px;line-height:18px;padding:0 6px;background:var(--b1);border:1px solid var(--act);white-space:nowrap;color:var(--ink);pointer-events:none}
+.un[aria-pressed=true]{z-index:2}.un[aria-pressed=true]::before{content:"";position:absolute;inset:-3px;border:2px solid var(--act)}
 .un.gone{opacity:.55}.un.gone::after{content:"";position:absolute;inset:1px 3px;background:linear-gradient(to top right,transparent 46%,#0A0D0B 46% 54%,transparent 54%),linear-gradient(to bottom right,transparent 46%,#0A0D0B 46% 54%,transparent 54%)}
 .nm.city{color:var(--mut);line-height:1}.nm.city.red{color:var(--red)}.nm.city.blu{color:var(--blu)}.nm.city.hot{font-weight:700}
 .dot{position:absolute;transform:translate(-50%,-50%);width:6px;height:6px;background:var(--mut);pointer-events:none}
@@ -94,22 +94,20 @@ button.row:hover,a.row:hover{background:var(--b2)}
 .ctl{right:12px;bottom:40px;flex-direction:column}.ctl button{border-right:0!important;padding:0!important}.ctl button+button{border-top:1px solid var(--ln)}
 @container (max-width:1050px){.ctl{bottom:62px}}
 .leads path{stroke:var(--ink);stroke-width:1.2;stroke-opacity:.75;vector-effect:non-scaling-stroke}.leads circle{fill:var(--ink)}
-.selbox{position:absolute;border:1px solid var(--act);background:color-mix(in srgb,var(--act) 14%,transparent);pointer-events:none}
-.selbox:not([data-n=""])::after{content:attr(data-n);position:absolute;right:-1px;bottom:100%;padding:0 6px;background:var(--act);color:var(--ai);font-size:12px;font-weight:700;line-height:18px}
 /* the bar above the map */
 .mapcol{flex:1;min-width:0;display:flex;flex-direction:column;container-type:inline-size}
 .mapbar{flex:none;height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--b1);border-bottom:1px solid var(--ln);position:relative;z-index:6}
-.tl button{display:flex;align-items:center;gap:8px}
 .bt.sm.tg{min-height:38px}.tg[aria-pressed=true],.tg[aria-expanded=true]{background:var(--b3);border-color:var(--ink)}.tg b{min-width:18px;padding:0 4px;background:var(--act);color:var(--ai);font-size:12px;line-height:18px;text-align:center}
 .lay{left:0;top:44px;min-width:230px}.lay label{display:flex;align-items:center;gap:10px;min-height:34px;cursor:pointer}.lay input{width:18px;height:18px;margin:0;accent-color:var(--ink)}
-@container (max-width:780px){.mapbar .tx{display:none}.mapbar .tl button{padding:0 11px}}
+/* narrow (1280 px wide with a panel open on the right): only Select keeps its words */
+@container (max-width:660px){.mapbar .bt:not([data-k=select]) .tx{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.mapbar .bt.tg{padding:0 11px}}
 .top1{left:50%;top:12px;transform:translateX(-50%);align-items:center;border-color:var(--act);white-space:nowrap;z-index:5}.top1>span{padding:0 14px}
 /* units in a list */
-.ul{display:flex;align-items:center;border-bottom:1px solid var(--ln)}.ul>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:46px;padding:4px 16px;border:0;background:transparent;text-align:left}
-.ul:hover{background:var(--b2)}.ul .t{flex:1;min-width:0;line-height:1.35}.cutt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ul.gone svg{opacity:.5}.ul.gone .cutt:first-child{text-decoration:line-through;color:var(--mut)}
+.ul{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:4px 16px;border:0;border-bottom:1px solid var(--ln);background:transparent;text-align:left}
+.ul:hover{background:var(--b2)}.ul[aria-checked=true]:hover{background:var(--b3)}.ul .t{flex:1;min-width:0;line-height:1.35}.cutt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ul.gone svg{opacity:.5}.ul.gone .cutt:first-child{text-decoration:line-through;color:var(--mut)}
 .lft{flex:none;width:36px;text-align:right;line-height:1.35}.lft .hp{height:4px;margin-top:3px}.lft.full{color:var(--mut)}
 .lnk{border:0;background:transparent;padding:6px 0;margin:-6px 0;font-size:12px;color:var(--mut);text-decoration:underline;text-underline-offset:2px}.lnk:hover{color:var(--ink)}.row.lnk{min-height:36px;margin:0;padding:0 16px}
-.acts{display:grid;gap:8px;border-bottom:1px solid var(--ln)}.acts:empty{display:none}
+.acts{display:grid;gap:8px}.pad.acts{border-bottom:1px solid var(--ln)}.acts:empty{display:none}
 .row.low{min-height:38px;padding:4px 16px}.row.kid{min-height:38px;padding-left:32px}
 .share{display:block;height:5px;margin-top:5px;background:var(--blu)}.share i{display:block;height:100%;background:var(--red)}
 .tb{position:absolute;display:flex;background:var(--b1);border:1px solid var(--ln)}
@@ -196,8 +194,8 @@ textarea.in{padding:10px 12px;resize:vertical;line-height:1.5;min-height:96px}
 .tray{flex:none;display:grid;grid-template-columns:1fr 1fr 264px;gap:12px;padding:12px 16px;background:var(--b1);border-top:1px solid var(--ed)}
 .zone{border:1px dashed var(--ed);padding:8px 12px;min-height:84px;max-height:128px;overflow-y:auto}.zone.over{border:1px solid var(--act);background:var(--b2)}
 .tick{display:grid;grid-template-columns:18px 30px minmax(0,1fr) 80px;align-items:center;gap:10px;width:100%;min-height:56px;padding:6px 14px;border:0;background:transparent;text-align:left}
-.tick:hover{background:var(--b2)}.tick .box{width:18px;height:18px;border:1px solid var(--ed);display:grid;place-items:center}
-.tick[aria-checked=true] .box{background:var(--ink);color:var(--b1);border-color:var(--ink)}.tick[aria-checked=true]{background:var(--b2)}
+.tick:hover{background:var(--b2)}.box{flex:none;width:18px;height:18px;border:1px solid var(--ed);display:grid;place-items:center}.box.none{border-color:transparent}
+[aria-checked=true]>.box{background:var(--ink);color:var(--b1);border-color:var(--ink)}.tick[aria-checked=true]{background:var(--b2)}
 .tw{display:flex;align-items:center;border-bottom:1px solid var(--ln)}
 /* Political: the viewer's gauges, each with its slider, then the reason */
 .pol{flex:1;min-width:0;display:flex;flex-direction:column}.pol .hd{justify-content:flex-start}
