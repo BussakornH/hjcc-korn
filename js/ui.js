@@ -67,7 +67,7 @@ function fillNow(el, html) {
 /* Buttons and links have no id, so remember which one had the focus by what it does (its data-* attributes or href) and give the focus back to
    that same control after a redraw. Only where the control turns into another view (picking a unit, splitting) does a sibling take the focus:
    moving it on to a different button that changes the game would let a second Enter do something nobody chose. Returns a function, or null. */
-const MOVES_ON = new Set(["map.pick"]);
+const MOVES_ON = new Set(["map.open"]);
 export function focusMark(el) {
   const a = document.activeElement;
   if (!a || !el.contains(a) || a === el) return null;
