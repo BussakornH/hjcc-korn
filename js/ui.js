@@ -42,7 +42,7 @@ let toastBox;
 export function toast(text, bad) {
   if (!toastBox) { toastBox = document.createElement("div"); toastBox.className = "toasts"; toastBox.setAttribute("role", "status"); (document.querySelector(".app") || document.body).appendChild(toastBox); }
   const el = document.createElement("div"); el.textContent = text; if (bad) el.className = "bad";
-  toastBox.appendChild(el); while (toastBox.children.length > 2) toastBox.firstChild.remove();
+  toastBox.replaceChildren(el);   /* one at a time: an old message next to a new one reads as if both were still true */
   setTimeout(() => el.remove(), bad ? 6000 : 3500);
 }
 /* Replace the HTML inside an element without losing the caret in a field the user is typing in. */
@@ -86,7 +86,7 @@ export const ERR = {
   empty: "Nothing to do yet: add something first.", immobile: "Anti-aircraft units cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.",
   phase: "The phase changed meanwhile. Look at the top bar and try again.", "too-soon": "The phase only just changed. Click again if you meant it.", unit: "That unit is gone.",
   nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
-  busy: "Too many changes at once. Try again.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", stroke: "Drag over the map to paint.", applied: "Someone already applied that damage. Look at the new estimate and go again if you meant it.", "one-side": "Tick at least one unit on each side first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
+  busy: "Too many changes at once. Try again.", server: "The server had a problem. Try again in a moment.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", stroke: "Drag over the map to paint.", applied: "Someone already applied that damage. Look at the new estimate and go again if you meant it.", "one-side": "Tick at least one unit on each side first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
   "cut-off": "That unit is cut off from supply. It can only move while it is ticked on the Combat page.", decided: "That was already decided.",
   held: "That side already holds that city.", city: "That is not a city a side can hold.",
   number: "That number is out of range.", "too-large": "That file is too big."

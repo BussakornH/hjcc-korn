@@ -1,5 +1,5 @@
 /* The Viewer page: the two political meters and the turn, readable from the back of the room. */
-import { call, me, signOut } from "./api.js";
+import { call, meForSure, signOut } from "./api.js";
 import { ic, I, theme, themeLabel, clock, esc } from "./ui.js";
 import { gauge } from "./parts.js";
 const $ = (id) => document.getElementById(id), app = $("app"), flip = theme(app);
@@ -21,27 +21,31 @@ function draw() {
   const done = d.hist.slice(0, -1), steps = done.map((h) => ({ n: name(h), k: 0 })).concat([{ n: name(d), k: 1 }]);
   if (d.ph === "idp") steps.push({ n: "Deliberation 1", k: 2 }); else if (d.ph === "dp") steps.push({ n: "Reaction " + d.turn, k: 2 }); else if (d.ph === "rp") steps.push({ n: "Deliberation " + (d.turn + 1), k: 2 });
   if (d.ph !== "cp") steps.push({ n: "Concluding", k: 2 });
-  const show = steps.slice(-7), part = Math.max(0, Math.min(1, 1 - (left() / d.len)));
+  const show = steps.slice(-Math.max(4, Math.min(7, Math.floor((innerWidth - 760) / 112))));   /* only as many as have room for their names */
   const next = d.ph === "idp" ? "Deliberation comes next" : d.ph === "dp" ? "Reaction comes next" : d.ph === "rp" ? "Deliberation or the end of the day comes next" : "The day is ending";
   $("turn").innerHTML = `<div><strong style="font-size:32px;line-height:1.2">${d.ph === "dp" || d.ph === "rp" ? "Turn " + d.turn + ", " + C.PHASE[d.ph].name : C.PHASE[d.ph].name}</strong><div class="mut" style="font-size:18px">Day ${d.day}. ${next}</div></div>
-<div style="flex:1;display:flex;gap:3px;min-width:0">${show.map((s) => `<div style="flex:1;min-width:0"><div style="height:10px;background:${s.k === 0 ? "var(--ed)" : s.k === 1 ? `linear-gradient(90deg,var(--act) ${part * 100}%,var(--b3) ${part * 100}%)` : "var(--b3)"}"></div><div style="font-size:14px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(${s.k === 1 ? "--ink" : "--mut"});font-weight:${s.k === 1 ? 700 : 400}">${esc(s.n)}</div></div>`).join("")}</div>
+<div style="flex:1;display:flex;gap:3px;min-width:0">${show.map((s) => `<div style="flex:1;min-width:0"><div style="height:10px;background:${s.k === 0 ? "var(--ed)" : "var(--b3)"}">${s.k === 1 ? '<div id="gone" style="height:100%;background:var(--act)"></div>' : ""}</div><div style="font-size:14px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(${s.k === 1 ? "--ink" : "--mut"});font-weight:${s.k === 1 ? 700 : 400}">${esc(s.n)}</div></div>`).join("")}</div>
 <div style="text-align:right"><strong class="num" id="clock" style="font-size:64px;line-height:1"></strong>${d.waiting ? '<div class="mut" style="font-weight:700">Not started</div>' : d.paused ? '<div class="amb" style="font-weight:700">Clock paused</div>' : ""}</div>`;
   tickClock();
 }
 const name = (h) => (h.ph === "dp" || h.ph === "rp" ? C.PHASE[h.ph].name + " " + h.turn : C.PHASE[h.ph].name);
 const left = () => (data.paused || data.waiting ? data.left : data.left - Math.round((Date.now() - gotAt) / 1000));
-function tickClock() { const c = $("clock"); if (c && data) { const l = left(); c.textContent = clock(l); c.className = "num " + (l < 0 ? "amb" : ""); } }
+function tickClock() { const c = $("clock"); if (c && data) { const l = left(); c.textContent = clock(l); c.className = "num " + (l < 0 ? "amb" : ""); $("gone").style.width = Math.max(0, Math.min(100, 100 - l / data.len * 100)) + "%"; } }
+let missed = 0, pulling = false;
 async function pull() {
+  if (pulling) return; pulling = true;
   const r = await call("GET", "/api/viewer");
-  if (r.status === 200) { const changed = !data || JSON.stringify(data.meter) !== JSON.stringify(r.json.meter) || data.v !== r.json.v; data = r.json; gotAt = Date.now(); skew = r.json.now - Date.now(); if (changed) draw(); else tickClock(); }
+  pulling = false; missed = r.status === 200 ? 0 : missed + 1; $("lost").hidden = missed < 2;   /* two missed answers: say that the numbers may be old */
+  if (r.status === 200) { const changed = !data || data.v !== r.json.v; data = r.json; gotAt = Date.now(); skew = r.json.now - Date.now(); if (changed) draw(); else tickClock(); }
 }
 (async () => {
-  const m = await me(); if (!m) { location.replace("/"); return; }
+  const m = await meForSure(() => { app.hidden = false; $("tapes").innerHTML = '<p class="mut" role="status" style="font-size:20px">Cannot reach the server. Trying again.</p>'; }); if (!m) { location.replace("/"); return; }
   if (m.role !== "viewer") $("ops").hidden = false;
   app.hidden = false;
   const tb = $("theme"), setT = () => { tb.innerHTML = ic(I.sun); tb.setAttribute("aria-label", themeLabel(app)); tb.title = themeLabel(app); };
   setT(); tb.addEventListener("click", () => { flip(); setT(); });
   $("out").addEventListener("click", () => signOut());
   await pull(); setInterval(pull, 3000); setInterval(tickClock, 1000);
+  addEventListener("resize", draw);
   setInterval(() => call("POST", "/api/status", { page: "viewer" }), 60000); call("POST", "/api/status", { page: "viewer" });
 })();

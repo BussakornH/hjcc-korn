@@ -28,6 +28,7 @@ $("form").addEventListener("submit", async (ev) => {
   $("p").value = ""; $("p").focus();
   if (r.status === 429) err.textContent = "Too many wrong tries. Wait " + Math.ceil((r.json.retry || 900) / 60) + " minutes, or ask an administrator.";
   else if (r.status === 0) err.textContent = "Cannot reach the server. Check the connection and try again.";
+  else if (r.status >= 500) err.textContent = "The server had a problem. Try again in a moment.";
   else err.textContent = u ? "That username and password do not match." : "That password does not match an administrator. Type your username too if you have one.";
 });
 

@@ -61,20 +61,24 @@
     Seoul: { s: "b", cap: 1 }, Incheon: { s: "b", port: 1 }, Kaesong: { s: "b" }, Gangneung: { s: "b", port: 1 }, Daejeon: { s: "b" }, Daegu: { s: "b" }, Gwangju: { s: "b" }, Busan: { s: "b", port: 1 }
   };
   /* TAKE: how close land units stand to take a city. HOLD: the ground a land unit takes around itself when it enters enemy ground. TRAIL: the ground it
-     takes on each side of its way there. A move longer than MARCH is transport and leaves no trail. CORE: the ground a city keeps until it is captured. */
-  const TAKE_KM = 15, HOLD_KM = 20, TRAIL_KM = 10, MARCH_KM = 200, CORE_KM = 8, SEA_KM = 50, BEACH_KM = 30, FALL_AT = 3, FALL_MAX = 10;
+     takes on each side of its way there. A move longer than MARCH is transport and leaves no trail. CORE: the ground a city keeps until it is captured.
+     SPOT: the ground a land unit keeps around itself while an enemy only passes by. */
+  const TAKE_KM = 15, HOLD_KM = 20, TRAIL_KM = 10, MARCH_KM = 200, CORE_KM = 8, SEA_KM = 50, BEACH_KM = 30, SPOT_KM = 8, FALL_AT = 3, FALL_MAX = 10;
   /* The land as a grid, row by row from the north west: s sea, n the land north of Korea, any other letter one of Korea's provinces (names in js/geo.js).
      Made by scripts/map.py. Ground is held, and supply is traced, cell by cell. */
   const LAND = { lon: 123, lat: 43.5, step: 0.05, cols: 160, rows: 208, cells: "1738n1a158n5a155n8a151n9a151n9a150n10a151n10a8n3s138n12a7n3s1n2s135n13a1n1s6n4s135n16a6n3s135n16a6n3s127n2a3n20a3n5s125n28a2n5s125n23a2s3a1n6s124n24a4s1a7s124n23a13s123n21a16s121n23a16s119n1b22a18s112n1b1n3b2n1b21a19s101n17b22a20s102n14b23a21s102n15b21a22s102n16b20a22s77n2c24n15b19a23s74n1c1n5c22n15b17a25s74n7c24n14b15a26s72n9c1b24n14b14a26s72n9c2b23n15b12a27s71n7c6b22n15b12a27s71n7c8b1n1b17n15b13a27s70n10c12b5n3b4n15b15a26s70n10c39b17a24s68n13c39b16a24s67n15c39b14a25s66n17c37b15a25s66n17c37b14a26s64n20c3b3c30b14a26s63n27c30b14a26s62n28c30b14a26s61n27c32b15a25s60n28c31b16a25s55n1c1n31c31b16a25s53n35c31b12a29s53n34c33b8a32s51n34c35b7a33s49n35c37b3a36s45n5d32c39b3a36s43n9d29c42b37s40n12d28c42b38s41n11d28c41b39s37n15d27c40b41s35n17d26c39b43s34n19d25c3e33b46s32n22d23c5e30b48s30n26d1c1d18c6e31b47s30n30d14c9e28b49s28n32d13c10e26b51s27n32d12c11e25b53s27n32d11c11e18b4s1b56s26n1s31d2c1d5c15e17b62s25n1s40d16e16b62s24n1s1d1s39d16e14b64s13n1s2n1s6n1s1d3s32d1e2d12e17b1s1b66s12n10s1n7s28d17e16b69s5n26s4d1s21d18e15b70s4n29s2d1s17d21e16b103s1d3s1d3s11d22e17b106s1d3s2d1s4d1s25e17b106s1d4s1d1s2d2s26e16b117s28e15b117s28e16b117s27e7b1g1b4g120s26e8b7g1s1b117s30e3b6g120s32e2b6g119s35e8g117s25e5f4e13g70s1n41s14e2f11e6f2e16g109s13e4f11e7f17g106s16e3f1e2f5e2f1e7f18g105s17e8f1e11f19g104s11e24f22g103s10e25f24g101s9e25f26g101s8e25f29g97s2e31f31g96s31f33g93s34f34g88s2e2s34f34g92s34f35g89s37f34g89s38f34g87s41f33g86s41f33g86s40f3g3h29g84s36f12h28g82s37f1h1f13h27g87s1f4s25f19h24g89s27f20h25g79s1h7s13f2s12f23h24g78s1h6s14f3s11f24h24g86s2f2s7f4s10f1s24h25g88s2f2s3f5s2f1s3f5s23h27g89s3f1s1f10s1f1s2h1s24h28g86s3f19s24h29g106s1h1s23h30g107s25h28g111s24h26g108s26h26g34s2o70s3h1s24h27g33s2o70s1h3s24h28g108s24h29g108s22h31g103s1h1s24h31g96s1h8s1h1s22h4g2i2g2i22g106s21h1i3g8i21g107s19h15i18g2o107s17h21i2g2o1g5o2g3o101s3j4s13h22i17o99s8j2s11h22i18o100s8j1s2h6j1h23i19o96s2j2s18j23i19o95s24j17i2o3i20o94s25j13i28o95s22j15i28o97s20j12i31o97s20j11i31o98s1j2s18j9i32o99s1j2s18j10i31o98s1j2s18j10i31o98s1j2s20j7i32o101s21j7i30o102s20j7i31o103s19j9i29o103s21j9i27o102s22j8i28o104s6j3l11j8i28o105s4j5l1j4l5j1s6i29o105s2j13l3j1l1j2l1i1l1s30o2s2o99s27l33o100s27l33o99s27l1p33o99s25l7p28o100s24l9p27o101s22l11p26o100s23l11p17o4p4o100s23l15p2o2p7o1p1o9p104s19l23p1o13p101s22l37p100s7l1m16l34p101s2m5l3m2l1m12l34p101s2m4l7m11l35p101s3m2l8m2l2m3l3m1l34p101s25m33p101s26m33p102s26m31p101s2m1s26m18p2s9p98s1m1s3m3s26m14p2s1p3s1p3s3p101s1m4s28m4p1s9p6s1p110s28m3p3s8p4s1p112s1m1s27m2s2p2s3p3s1p4s2p106s2m4s1m1s24m2s1m1s2p1s2p6s8p107s1m4s21m3s4m1s3p1s1p7s1p1s1p1s2p104s2m2s1m4s21m3s4m2s4p8s1p1s2p105s1m3s2m2s1m1s16m1s1m1s1m3s2m1s1m2s1p1s2p11s1p95s1m10s1m5s17m3s4m2s2m2s1m32s2n96s14m3s7m4s2m30s3n91s2m3s15m3s5m5s1m32s3n95s3m2s6m1s4m2s1m1s5m5s1m31s3n94s4m2s6m1s3m3s2m2s1m2s1m36s2n94s5m3s3m3s1m48s3n31s1n62s3m5s2m1s2m2s2m47s2n102s2m1s2m51s2n30s2n124s3n31s2n124s2n32s2n70s2m5s1m46s2n32s2n124s1n33s2n158s2n158s2n158s2n154s3n2s1n151s9n133s2n14s11n133s3n13s11n134s1n14s11n148s12n143s2n3s12n142s18n71s7q59s2n4s17n67s12q57s3n2s19n65s13q58s24n64s14q50s1n1s1n5s24n63s14q52s2n1s4n1s23n63s11q48s1n5s2n1s29n65s1q62s1n3s28n133s27n135s8n5s12n".replace(/(\d+)([a-z])/g, (m, n, c) => c.repeat(+n)) };
 
   const err = (code) => Object.assign(new Error(code), { status: 400, error: code });
-  const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
-  const int = (v, lo, hi) => { const n = Math.round(Number(v)); if (!isFinite(n) || n < lo || n > hi) throw err("number"); return n; };
+  /* what a request sends can be anything: a list or an object where a word or a number belongs counts as nothing at all */
+  const flat = (v) => (v !== null && typeof v === "object" ? undefined : v);
+  const own = (o, k) => o != null && flat(k) !== undefined && Object.prototype.hasOwnProperty.call(o, k);
+  const int = (v, lo, hi) => { const n = Math.round(Number(flat(v))); if (!isFinite(n) || n < lo || n > hi) throw err("number"); return n; };
   /* typed text: control characters, invisible ones and text-direction overrides are dropped, so nothing reads backwards or looks empty */
-  const text = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "").trim().slice(0, max);
+  const word = (v) => { v = flat(v); return v == null ? "" : String(v); };
+  const text = (v, max) => word(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "").trim().slice(0, max);
   const sideOf = (v) => { if (v !== "r" && v !== "b") throw err("side"); return v; };
   const coord = (lon, lat) => {
-    lon = Number(lon); lat = Number(lat);
+    lon = Number(flat(lon)); lat = Number(flat(lat));
     if (!isFinite(lon) || !isFinite(lat) || lon < MAP.lon0 || lon > MAP.lon1 || lat < MAP.lat0 || lat > MAP.lat1) throw err("place");
     return [Math.round(lon * 1000) / 1000, Math.round(lat * 1000) / 1000];
   };
@@ -177,10 +181,10 @@
     Object.keys(CITY).forEach((n) => around(cityAt(n), CORE_KM, (i) => keep[d.held[n]].add(i)));
     moves.forEach(({ s, at, from }) => {
       const me = NUM[s], foes = standing(d, other(s), isLand).map((u) => [u.lon, u.lat]);
-      const theirs = (p) => { const i = ashore(p, 8, isKorea); return i >= 0 && was[i] !== me; };
-      const take = (p, r) => around(p, r, (i, k) => { if (g[i] && g[i] !== me && !keep[other(s)].has(i) && !foes.some((f) => km(f, mid(i)) < k)) g[i] = me; });
+      const theirs = (p) => { const i = ashore(p, 8, isKorea); return i >= 0 && was[i] !== me; }, spots = new Set(); if (from) foes.forEach((f) => around(f, SPOT_KM, (i) => spots.add(i)));
+      const take = (p, r, by) => around(p, r, (i, k) => { if (g[i] && g[i] !== me && !keep[other(s)].has(i) && !(by && spots.has(i)) && !foes.some((f) => km(f, mid(i)) < k)) g[i] = me; });
       const far = from ? km(from, at) : Infinity;
-      if (far <= MARCH_KM && ashore(from, 8, (i) => LAND.cells[i] !== "s") >= 0) for (let k = 3; k < far; k += 3) { const p = [from[0] + (at[0] - from[0]) * k / far, from[1] + (at[1] - from[1]) * k / far]; if (theirs(p)) take(p, TRAIL_KM); }
+      if (far <= MARCH_KM && ashore(from, 8, (i) => LAND.cells[i] !== "s") >= 0) for (let k = 3; k < far; k += 3) { const p = [from[0] + (at[0] - from[0]) * k / far, from[1] + (at[1] - from[1]) * k / far]; if (theirs(p)) take(p, TRAIL_KM, true); }
       if (theirs(at)) take(at, HOLD_KM);
     });
     d.ground = pack(g);
@@ -334,7 +338,7 @@
 
   const OPS = {
     "phase.next"(d, a, ctx) {
-      const to = String(a.to || ""), ok = nextSteps(d).some((n) => n.to === to);
+      const to = word(a.to), ok = nextSteps(d).some((n) => n.to === to);
       if (!ok) throw err("phase");
       const last = d.hist[d.hist.length - 1];
       if (!d.waiting && ctx.now - last.at < PHASE_GAP && (d.hist.length > 1 || d.waiting === false)) throw err("too-soon");
@@ -410,7 +414,7 @@
     },
     /* the attack and strength of a type, for both sides. Units already out keep their share of the new strength */
     "power.set"(d, a, ctx) {
-      const k = String(a.k || ""); if (!own(KIND, k)) throw err("kind");
+      const k = word(a.k); if (!own(KIND, k)) throw err("kind");
       const was = power(d, k), now = [int(a.atk, 0, POWER_MAX), int(a.hp, 1, POWER_MAX)];
       if (now[0] === POWER[k][0] && now[1] === POWER[k][1]) delete d.power[k]; else d.power[k] = now;
       d.units.forEach((u) => { if (u.k === k) rescale(d, u, was.hp); });
@@ -423,12 +427,12 @@
       return { s, x: SIDES[s].name + " spent " + n + " tokens on research" };
     },
     raise(d, a, ctx) {
-      const s = sideOf(a.s), mode = String(a.mode || "buy");
+      const s = sideOf(a.s), mode = word(a.mode) || "buy";
       if (!MODES.includes(mode)) throw err("mode");
       /* one type at a time, or several lines at once: a conscription mixes types */
       const lines = (Array.isArray(a.items) ? a.items.slice(0, 40) : [a]).map((l) => {
         l = l && typeof l === "object" ? l : {};
-        const k = String(l.k || ""); if (!own(KIND, k)) throw err("kind");
+        const k = word(l.k); if (!own(KIND, k)) throw err("kind");
         return { k, name: text(l.name, NAME_MAX), count: int(l.count == null ? 1 : l.count, 1, RAISE_MAX) };
       });
       if (!lines.length) throw err("empty");
@@ -514,7 +518,7 @@
       return { s: i.s, x: i.t === "take" ? i.city + " not captured, by the chair's decision" : SIDES[i.s].name + ": units near " + i.place + (i.t === "cut" ? " not counted as cut off" : " did not surrender") + ", by the chair's decision" };
     },
     "city.set"(d, a, ctx) {
-      const s = sideOf(a.s), name = String(a.city || ""); if (!own(CITY, name)) throw err("city");
+      const s = sideOf(a.s), name = word(a.city); if (!own(CITY, name)) throw err("city");
       if (d.held[name] === s) throw err("held");
       d.held[name] = s; delete d.siege[name]; cityGround(d, name);
       return { s, x: name + " handed over to the " + SIDES[s].name + " by a chair" };

@@ -23,11 +23,11 @@ function control(ctx, s) {
 function reason(ctx) {
   const u = ctx.u;
   return `<div id="whyL" style="font-weight:700">Why it changes <span class="mut" style="font-weight:400">(optional, only the chairs see it)</span></div><div class="chips" role="group" aria-labelledby="whyL">${WHY.map((w) => `<button type="button" class="bt sm pickb" data-act="pol.why" data-w="${w}" aria-pressed="${u.why === w}">${w}</button>`).join("")}</div>
-<input class="in" id="polN" aria-label="Details of the change" placeholder="Details, for example: Seoul falls" data-k="note" maxlength="160" value="${esc(u.note || "")}">`;
+<input class="in" id="polN" aria-label="Details of the change" placeholder="Details, for example: Seoul falls" form="polForm" data-k="note" maxlength="160" value="${esc(u.note || "")}">`;
 }
 function foot(ctx) {
   const ms = moved(ctx), d = ctx.doc;
-  return `<p style="margin-right:auto">${ms.length ? ms.map((s) => `<span class="${cls(s)}">${esc(C.SIDES[s].name)}</span> <span class="num">${d.meter[s]}% to <strong>${target(ctx, s)}%</strong></span>`).join(", ") : `<span class="mut">Move a slider or press a number first.</span>`}</p>${ms.length ? `<button type="button" class="bt" data-act="pol.clear">Clear</button>` : ""}<button type="button" class="bt ${ms.length ? "go" : ""}" aria-disabled="${!ms.length}" data-act="pol.save">${ms.length === 2 ? "Change both meters" : "Change the meter"}</button>`;
+  return `<p style="margin-right:auto">${ms.length ? ms.map((s) => `<span class="${cls(s)}">${esc(C.SIDES[s].name)}</span> <span class="num">${d.meter[s]}% to <strong>${target(ctx, s)}%</strong></span>`).join(", ") : `<span class="mut">Move a slider or press a number first.</span>`}</p>${ms.length ? `<button type="button" class="bt" data-act="pol.clear">Clear</button>` : ""}<button type="submit" form="polForm" class="bt ${ms.length ? "go" : ""}" aria-disabled="${!ms.length}" data-act="pol.save">${ms.length === 2 ? "Change both meters" : "Change the meter"}</button>`;
 }
 function past(ctx) {
   const xs = ctx.doc.log.filter((l) => /political meter/i.test(l.x) && !l.un && !/^Undid/.test(l.x)).slice(0, 60);
@@ -38,7 +38,7 @@ export default {
   mount(el, ctx) {
     sliding = false;
     el.innerHTML = `<div style="flex:1;min-height:0;display:flex"><main class="pol"><div class="hd"><h1>Political meter</h1><p class="mut" style="margin-right:auto">The viewer screen follows within 3 seconds.</p><a class="bt sm" href="/viewer.html" target="_blank" rel="noopener">Open the viewer screen</a></div>
-<div class="sc"><div class="polw"><div class="pair">${SIDES.map((s) => `<section aria-label="${esc(C.SIDES[s].name)}"><div class="plev" id="pL_${s}"></div><div class="pctl" id="pC_${s}"></div></section>`).join("")}</div><div id="pW" class="pwhy"></div></div></div><div class="ft" id="pF" style="align-items:center"></div></main><section class="pan r" id="pP" style="width:312px" aria-label="Past changes"></section></div>`;
+<div class="sc"><div class="polw"><div class="pair">${SIDES.map((s) => `<section aria-label="${esc(C.SIDES[s].name)}"><div class="plev" id="pL_${s}"></div><div class="pctl" id="pC_${s}"></div></section>`).join("")}</div><div id="pW" class="pwhy"></div></div></div><div class="ft" id="pF" style="align-items:center"></div></main><section class="pan r" id="pP" style="width:312px" aria-label="Past changes"></section></div><form id="polForm" autocomplete="off"></form>`;
     /* while a slider moves, everything but the slider itself follows */
     el.firstElementChild.addEventListener("input", (e) => { const s = e.target.dataset.slide; if (!s) return; sliding = true; plan(ctx, s, +e.target.value); e.target.setAttribute("aria-valuetext", e.target.value + "%"); this.update(ctx); });
   },
