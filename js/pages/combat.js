@@ -40,24 +40,17 @@ function estimate(ctx, b) {
 function record(ctx, b) {
   const row = (q) => { const old = q.e == null, out = old ? q.x : !q.e; return `<tr><th scope="row" style="font-weight:400"><span style="display:flex;align-items:center;gap:10px">${sym(q.s, q.k, 22)}<span class="wrap">${esc(q.name || C.KIND[q.k].name)}</span></span></th><td class="mut">${q.s === b.att ? "Attacking" : "Defending"}</td><td class="n">${old ? "" : q.h == null ? "" : q.h}</td><td class="n"><b>${old ? "" : q.e}</b></td><td style="width:26%">${out ? `<strong class="amb">Destroyed</strong>` : old ? "Survived" : hpBar(q.s, q.e / (q.f || 1) * 100)}</td></tr>`; };
   const us = b.u.map((q) => (q.k ? q : Object.assign({}, live(ctx, q), q))).filter((q) => q.k).sort((x, y) => (x.s === b.att ? 0 : 1) - (y.s === b.att ? 0 : 1));
-  return `<table class="tbl"><thead><tr><th scope="col" style="width:34%">Unit</th><th scope="col">Role</th><th scope="col" class="n">Before</th><th scope="col" class="n">After</th><th scope="col">Left</th></tr></thead><tbody>${us.map(row).join("")}</tbody></table>${(b.r || []).length ? `<div class="pad"><h3 style="font-size:14px;margin-bottom:6px">Rounds</h3>${b.r.map((r, i) => `<p class="num">Round ${i + 1}: attackers dealt ${r.hit}, defenders struck back for ${r.back}</p>`).join("")}</div>` : ""}<div class="pad"><h3 style="font-size:14px;margin-bottom:6px">Announcement</h3><p class="wrap">${b.note ? esc(b.note) : `<span class="mut">None was written.</span>`}</p></div>`;
+  return `<table class="tbl"><thead><tr><th scope="col" style="width:34%">Unit</th><th scope="col">Role</th><th scope="col" class="n">Before</th><th scope="col" class="n">After</th><th scope="col">Left</th></tr></thead><tbody>${us.map(row).join("")}</tbody></table>${(b.r || []).length ? `<div class="pad"><h3 style="font-size:14px;margin-bottom:6px">Rounds</h3>${b.r.map((r, i) => `<p class="num">Round ${i + 1}: attackers dealt ${r.hit}, defenders struck back for ${r.back}</p>`).join("")}</div>` : ""}${b.note ? `<div class="pad"><h3 style="font-size:14px;margin-bottom:6px">Announcement</h3><p class="wrap">${esc(b.note)}</p></div>` : ""}`;
 }
 function mid(ctx, b) {
   if (!b) return `<div class="empty" style="padding:40px 56px"><p style="margin-bottom:14px">No battles yet. Pick who fights from the two sides’ lists, or start one from a unit on the map.</p><div style="display:flex;gap:8px"><a class="bt go" href="#forces?both">Pick from both sides</a><a class="bt" href="#map">Go to the map</a></div></div>`;
   return `<div class="sc">${b.open ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--ln)">${column(ctx, b, b.att)}${column(ctx, b, C.other(b.att))}</div>${estimate(ctx, b)}` : record(ctx, b)}</div>`;
 }
-/* the bar above the lists: which battle, and what the chair can set in it */
+/* the bar above the lists: which battle, what the chair can set in it, and closing it (the main button once one side has nobody left) */
 function bar(ctx, b) {
   if (!b) return "";
-  const guns = b.open && b.u.some((q) => (live(ctx, q) || {}).k === "artillery");
-  return `${picker(ctx, b)}${b.open ? `<button type="button" class="bt" data-act="cbt.swap">Swap sides</button>` : `<span class="mut">Closed at ${hhmm(b.done)}</span>`}${guns ? `<label style="display:flex;gap:10px;align-items:center;margin-left:8px"><input type="checkbox" id="far" style="width:18px;height:18px;margin:0;accent-color:var(--ink)" data-change="cbt.far"${(b.o || {}).far ? " checked" : ""}><span>Artillery is out of reach: it hits and takes no damage</span></label>` : ""}`;
-}
-/* the end of a battle: what is read out, and closing it */
-function foot(ctx, b) {
-  if (!b || !b.open) return "";
-  const over = (b.r || []).length > 0 && !C.fight(ctx.doc, b);
-  return `<div style="flex:1;min-width:0"><label for="note" style="display:block;font-weight:700;margin-bottom:6px">Announcement for the Reaction phase</label><textarea rows="2" class="in" style="resize:none;min-height:56px" data-k="note" id="note" maxlength="2000" placeholder="What both sides hear when the result is read out">${esc(ctx.u.note != null && ctx.u.noteFor === b.id ? ctx.u.note : b.note)}</textarea></div>
-<div style="flex:none;width:232px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px"><p class="hint">Takes destroyed units off the map.</p><button type="button" class="bt ${over ? "go" : ""}" style="min-height:56px" data-act="cbt.close">Close this battle</button></div>`;
+  const over = b.open && (b.r || []).length > 0 && !C.fight(ctx.doc, b), guns = b.open && b.u.some((q) => (live(ctx, q) || {}).k === "artillery");
+  return `${picker(ctx, b)}${b.open ? `<button type="button" class="bt" data-act="cbt.swap">Swap sides</button>` : `<span class="mut">Closed at ${hhmm(b.done)}</span>`}${guns ? `<label style="display:flex;gap:10px;align-items:center;margin-left:8px"><input type="checkbox" id="far" style="width:18px;height:18px;margin:0;accent-color:var(--ink)" data-change="cbt.far"${(b.o || {}).far ? " checked" : ""}><span>Artillery is out of reach: it hits and takes no damage</span></label>` : ""}${b.open ? `<button type="button" class="bt ${over ? "go" : ""}" style="margin-left:auto" data-act="cbt.close" title="Takes destroyed units off the map">Close this battle</button>` : ""}`;
 }
 /* which battle the page shows: only a choice when there is more than one */
 const picker = (ctx, b) => (ctx.doc.battles.length < 2 ? "" : `<select class="in" id="cbtP" aria-label="Battle to show" data-change="cbt.pick">${ctx.doc.battles.map((x) => `<option value="${esc(x.id)}"${x.id === b.id ? " selected" : ""}>Battle ${C.battleNo(ctx.doc, x)}, turn ${x.turn}, ${x.open ? "open" : "closed"}</option>`).join("")}</select>`);
@@ -65,16 +58,15 @@ export default {
   title: "Combat",
   mount(el, ctx) {
     const q = location.hash.split("?")[1]; if (q) ctx.u.cur = q;
-    el.innerHTML = `<main style="flex:1;min-width:0;min-height:0;display:flex;flex-direction:column"><h1 class="vh">Combat</h1><div class="cbar" id="cP"></div><div id="cM" style="flex:1;min-height:0;display:flex;flex-direction:column"></div><div class="ft" id="cF" style="gap:16px"></div></main>`;
+    el.innerHTML = `<main style="flex:1;min-width:0;min-height:0;display:flex;flex-direction:column"><h1 class="vh">Combat</h1><div class="cbar" id="cP"></div><div id="cM" style="flex:1;min-height:0;display:flex;flex-direction:column"></div></main>`;
   },
   update(ctx) {
     const b = battle(ctx), $ = (id) => document.getElementById(id);
-    $("cP").hidden = !b; $("cF").hidden = !b || !b.open;
-    fill($("cP"), bar(ctx, b)); fill($("cM"), mid(ctx, b)); fill($("cF"), foot(ctx, b));
+    $("cP").hidden = !b;
+    fill($("cP"), bar(ctx, b)); fill($("cM"), mid(ctx, b));
   },
-  noteFor: (ctx) => { const b = battle(ctx); return b ? b.id : null; },
   change: {
-    "cbt.pick": (f, ctx) => { Object.assign(ctx.u, { cur: f.value, note: null, all: null }); ctx.redraw(); },
+    "cbt.pick": (f, ctx) => { Object.assign(ctx.u, { cur: f.value, all: null }); ctx.redraw(); },
     "cbt.far": (f, ctx) => ctx.act({ op: "battle.set", id: battle(ctx).id, o: { far: f.checked } })
   },
   click: {
@@ -88,12 +80,6 @@ export default {
       const now = battle(ctx), left = (s) => now.u.some((q) => { const v = live(ctx, q); return v && v.s === s && !q.x; });
       toast("Round " + b.dataset.n + " applied." + (!left(now.att) || !left(C.other(now.att)) ? " One side has nobody left." : ""));
     },
-    "cbt.close": async (b, ctx) => {
-      const x = battle(ctx);
-      const note = ctx.u.noteFor === x.id && ctx.u.note != null ? ctx.u.note : x.note;
-      if (note !== x.note) await ctx.act({ op: "battle.set", id: x.id, note });
-      const r = await ctx.act({ op: "battle.close", id: x.id });
-      if (r.ok) { ctx.u.note = null; toast("Battle closed. If it moved the meters, change them on the Political page."); }
-    }
+    "cbt.close": async (b, ctx) => { const r = await ctx.act({ op: "battle.close", id: battle(ctx).id }); if (r.ok) toast("Battle closed. If it moved the meters, change them on the Political page."); }
   }
 };

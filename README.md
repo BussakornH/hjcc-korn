@@ -49,7 +49,7 @@ What the rules say, and where the draft is silent:
   - One round (`fight`): the attackers' attack is added up, times their morale, and comes off the defenders' strength, first unit listed first. The defenders strike back with their own morale; one destroyed in that round strikes back at half. Morale is the side's political meter.
   - A unit at 75% of its strength or less attacks at 80%, at 50% or less at 60%, at 25% or less at 20%, and under 10% not at all.
   - Battles go by number, in the order they were opened (`battleNo` in `core.js`). They have no place name. Combat only shows a list to pick from when there is more than one.
-  - The page only estimates. Nothing changes until a chair presses Apply this round, and a chair can destroy or spare any unit by hand. Closing the battle takes destroyed units off the map. No winner is recorded and the meters stay as they are.
+  - The page only estimates. Nothing changes until a chair presses Apply this round, and a chair can destroy or spare any unit by hand. Closing the battle takes destroyed units off the map. No winner and no announcement are recorded, and the meters stay as they are.
   - Destroyed units are listed at the bottom of Forces, where Bring back returns one at a tenth of its strength, to be placed again.
 - Political meter: starts at 80%. Chairs change it on the Political page, one side or both in one step, with a reason that only they see. The viewer screen asks for the meters every 3 seconds and draws the same gauges (`gauge` in `js/parts.js`). Taking a city and a surrender move the meters too, once a chair confirms them. Below 15% a red banner warns that the government may collapse.
 - Starting forces and characters are not in the draft: nothing is placed until the chairs set it up.

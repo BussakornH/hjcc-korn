@@ -106,12 +106,12 @@ test("a battle takes lost units off the map when it closes, and leaves the meter
   bad(d, { op: "battle.set", id: b.id, add: spare }, "unplaced");
   d = run(d, { op: "battle.set", id: b.id, lose: { id: s, x: 1 } });
   bad(d, { op: "battle.set", id: b.id, lose: { id: s, x: 2 } }, "number");
-  d = run(d, { op: "battle.set", id: b.id, note: "Seoul has fallen" });
+  d = run(d, { op: "battle.set", id: b.id, o: { far: 1 } });
   assert.equal(d.undo.filter((x) => x.op === "battle.set").length, 1, "edits fold into one undo step");
   d = run(d, { op: "battle.close", id: b.id });
   assert.equal(d.units.some((u) => u.id === s), false); assert.equal(d.units.length, 2);
   assert.deepEqual(d.meter, { r: 80, b: 80 });
-  assert.match(d.log[0].x, /^Battle 1 closed\. Lost 0 .* and 1 .*Capital Division.*Seoul has fallen$/);
+  assert.match(d.log[0].x, /^Battle 1 closed\. Lost 0 .* and 1 .*Capital Division\)$/);
   assert.equal(d.battles[0].u.find((q) => q.id === s).name, "Capital Division", "the record keeps the name");
   d = run(d, { op: "undo" });
   assert.equal(d.units.find((u) => u.id === s).name, "Capital Division"); assert.equal(d.battles[0].open, true);
@@ -125,7 +125,7 @@ test("battles go by number, in the order they were opened, and carry no place", 
   d = run(d, { op: "battle.round", id: one.id, n: 1 }); assert.match(d.log[0].x, /^Battle 1, round 1: /);
   d = run(d, { op: "battle.close", id: one.id }); assert.match(d.log[0].x, /^Battle 1 closed after 1 round\./);
   assert.equal(C.battleNo(d, d.battles[0]), 2, "closing one does not renumber the other");
-  const old = JSON.parse(JSON.stringify(d)); old.battles[0].place = "Seoul"; assert.ok(C.valid(old), "battles saved with a place still load");
+  const old = JSON.parse(JSON.stringify(d)); Object.assign(old.battles[0], { place: "Seoul", note: "Seoul has fallen" }); assert.ok(C.valid(old), "battles saved with a place or an announcement still load");
 });
 test("only administrators override, reset or restore", () => {
   const d = C.initial(0);
