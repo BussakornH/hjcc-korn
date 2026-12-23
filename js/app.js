@@ -1,6 +1,6 @@
 /* The operator console: top bar, page rail, keeping in step with the server, and the actions every page shares. */
 import { call, me, signOut } from "./api.js";
-import { esc, ic, I, flag, clock, theme, themeLabel, toast, fill, errText, cls } from "./ui.js";
+import { esc, ic, I, flag, clock, theme, themeLabel, toast, fill, errText, cls, plural } from "./ui.js";
 import mapPage from "./pages/map.js";
 import forcesPage from "./pages/forces.js";
 import combatPage from "./pages/combat.js";
@@ -44,12 +44,12 @@ async function pull() {
 /* ---------- top bar ---------- */
 function drawTop() {
   const d = ctx.doc, S = C.SIDES, steps = C.nextSteps(d), last = C.lastUndo(d);
-  const side = (s) => `<button type="button" class="topbtn" data-act="top.meter" data-s="${s}" style="padding:0 18px;gap:12px" aria-label="${S[s].name} political meter ${d.meter[s]} percent, ${d.tok[s]} tokens left. Change the meter">${flag(s)}<div class="mw" style="width:172px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.3"><span class="sname"><span class="nl">${S[s].name}</span><span class="ns">${s === "r" ? "Pact" : "UN JTF"}</span></span><strong class="num ${cls(s)}" style="font-size:18px">${d.meter[s]}%</strong></div><div class="bar" style="margin:3px 0 4px;height:6px"><i style="width:${d.meter[s]}%;background:var(--${s === "r" ? "red" : "blu"})"></i><u></u></div></div><div style="line-height:1.3"><strong class="num" style="font-size:18px">${d.tok[s]}</strong><div class="meta">tokens left</div></div></button>`;
+  const side = (s) => `<button type="button" class="topbtn" data-act="top.meter" data-s="${s}" style="padding:0 18px;gap:12px" aria-label="${S[s].name} political meter ${d.meter[s]}%, ${d.tok[s]} tokens left. Change the meter">${flag(s)}<div class="mw" style="width:172px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.3"><span class="sname"><span class="nl">${S[s].name}</span><span class="ns">${s === "r" ? "Pact" : "UN JTF"}</span></span><strong class="num ${cls(s)}" style="font-size:18px">${d.meter[s]}%</strong></div><div class="bar" style="margin:3px 0 4px;height:6px"><i style="width:${d.meter[s]}%;background:var(--${s === "r" ? "red" : "blu"})"></i><u></u></div></div><div style="line-height:1.3"><strong class="num" style="font-size:18px">${d.tok[s]}</strong><div class="meta">tokens left</div></div></button>`;
   fill($("top"), `<a class="logo" href="#map"><img class="on-d" src="/brand/lockup-dark.svg" alt="SENTINEL, back to the map"><img class="on-l" src="/brand/lockup-light.svg" alt="SENTINEL, back to the map"></a>
 ${side("r")}${side("b")}
 <div style="flex:1;justify-content:flex-end;gap:16px;padding-right:12px">
 <div style="text-align:right;line-height:1.3"><strong>${esc(C.phaseName(d))}</strong><div class="meta">Day ${d.day}${d.turn ? ", turn " + d.turn : ""}</div></div>
-<button type="button" class="topbtn" data-act="top.clock" aria-label="Phase clock. Pause or change the time" style="padding:0 6px"><strong class="num" id="clock" style="font-size:30px;line-height:1"></strong></button>
+<button type="button" class="topbtn" data-act="top.clock" style="padding:0 6px"><span class="vh">Phase clock, </span><strong class="num" id="clock" style="font-size:30px;line-height:1"></strong><span class="vh">. Pause or change the time</span></button>
 ${steps.map((s, i) => `<button type="button" class="bt ${i ? "" : "go"}" data-act="top.next" data-to="${s.to}">${esc(s.label)}</button>`).join("")}
 </div>
 <div style="padding:0 12px;gap:4px">${last ? `<button type="button" class="bt sq" data-act="top.undo" title="${esc("Undo: " + last.x)}" aria-label="${esc("Undo: " + last.x)}" style="border-color:transparent">${ic('<path d="M4 7h8.5a4.5 4.5 0 0 1 0 9H8M7.5 3.5 4 7l3.5 3.5"/>')}</button>` : ""}<button type="button" class="bt sq" data-act="top.theme" aria-label="${themeLabel(root)}" title="${themeLabel(root)}" style="border-color:transparent">${ic(I.sun)}</button><a class="bt sq" href="/viewer.html" aria-label="Open the viewer screen" title="Open the viewer screen" style="border-color:transparent">${ic('<path d="M2.5 4h15v10h-15zM7 17.5h6M10 14v3.5"/>')}</a><button type="button" class="bt sq" data-act="top.out" aria-label="Sign out" title="Sign out" style="border-color:transparent">${ic(I.out)}</button></div>`);
@@ -62,9 +62,9 @@ function tick() {
   c.parentElement.title = ctx.doc.waiting ? "Not started" : ctx.doc.paused ? "Clock paused" : l < 0 ? "Over time" : "Time left in this phase";
 }
 function drawRail() {
-  const d = ctx.doc, open = d.battles.filter((b) => b.open).length, waiting = d.units.filter((u) => u.lon == null).length;
+  const d = ctx.doc, open = d.battles.filter((b) => b.open).length, waiting = d.units.filter((u) => u.lon == null).length, ask = d.check.length;
   fill($("rail"), NAV.filter((n) => n[0] !== "admin" || ctx.admin()).map(([k, t, i]) => {
-    const badge = k === "combat" && open ? `<b>${open}</b>` : k === "map" && waiting ? `<b>${waiting}</b>` : "";
+    const badge = k === "combat" && open ? `<b>${open}</b>` : k === "map" && ask ? `<b title="Decisions waiting">${ask}<span class="vh"> decisions waiting</span></b>` : k === "map" && waiting ? `<b title="Units to place">${waiting}<span class="vh"> units to place</span></b>` : "";
     return `<a href="#${k}"${ctx.name === k ? ' aria-current="page"' : ""}>${ic(I[i])}${t}${badge}</a>`;
   }).join(""));
 }
@@ -113,9 +113,13 @@ ${d.waiting ? `<p class="hint" style="margin-top:10px">The clock starts when you
   },
   async next(b) {
     const to = b.dataset.to, label = b.textContent;
-    if (to === "dp" && ctx.doc.ph === "rp") { const open = ctx.doc.battles.filter((x) => x.open).length; if (open && !confirm(open + " battle" + (open > 1 ? "s are" : " is") + " still open. " + label + " anyway?")) return; }
+    if (ctx.doc.ph === "rp") {
+      const open = to === "dp" ? ctx.doc.battles.filter((x) => x.open).length : 0, ask = ctx.doc.check.length, are = (n, one) => n + " " + one + (n > 1 ? "s are" : " is");
+      const left = [open ? are(open, "battle") + " still open." : "", ask ? are(ask, "decision") + " still waiting on the Map page." : ""].filter(Boolean).join(" ");
+      if (left && !confirm(left + " " + label + " anyway?")) return;
+    }
     const r = await ctx.act({ op: "phase.next", to });
-    if (r.ok) toast(label.replace(/^Start /, "") + " started" + ((to === "dp" && ctx.doc.turn > 1) || to === "day" ? ". Tokens refilled." : "."));
+    if (r.ok) toast(label.replace(/^Start /, "") + " started" + ((to === "dp" && ctx.doc.turn > 1) || to === "day" ? ". Tokens refilled." : to === "rp" && ctx.doc.check.length ? ". " + plural(ctx.doc.check.length, "decision") + " waiting on the Map page." : "."));
   },
   async undo(b) { const x = C.lastUndo(ctx.doc); if (!x) return; const r = await ctx.act({ op: "undo", k: x.k }); if (r.ok) toast("Undid: " + x.x); },
   theme() { flip(); drawTop(); if (ctx.page && ctx.page.theme) ctx.page.theme(ctx); },

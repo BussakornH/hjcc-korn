@@ -1,13 +1,19 @@
-/* Pieces more than one page draws: the day's timeline, unit lines, the +/- stepper. */
+/* Pieces more than one page draws: the day's timeline, unit lines, strength bars, the +/- stepper. */
 import { esc, sym, hhmm, num } from "./ui.js";
 const C = window.Core;
 
 export const unitName = (u) => C.KIND[u.k].name;
 /* where a unit is, in words */
 export const spot = (u) => (u.lon == null ? "Not on the map yet" : C.where(u.lon, u.lat));
-export const strength = (u) => num(C.KIND[u.k].per) + " " + C.KIND[u.k].what;
+/* what is left of a unit, in men or machines: "720 of 1,000 troops" */
+export const troops = (d, u) => { const K = C.KIND[u.k], p = C.percent(d, u); return (p >= 100 ? "" : K.per >= 20 ? num(Math.max(1, Math.round(K.per * p / 100))) + " of " : "What is left of ") + num(K.per) + " " + K.what; };
+export const strength = (d, u) => C.hpOf(d, u) + " of " + C.power(d, u.k).hp;
+/* how much of its strength is left, in the side's colour. p: percent */
+export const hpBar = (s, p) => `<span class="hp c${s}"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></span>`;
+/* ", cut off" after a unit's place, once a chair has confirmed it */
+export const cutNote = (u) => (u.cut ? ", cut off" : "");
 export function unitRow(u, act, extra) {
-  return `<button type="button" class="row" data-act="${act}" data-id="${esc(u.id)}">${sym(u.s, u.k, 26)}<span class="t"><span class="wrap" style="display:block">${esc(u.name)}</span><span class="meta" style="display:block">${esc(unitName(u))}, ${esc(spot(u).replace(/^At /, "at "))}</span></span>${extra || ""}</button>`;
+  return `<button type="button" class="row" data-act="${act}" data-id="${esc(u.id)}">${sym(u.s, u.k, 26)}<span class="t"><span class="wrap" style="display:block">${esc(u.name)}</span><span class="meta" style="display:block">${esc(unitName(u))}, ${esc(spot(u).replace(/^At /, "at "))}${cutNote(u)}${u.hp === 0 ? ", destroyed in battle" : u.hp != null ? ", weakened" : ""}</span></span>${extra || ""}</button>`;
 }
 /* Today's phases across the bottom of the map, with each side's actions under them */
 export function timeline(d, now) {
