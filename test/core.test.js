@@ -111,10 +111,21 @@ test("a battle takes lost units off the map when it closes, and leaves the meter
   d = run(d, { op: "battle.close", id: b.id });
   assert.equal(d.units.some((u) => u.id === s), false); assert.equal(d.units.length, 2);
   assert.deepEqual(d.meter, { r: 80, b: 80 });
-  assert.match(d.log[0].x, /^Battle near Seoul closed\. Lost 0 .* and 1 .*Capital Division.*Seoul has fallen$/);
+  assert.match(d.log[0].x, /^Battle 1 closed\. Lost 0 .* and 1 .*Capital Division.*Seoul has fallen$/);
   assert.equal(d.battles[0].u.find((q) => q.id === s).name, "Capital Division", "the record keeps the name");
   d = run(d, { op: "undo" });
   assert.equal(d.units.find((u) => u.id === s).name, "Capital Division"); assert.equal(d.battles[0].open, true);
+});
+test("battles go by number, in the order they were opened, and carry no place", () => {
+  let d = add(add(C.initial(0), "r", "infantry", 2), "b", "infantry", 2); const [r1, r2, b1, b2] = d.units.map((u) => u.id);
+  for (const [id, lon, lat] of [[r1, 126.98, 38.1], [b1, 126.98, 37.57], [r2, 128.6, 38.2], [b2, 128.9, 37.75]]) d = run(d, { op: "unit.move", id, lon, lat });
+  d = run(d, { op: "battle.open", units: [r1, b1] }); assert.equal(d.log[0].x, "Battle 1 opened");
+  d = run(d, { op: "battle.open", units: [r2, b2] }); assert.equal(d.log[0].x, "Battle 2 opened");
+  const [two, one] = d.battles; assert.deepEqual([C.battleNo(d, one), C.battleNo(d, two)], [1, 2]); assert.equal("place" in one, false); assert.ok(C.valid(d));
+  d = run(d, { op: "battle.round", id: one.id, n: 1 }); assert.match(d.log[0].x, /^Battle 1, round 1: /);
+  d = run(d, { op: "battle.close", id: one.id }); assert.match(d.log[0].x, /^Battle 1 closed after 1 round\./);
+  assert.equal(C.battleNo(d, d.battles[0]), 2, "closing one does not renumber the other");
+  const old = JSON.parse(JSON.stringify(d)); old.battles[0].place = "Seoul"; assert.ok(C.valid(old), "battles saved with a place still load");
 });
 test("only administrators override, reset or restore", () => {
   const d = C.initial(0);

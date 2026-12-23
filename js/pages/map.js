@@ -104,7 +104,7 @@ const backBtn = `<button type="button" class="bt sq" style="border-color:transpa
 /* starting a battle with units, or adding them to one that is open */
 function fights(ctx, us, title) {
   const d = ctx.doc, free = us.filter((x) => x.lon != null && !inBattle(d, x)), open = d.battles.filter((b) => b.open);
-  return free.length ? `<button type="button" class="bt" data-act="map.fight">${title}</button>${open.map((b) => `<button type="button" class="bt" data-act="map.join" data-b="${esc(b.id)}">Add to the battle near ${esc(b.place)}</button>`).join("")}` : "";
+  return free.length ? `<button type="button" class="bt" data-act="map.fight">${title}</button>${open.map((b) => `<button type="button" class="bt" data-act="map.join" data-b="${esc(b.id)}">Add to battle ${C.battleNo(d, b)}</button>`).join("")}` : "";
 }
 /* the panel of one unit */
 function one(ctx, x) {
@@ -116,7 +116,7 @@ function one(ctx, x) {
 <div class="sc"><div class="pad" style="border-bottom:1px solid var(--ln)"><div style="display:flex;align-items:center;gap:12px">${sym(x.s, x.k, 40)}<div style="min-width:0"><strong class="${cls(x.s)}">${esc(K.name)}</strong><div class="meta">${esc(spot(x))}${cutNote(x)}</div></div></div>
 ${gone ? `<p class="hint" style="margin-top:12px"><strong class="amb">Destroyed in battle.</strong> It leaves the map when the battle closes.</p>` : `<div style="display:flex;justify-content:space-between;margin:14px 0 6px"><span><span class="mut">Strength</span> <strong class="num">${strength(d, x)}</strong></span><span><span class="mut">Attack</span> <strong class="num">${C.attackOf(d, x)}</strong></span></div>${hpBar(x.s, C.percent(d, x))}`}</div>
 <div class="pad acts">${sup.stuck ? `<p class="hint">Cut off from supply: it can only move while it is in a battle, to fight its way out.${ctx.admin() ? " As an administrator you can still move it." : ""}</p>` : ""}${gone ? "" : fixed ? `<p class="hint">Anti-aircraft units cannot move.</p>` : held ? "" : `<button type="button" class="bt ${u.placing === "picks" ? "go" : ""}" data-act="map.move">${u.placing === "picks" ? "Click the map where it goes" : "Move"}</button>`}
-${inB.map((b) => `<a class="bt" href="#combat?${esc(b.id)}">Open the battle near ${esc(b.place)}</a>`).join("")}${fights(ctx, [x], "Start a battle here")}${x.k === "militia" && !gone ? `<button type="button" class="bt" data-act="map.train">Train into infantry (${C.TRAIN_COST} tokens)</button>` : ""}</div>
+${inB.map((b) => `<a class="bt" href="#combat?${esc(b.id)}">Open battle ${C.battleNo(d, b)}</a>`).join("")}${fights(ctx, [x], "Start a battle here")}${x.k === "militia" && !gone ? `<button type="button" class="bt" data-act="map.train">Train into infantry (${C.TRAIN_COST} tokens)</button>` : ""}</div>
 ${mates.length ? `<div class="sub" style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:14px">Within 15 km</h2><button type="button" class="lnk" data-act="map.with" data-ids="${esc([x.id, ...mates.map((v) => v.id)].join(" "))}">Select all ${mates.length + 1}</button></div>${mates.map((v) => line(d, v)).join("")}` : ""}
 <dl class="kv pad" style="border-bottom:1px solid var(--ln)">${fact("Province", land && esc(land.province))}${fact("Terrain", land && esc(landText(land)))}${fact("Supply", esc(sup.text), sup.now ? "amb" : "")}${fact("Size", gone ? "" : esc(troops(d, x)))}</dl>
 ${K.note ? `<p class="pad hint" style="border-bottom:1px solid var(--ln)">${esc(K.note)}</p>` : ""}
