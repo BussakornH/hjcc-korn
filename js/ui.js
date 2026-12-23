@@ -85,10 +85,10 @@ export const ERR = {
   tokens: "Not enough tokens for that.", limit: "Only 10 units can be raised in one turn.", conscription: "Conscription raises 20 to 40 units at once.", militia: "Only militia can be trained into infantry.", unplaced: "Put the unit on the map first.", waiting: "The clock has not started yet.", name: "Give the unit a name.", kind: "Pick a type.",
   empty: "Nothing to do yet: add something first.", immobile: "Anti-aircraft units cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.",
   phase: "The phase changed meanwhile. Look at the top bar and try again.", "too-soon": "The phase only just changed. Click again if you meant it.", unit: "That unit is gone.",
-  battle: "That battle is gone.", closed: "That battle is already closed.", nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
-  busy: "Too many changes at once. Try again.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", stroke: "Drag over the map to paint.", dead: "That unit was destroyed in its battle. Press Spare there first.", round: "That round was already applied. Look at the losses and go again if you meant it.", "one-side": "Tick at least one unit on each side first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
-  "cut-off": "That unit is cut off from supply. It can only move while it is in a battle: start one from its panel on the map.", decided: "That was already decided.",
+  nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
+  busy: "Too many changes at once. Try again.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", stroke: "Drag over the map to paint.", applied: "Someone already applied that damage. Look at the new estimate and go again if you meant it.", "one-side": "Tick at least one unit on each side first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
+  "cut-off": "That unit is cut off from supply. It can only move while it is ticked on the Combat page.", decided: "That was already decided.",
   held: "That side already holds that city.", city: "That is not a city a side can hold.",
-  "in-battle": "That unit is in an open battle. Mark it lost there, or take it out of the battle first.", number: "That number is out of range.", "too-large": "That file is too big."
+  number: "That number is out of range.", "too-large": "That file is too big."
 };
 export const errText = (code) => ERR[code] || "That did not work (" + (code || "error") + ").";

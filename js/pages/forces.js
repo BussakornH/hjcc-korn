@@ -1,10 +1,10 @@
 /* Forces page. Pattern: list / index in two views: one side by type, where units are added and kept, and both sides next to each other
-   as cards, with a tray under them to set up a battle. */
+   as cards, with a tray under them that shows who fights on Combat. */
 import { esc, ic, I, cls, fill, toast, sym, num, plural } from "../ui.js";
 import { stepper, strength, troops, hpBar, spot, cutNote } from "../parts.js";
 const C = window.Core;
 const ARMS = [["land", "Army"], ["sea", "Navy"], ["air", "Air force"]];
-const total = (us, f) => us.reduce((t, u) => t + f(u), 0), inBattle = (d, x) => d.battles.find((b) => b.open && b.u.some((q) => q.id === x.id));
+const total = (us, f) => us.reduce((t, u) => t + f(u), 0);
 const MODES = { buy: "With tokens", conscription: "Conscription", ability: "Character ability", setup: "Set-up" };
 const MODE_NOTE = {
   buy: "Costs tokens and counts toward the 10 units a side can raise each turn.",
@@ -50,8 +50,8 @@ const sums = (d, us) => ({ hp: total(us, (x) => C.hpOf(d, x)), full: total(us, (
 const share = (a, b) => (b ? Math.round(a / b * 100) : 0);
 /* one unit in the opened type, and the line under it with everything else that can be done to it */
 function unitLine(ctx, x) {
-  const d = ctx.doc, u = ctx.u, open = u.ed === x.id, b = inBattle(d, x), full = C.power(d, x.k).hp, act = C.attackOf(d, x);
-  return `<div class="ur c${x.s}"><strong class="wrap">${esc(x.name)}</strong><span class="meta wrap ${x.lon == null ? "amb" : ""}">${esc(spot(x))}${cutNote(x)}${b ? ", in a battle" : ""}</span>${x.hp === 0 ? `<strong class="amb">Destroyed in battle</strong><span></span>` : `<div style="display:flex;align-items:center;gap:8px">${stepper(C.hpOf(d, x), "frc.less", "frc.more", `data-id="${esc(x.id)}"`, x.name + " strength")}<span class="meta num">of ${full}</span></div><span class="num" title="Attack">${act ? "Attack " + act : "Too weak"}</span>`}<div style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="bt sm" data-act="frc.show" data-id="${esc(x.id)}" aria-label="${x.lon == null ? "Place" : "Show"} ${esc(x.name)} on the map">${x.lon == null ? "Place" : "Show"}</button><button type="button" class="bt sm" data-act="frc.ed" data-id="${esc(x.id)}" aria-expanded="${open}" aria-label="Change ${esc(x.name)}">${open ? "Done" : "Change"}</button></div></div>${open ? `<div class="ure"><label class="fld" style="margin:0;flex:1 1 200px"><span>Name</span><input id="rn" class="in" style="min-height:36px" data-k="rn" form="renForm" maxlength="${C.NAME_MAX}" value="${esc(u.rn == null ? x.name : u.rn)}"></label><button type="submit" form="renForm" class="bt sm" style="min-height:36px" data-act="frc.rensave" data-id="${esc(x.id)}">Save name</button>${x.k === "militia" ? `<button type="button" class="bt sm" style="min-height:36px" data-act="frc.train" data-id="${esc(x.id)}">Train into infantry, ${C.TRAIN_COST} tokens</button>` : ""}${b ? `<a class="bt sm" style="min-height:36px" href="#combat?${esc(b.id)}">Open its battle</a>` : `<button type="button" class="bt sm" style="min-height:36px" data-act="frc.kill" data-id="${esc(x.id)}">Mark destroyed</button><button type="button" class="bt sm warnb" style="min-height:36px" data-act="frc.remove" data-id="${esc(x.id)}">Remove</button>`}</div>` : ""}`;
+  const d = ctx.doc, u = ctx.u, open = u.ed === x.id, full = C.power(d, x.k).hp, act = C.attackOf(d, x);
+  return `<div class="ur c${x.s}"><strong class="wrap">${esc(x.name)}</strong><span class="meta wrap ${x.lon == null ? "amb" : ""}">${esc(spot(x))}${cutNote(x)}</span><div style="display:flex;align-items:center;gap:8px">${stepper(C.hpOf(d, x), "frc.less", "frc.more", `data-id="${esc(x.id)}"`, x.name + " strength")}<span class="meta num">of ${full}</span></div><span class="num" title="Attack">${act ? "Attack " + act : "Too weak"}</span><div style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="bt sm" data-act="frc.show" data-id="${esc(x.id)}" aria-label="${x.lon == null ? "Place" : "Show"} ${esc(x.name)} on the map">${x.lon == null ? "Place" : "Show"}</button><button type="button" class="bt sm" data-act="frc.ed" data-id="${esc(x.id)}" aria-expanded="${open}" aria-label="Change ${esc(x.name)}">${open ? "Done" : "Change"}</button></div></div>${open ? `<div class="ure"><label class="fld" style="margin:0;flex:1 1 200px"><span>Name</span><input id="rn" class="in" style="min-height:36px" data-k="rn" form="renForm" maxlength="${C.NAME_MAX}" value="${esc(u.rn == null ? x.name : u.rn)}"></label><button type="submit" form="renForm" class="bt sm" style="min-height:36px" data-act="frc.rensave" data-id="${esc(x.id)}">Save name</button>${x.k === "militia" ? `<button type="button" class="bt sm" style="min-height:36px" data-act="frc.train" data-id="${esc(x.id)}">Train into infantry, ${C.TRAIN_COST} tokens</button>` : ""}<button type="button" class="bt sm" style="min-height:36px" data-act="frc.kill" data-id="${esc(x.id)}">Mark destroyed</button><button type="button" class="bt sm warnb" style="min-height:36px" data-act="frc.remove" data-id="${esc(x.id)}">Remove</button></div>` : ""}`;
 }
 /* one type: how many are left, how strong, where, and a way to add more. Opens to its units and the numbers of the type */
 function kindRow(ctx, f, k, us, dead, q) {
@@ -81,27 +81,21 @@ function search(ctx) {
   return `<label for="uFind" style="font-weight:700">Search</label><input id="uFind" class="in" type="search" data-k="q" data-live autocomplete="off" value="${esc(ctx.u.q || "")}" placeholder="Name, type or place" style="width:260px;min-height:36px">${both ? `<div class="seg" role="group" aria-label="Show">${[["", "All"], ...ARMS].map(([k, t]) => `<button type="button" aria-pressed="${arm === k}" data-act="frc.arm" data-w="${k}">${t}</button>`).join("")}</div>` : ""}`;
 }
 
-/* ---------- both sides: cards, and the battle tray ---------- */
-/* the battle being set up: which side attacks, and who is in it, in the order they were put in */
-function tray(ctx) {
-  const d = ctx.doc, t = ctx.u.tray = ctx.u.tray || { att: "r", ids: [] };
-  t.ids = t.ids.filter((id) => { const x = d.units.find((v) => v.id === id); return x && x.lon != null && !inBattle(d, x); });
-  return t;
-}
+/* ---------- both sides: cards, and the tray ---------- */
+/* the Combat board: which side attacks, and who is ticked, in the order they were put in */
+const tray = (ctx) => ({ att: ctx.doc.combat.att, ids: ctx.doc.combat.u.filter((id) => ctx.doc.units.some((v) => v.id === id && v.lon != null)) });
+const board = (ctx, a) => ctx.act(Object.assign({ op: "combat.set" }, a));
 function putIn(ctx, id, zone) {
   const t = tray(ctx), x = ctx.doc.units.find((v) => v.id === id); if (!x) return;
   if (x.lon == null) { toast("Put " + x.name + " on the map first.", true); return; }
-  if (inBattle(ctx.doc, x)) { toast(x.name + " is already in a battle.", true); return; }
   /* the first unit in decides who attacks; after that a side can only be on its own half */
-  if (!t.ids.length) t.att = zone === "def" ? C.other(x.s) : x.s;
-  if (!t.ids.includes(id)) t.ids.push(id);
-  ctx.redraw();
+  if (!t.ids.includes(id)) return board(ctx, Object.assign({ add: id }, t.ids.length ? {} : { att: zone === "def" ? C.other(x.s) : x.s }));
 }
 function card(ctx, x, t) {
-  const d = ctx.doc, b = inBattle(d, x), isIn = t.ids.includes(x.id), atk = C.attackOf(d, x);
-  return `<article class="card c${x.s}${isIn ? " in" : ""}" draggable="${x.lon != null && !b}" data-uid="${esc(x.id)}"><div style="display:flex;align-items:center;gap:10px">${sym(x.s, x.k, 26)}<span style="min-width:0;flex:1"><strong class="wrap" style="display:block">${esc(x.name)}</strong><span class="meta">${esc(C.KIND[x.k].name)}</span></span></div>${hpBar(x.s, C.percent(d, x))}<div class="num" style="display:flex;justify-content:space-between;gap:8px"><span><span class="meta">Strength</span> <b>${C.hpOf(d, x)}</b><span class="meta"> of ${C.power(d, x.k).hp}</span></span><span><span class="meta">Attack</span> <b>${atk}</b></span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px"><span class="meta wrap ${x.lon == null ? "amb" : ""}">${esc(spot(x))}${cutNote(x)}</span>${b ? `<a class="bt sm" href="#combat?${esc(b.id)}">In a battle</a>` : x.lon == null ? `<button type="button" class="bt sm" data-act="frc.show" data-id="${esc(x.id)}">Place</button>` : `<button type="button" class="bt sm pickb" aria-pressed="${isIn}" data-act="frc.pick" data-id="${esc(x.id)}" aria-label="${isIn ? "Take " + esc(x.name) + " out" : (t.ids.length && x.s !== t.att ? "Defend" : "Attack") + " with " + esc(x.name)}">${isIn ? "Take out" : t.ids.length && x.s !== t.att ? "Defend" : "Attack"}</button>`}</div></article>`;
+  const d = ctx.doc, isIn = t.ids.includes(x.id), atk = C.attackOf(d, x);
+  return `<article class="card c${x.s}${isIn ? " in" : ""}" draggable="${x.lon != null}" data-uid="${esc(x.id)}"><div style="display:flex;align-items:center;gap:10px">${sym(x.s, x.k, 26)}<span style="min-width:0;flex:1"><strong class="wrap" style="display:block">${esc(x.name)}</strong><span class="meta">${esc(C.KIND[x.k].name)}</span></span></div>${hpBar(x.s, C.percent(d, x))}<div class="num" style="display:flex;justify-content:space-between;gap:8px"><span><span class="meta">Strength</span> <b>${C.hpOf(d, x)}</b><span class="meta"> of ${C.power(d, x.k).hp}</span></span><span><span class="meta">Attack</span> <b>${atk}</b></span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px"><span class="meta wrap ${x.lon == null ? "amb" : ""}">${esc(spot(x))}${cutNote(x)}</span>${x.lon == null ? `<button type="button" class="bt sm" data-act="frc.show" data-id="${esc(x.id)}">Place</button>` : `<button type="button" class="bt sm pickb" aria-pressed="${isIn}" data-rep data-act="frc.pick" data-id="${esc(x.id)}" aria-label="${isIn ? "Take " + esc(x.name) + " out" : (t.ids.length && x.s !== t.att ? "Defend" : "Attack") + " with " + esc(x.name)}">${isIn ? "Take out" : t.ids.length && x.s !== t.att ? "Defend" : "Attack"}</button>`}</div></article>`;
 }
-function board(ctx) {
+function halves(ctx) {
   const d = ctx.doc, t = tray(ctx), q = (ctx.u.q || "").trim().toLowerCase(), arm = ctx.u.arm || "", kinds = Object.keys(C.KIND);
   return `<div class="halves">${["r", "b"].map((s) => {
     const all = d.units.filter((x) => x.s === s && (!arm || C.KIND[x.k].dom === arm) && (!q || (x.name + " " + C.KIND[x.k].name + " " + spot(x)).toLowerCase().includes(q))).sort((a, b) => kinds.indexOf(a.k) - kinds.indexOf(b.k)), S = sums(d, all);
@@ -109,10 +103,10 @@ function board(ctx) {
   }).join("")}</div>${trayBox(ctx, t)}`;
 }
 function trayBox(ctx, t) {
-  const d = ctx.doc, us = t.ids.map((id) => d.units.find((x) => x.id === id)), f = C.fight(d, { att: t.att, u: t.ids.map((id) => ({ id })) });
-  const zone = (w, s) => { const mine = us.filter((x) => x.s === s); return `<div class="zone" data-zone="${w}"><div style="font-weight:700;margin-bottom:6px">${w === "att" ? "Attacking" : "Defending"}${t.ids.length ? `: <span class="${cls(s)}">${esc(C.SIDES[s].name)}</span>` : ""}</div>${mine.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${mine.map((x) => `<button type="button" class="bt sm" data-act="frc.pick" data-id="${esc(x.id)}" aria-label="Take ${esc(x.name)} out">${esc(x.name)} ×</button>`).join("")}</div>` : `<p class="hint">Drag ${w === "att" ? "attacking" : "defending"} units here, or use the button on a card.</p>`}</div>`; };
+  const d = ctx.doc, us = t.ids.map((id) => d.units.find((x) => x.id === id)), f = C.fight(d);
+  const zone = (w, s) => { const mine = us.filter((x) => x.s === s); return `<div class="zone" data-zone="${w}"><div style="font-weight:700;margin-bottom:6px">${w === "att" ? "Attacking" : "Defending"}${t.ids.length ? `: <span class="${cls(s)}">${esc(C.SIDES[s].name)}</span>` : ""}</div>${mine.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${mine.map((x) => `<button type="button" class="bt sm" data-rep data-act="frc.pick" data-id="${esc(x.id)}" aria-label="Take ${esc(x.name)} out">${esc(x.name)} ×</button>`).join("")}</div>` : `<p class="hint">Drag ${w === "att" ? "attacking" : "defending"} units here, or use the button on a card.</p>`}</div>`; };
   const kills = f ? f.D.filter((l) => !l.now).length : 0;
-  return `<section class="tray" aria-label="Set up a battle">${zone("att", t.att)}${zone("def", C.other(t.att))}<div style="display:grid;gap:8px;align-content:start">${f ? `<div><strong class="big num">${f.main.done}</strong> <span>estimated damage</span><div class="meta">${kills ? plural(kills, "defender") + " destroyed" : "No defender destroyed"}, ${f.back.done} struck back</div></div>` : `<p class="hint" style="min-height:44px">Put at least one unit on each half to see the estimate.</p>`}<div style="display:flex;gap:8px"><button type="button" class="bt gr ${f ? "go" : ""}" data-act="frc.fight">Open this battle</button><button type="button" class="bt" data-act="frc.swap">Swap</button></div></div></section>`;
+  return `<section class="tray" aria-label="Who fights">${zone("att", t.att)}${zone("def", C.other(t.att))}<div style="display:grid;gap:8px;align-content:start">${f ? `<div><strong class="big num">${f.main.done}</strong> <span>estimated damage</span><div class="meta">${kills ? plural(kills, "defender") + " destroyed" : "No defender destroyed"}, ${f.back.done} struck back</div></div>` : `<p class="hint" style="min-height:44px">Put at least one unit on each half to see the estimate.</p>`}<div style="display:flex;gap:8px"><a class="bt gr ${f ? "go" : ""}" href="#combat">Go to Combat</a><button type="button" class="bt" data-act="frc.swap">Swap</button></div></div></section>`;
 }
 function panel(ctx, f) {
   const u = ctx.u, d = ctx.doc, s = f.side, spent = d.spent[s], tok = d.tok[s], rd = u.rd || 0;
@@ -161,7 +155,7 @@ ${both ? "" : `<div class="seg" role="group" aria-label="Side">${["r", "b"].map(
     el("fA").hidden = !show; el("fR").hidden = both; el("fR").style.display = both ? "none" : "";
     if (show) fill(el("fA"), addBar(ctx, f));
     fill(el("fQ"), search(ctx));
-    fill(el("fT"), both ? board(ctx) : `<div class="sc">${list(ctx, f)}</div>`);
+    fill(el("fT"), both ? halves(ctx) : `<div class="sc">${list(ctx, f)}</div>`);
     if (!both) fill(el("fR"), panel(ctx, f));
   },
   click: {
@@ -210,14 +204,8 @@ ${both ? "" : `<div class="seg" role="group" aria-label="Side">${["r", "b"].map(
       const r = await ctx.act({ op: "unit.kill", id: x.id }); if (r.ok) { ctx.u.ed = null; done(ctx); }
     },
     "frc.back": async (b, ctx) => { const r = await ctx.act({ op: "unit.back", id: b.dataset.id }); if (r.ok) done(ctx); },
-    "frc.pick": (b, ctx) => { const t = tray(ctx), id = b.dataset.id; if (t.ids.includes(id)) { t.ids = t.ids.filter((x) => x !== id); ctx.redraw(); } else putIn(ctx, id); },
-    "frc.swap": (b, ctx) => { const t = tray(ctx); t.att = C.other(t.att); ctx.redraw(); },
-    "frc.fight": async (b, ctx) => {
-      const t = tray(ctx), us = t.ids.map((id) => ctx.doc.units.find((x) => x.id === id)), A = us.filter((x) => x.s === t.att), D = us.filter((x) => x.s !== t.att);
-      if (!A.length || !D.length) { toast("Put at least one unit on each half first.", true); return; }
-      const r = await ctx.act({ op: "battle.open", units: [...A, ...D].map((x) => x.id) }); if (!r.ok) return;
-      ctx.u.tray = null; ctx.go("combat?" + r.made);
-    },
+    "frc.pick": (b, ctx) => { const id = b.dataset.id; return tray(ctx).ids.includes(id) ? board(ctx, { drop: id }) : putIn(ctx, id); },
+    "frc.swap": (b, ctx) => board(ctx, { att: C.other(ctx.doc.combat.att) }),
     "frc.clearq": (b, ctx) => { ctx.u.q = ""; ctx.redraw(); const f = document.getElementById("uFind"); if (f) f.focus(); },
     "frc.rensave": async (b, ctx) => {
       const x = ctx.doc.units.find((v) => v.id === b.dataset.id); if (!x) return;

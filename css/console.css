@@ -69,7 +69,6 @@ button.row:hover,a.row:hover{background:var(--b2)}
 .un i::after{content:attr(data-n);position:absolute;right:-2px;top:-17px;padding:0 4px;background:var(--b1);border:1px solid var(--ink);font:700 12px/14px B612,Verdana,sans-serif;color:var(--ink);white-space:nowrap}
 .un em{position:absolute;left:50%;top:-25px;transform:translateX(-50%);font-style:normal;font-size:12px;line-height:18px;padding:0 6px;background:var(--b1);border:1px solid var(--act);white-space:nowrap;color:var(--ink);pointer-events:none}
 .un[aria-pressed=true]{z-index:2}.un[aria-pressed=true]::before{content:"";position:absolute;inset:-3px;border:2px solid var(--act)}
-.un.gone{opacity:.55}.un.gone::after{content:"";position:absolute;inset:1px 3px;background:linear-gradient(to top right,transparent 46%,#0A0D0B 46% 54%,transparent 54%),linear-gradient(to bottom right,transparent 46%,#0A0D0B 46% 54%,transparent 54%)}
 .nm.city{color:var(--mut);line-height:1}.nm.city.red{color:var(--red)}.nm.city.blu{color:var(--blu)}.nm.city.hot{font-weight:700}
 .dot{position:absolute;transform:translate(-50%,-50%);width:6px;height:6px;background:var(--mut);pointer-events:none}
 .dot.own{width:9px;height:9px;background:currentColor;box-shadow:0 0 0 1px var(--halo)}.dot.own.red{transform:translate(-50%,-50%) rotate(45deg)}.dot.hot{outline:2px solid var(--ink);outline-offset:3px}
@@ -107,7 +106,7 @@ button.row:hover,a.row:hover{background:var(--b2)}
 .top1{left:50%;top:12px;transform:translateX(-50%);align-items:center;border-color:var(--act);white-space:nowrap;z-index:5}.top1>span{padding:0 14px}
 /* units in a list */
 .ul{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:4px 16px;border:0;border-bottom:1px solid var(--ln);background:transparent;text-align:left}
-.ul:hover{background:var(--b2)}.ul[aria-checked=true]:hover{background:var(--b3)}.ul .t{flex:1;min-width:0;line-height:1.35}.cutt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ul.gone svg{opacity:.5}.ul.gone .cutt:first-child{text-decoration:line-through;color:var(--mut)}
+.ul:hover{background:var(--b2)}.ul[aria-checked=true]:hover{background:var(--b3)}.ul .t{flex:1;min-width:0;line-height:1.35}.cutt{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lft{flex:none;width:36px;text-align:right;line-height:1.35}.lft .hp{height:4px;margin-top:3px}.lft.full{color:var(--mut)}
 .lnk{border:0;background:transparent;padding:6px 0;margin:-6px 0;font-size:12px;color:var(--mut);text-decoration:underline;text-underline-offset:2px}.lnk:hover{color:var(--ink)}.row.lnk{min-height:36px;margin:0;padding:0 16px}
 .acts{display:grid;gap:8px}.pad.acts{border-bottom:1px solid var(--ln)}.acts:empty{display:none}
@@ -197,7 +196,7 @@ textarea.in{padding:10px 12px;resize:vertical;line-height:1.5;min-height:96px}
 .tray{flex:none;display:grid;grid-template-columns:1fr 1fr 264px;gap:12px;padding:12px 16px;background:var(--b1);border-top:1px solid var(--ed)}
 .zone{border:1px dashed var(--ed);padding:8px 12px;min-height:84px;max-height:128px;overflow-y:auto}.zone.over{border:1px solid var(--act);background:var(--b2)}
 .tick{display:grid;grid-template-columns:18px 30px minmax(0,1fr) 80px;align-items:center;gap:10px;width:100%;min-height:56px;padding:6px 14px;border:0;background:transparent;text-align:left}
-.tick:hover{background:var(--b2)}.box{flex:none;width:18px;height:18px;border:1px solid var(--ed);display:grid;place-items:center}.box.none{border-color:transparent}
+.tick:hover{background:var(--b2)}.box{flex:none;width:18px;height:18px;border:1px solid var(--ed);display:grid;place-items:center}
 [aria-checked=true]>.box{background:var(--ink);color:var(--b1);border-color:var(--ink)}.tick[aria-checked=true]{background:var(--b2)}
 .tw{display:flex;align-items:center;border-bottom:1px solid var(--ln)}
 /* Political: the viewer's gauges, each with its slider, then the reason */
