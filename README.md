@@ -4,8 +4,8 @@ The tracker for the Historical Special Operations Committee (HSOC) at KMIDS MUN 
 Static pages plus serverless functions in `api/`, on Vercel with a Neon Postgres database. PC only.
 
 - `index.html`: sign in. 30 public domain photographs from the war (`photos/`, sources in `js/photos.js`) change once a minute.
-- `app.html`: the operator console. Map, Forces, Combat, Political, Rules, and Admin for administrators (`js/app.js`, `js/pages/`).
-- `viewer.html`: the two political meters and the turn, nothing else. For the projector and for Viewer accounts.
+- `app.html`: the operator console. Map, Forces, Combat, Political, and Admin for administrators (`js/app.js`, `js/pages/`).
+- `viewer.html`: open to anyone, no account. The time in Bangkok, Korea and Washington on top, the Pact's political meter on the left, the UN's on the right, the map between them with who holds the ground and what is contested, and the troops each side has lost at the bottom. No troops on the map and no phase. It fills any screen, from an old projector to 4K.
 - `core.js`: every game rule and every change to the game. The server runs it for each change; the pages load the same file for the rule checks.
 
 The previous version of the site (the Hundred Years War and World War 1 topics) is kept whole on the branch `archive/hundred-years-ww1`.
@@ -14,10 +14,11 @@ Its game data in the database (keys without the `kw:` prefix) is left where it w
 ## Access levels
 | Level | Sees | Can do |
 |---|---|---|
-| Viewer | `viewer.html` only | Nothing. The server refuses the game itself to a Viewer (`/api/state` answers 403); `/api/viewer` gives only the meters and the turn. |
+| Anyone, no account | `viewer.html` only | Nothing. `/api/viewer` gives only what that screen shows (`viewerOf` in `core.js`): never a unit, the phase, tokens or the log. The game itself (`/api/state`) needs an Operator or Administrator. |
 | Operator | Everything but Admin | Runs the game: phases, units, combat, meters. |
 | Administrator | Everything | Also accounts, overrides that skip the rules, backup and restore, starting over. |
 
+Viewer accounts made earlier still sign in and land on the viewer screen; new ones are not offered.
 Accounts saved as `chair` by the previous version sign in as Operators. Old `delegate` accounts cannot sign in.
 Leaving the username blank tries the password against every Administrator account, so administrators who never had to type one still get in.
 
@@ -51,7 +52,8 @@ What the rules say, and where the draft is silent:
   - There are no separate battles to open, close or number. One board (`combat` in the game: who is ticked, which side attacks, artillery out of reach) is always there, the same for every chair, and fighting locks nothing: a ticked unit can be moved, removed or destroyed at any time. "Fight" on the Map ticks the selected units, with enemies within 45 km. Games saved while battles were opened and closed are changed over by `toBoard`.
   - The page only estimates. Nothing changes until a chair presses Apply damage, as often as they like. Destroyed units leave the map at once. Ticking is not logged and not undone; applied damage is both. A tick shows at once and is sent in the background, in order (`ctx.lineup` in `js/app.js`). Apply damage and a meter change carry what the chair was looking at (`seen`), and the server refuses them if another chair changed it meanwhile. The meters stay as they are.
   - Destroyed units are listed at the bottom of Forces, where Bring back returns one at a tenth of its strength, to be placed again.
-- Political meter: starts at 80%. Chairs change it on the Political page, one side or both in one step, with a reason that only they see. The viewer screen asks for the meters every 3 seconds and draws the same gauges (`gauge` in `js/parts.js`). Taking a city and a surrender move the meters too, once a chair confirms them. Below 15% a red banner warns that the government may collapse.
+- Political meter: starts at 80%. Chairs change it on the Political page, one side or both in one step, with a reason that only they see. The viewer screen asks every 5 seconds, while it is on show, and draws the same gauges (`gauge` in `js/parts.js`). Vercel's network answers for 2 seconds from its own copy, so a full room costs hardly more than one viewer. Taking a city and a surrender move the meters too, once a chair confirms them. Below 15% a red banner warns that the government may collapse.
+- Losses (`losses` in `core.js`) are counted in people and machines, not units: everything in a destroyed unit, and the share of strength missing from the ones still in the field. A unit a chair removes from the game is no loss.
 - Starting forces and characters are not in the draft: nothing is placed until the chairs set it up.
 - Cities and supply are house rules, agreed with the owner on 22 December 2026, because the draft has none. `survey` in `core.js` runs at the start of every Reaction and only lists what it found (`check`); a chair confirms or leaves each one on the Map page, under Ground. Taking a city needs a land unit within 15 km and no defending land unit for two Reactions in a row, and moves the meters 5 and 3 (10 and 5 for Seoul and Pyongyang). Units cut off from supply are held in place, then attack at half, then surrender. Chairs can also hand a city over by hand.
 - The ground is held cell by cell (5 km) in `ground`, and nobody draws a front line: `claim` in `core.js` runs when a land unit moves and gives its side what it enters (a unit it only drives past keeps the 8 km around it), `sweep` clears closed-off patches with nobody on them, and the map draws the result (`js/ground.js`). Flat colour is a side's own ground, 45° lines are ground it advanced into, red and blue stripes are contested. The "Paint ground" tool lets a chair correct it. Destroyed units hold and contest nothing. Being cut off means having no way back to supply over ground of one's own side.
@@ -66,7 +68,6 @@ What the rules say, and where the draft is silent:
    ```
    npm run account -- admin <password> admin
    npm run account -- backroom <password> operator
-   npm run account -- screen <password> viewer
    ```
    Run the same command again to reset a password. Passwords must be at least 10 characters; very common ones, a single repeated
    character, or one containing the username are refused (here and on the Admin page).

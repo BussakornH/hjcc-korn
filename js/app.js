@@ -5,12 +5,11 @@ import mapPage from "./pages/map.js";
 import forcesPage from "./pages/forces.js";
 import combatPage from "./pages/combat.js";
 import politicalPage from "./pages/political.js";
-import rulesPage from "./pages/rules.js";
 import adminPage from "./pages/admin.js";
 
 const C = window.Core, $ = (id) => document.getElementById(id), root = $("app"), flip = theme(root);
-const PAGES = { map: mapPage, forces: forcesPage, combat: combatPage, political: politicalPage, rules: rulesPage, admin: adminPage };
-const NAV = [["map", "Map", "map"], ["forces", "Forces", "frc"], ["combat", "Combat", "cbt"], ["political", "Political", "pol"], ["rules", "Rules", "rul"], ["admin", "Admin", "adm"]];
+const PAGES = { map: mapPage, forces: forcesPage, combat: combatPage, political: politicalPage, admin: adminPage };
+const NAV = [["map", "Map", "map"], ["forces", "Forces", "frc"], ["combat", "Combat", "cbt"], ["political", "Political", "pol"], ["admin", "Admin", "adm"]];
 const ctx = { doc: null, me: null, ui: {}, skew: 0, page: null, name: "" };
 ctx.now = () => Date.now() + ctx.skew;
 ctx.left = () => (ctx.doc ? C.remaining(ctx.doc, ctx.now()) : 0);
