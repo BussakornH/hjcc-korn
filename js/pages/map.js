@@ -1,10 +1,10 @@
 /* Map page. Pattern: split pane. Units, or the ones picked, on the left; the war map with its tools above it; on the right, only when there is
-   something in it or a chair opens it, the units to place and who holds the ground; today along the bottom. */
+   something in it or a chair opens it, the units to place and who holds the ground. */
 import { esc, ic, I, sym, cls, fill, toast, plural } from "../ui.js";
 import { createMap } from "../map.js";
 import { shapes, landAt, landText } from "../ground.js";
 import { PROVINCES } from "../geo.js";
-import { strength, troops, timeline, spot, cutNote, hpBar } from "../parts.js";
+import { strength, troops, spot, cutNote, hpBar } from "../parts.js";
 const C = window.Core;
 let map = null, now = null;
 
@@ -152,7 +152,7 @@ const outside = (e) => { if (now && now.u.menu && !e.target.closest("#lay")) { n
 export default {
   title: "Map",
   mount(el, ctx) {
-    el.innerHTML = `<div style="flex:1;min-height:0;display:flex"><section class="pan l" id="mL" style="width:336px" aria-label="Units"></section><div class="mapcol"><div class="mapbar" id="mT" role="toolbar" aria-label="Map"></div><div style="position:relative;flex:1;min-height:0;display:flex"><div id="mM" style="flex:1"></div><div id="mO"></div></div></div><section class="pan r" id="mR" style="width:272px" aria-label="Units to place, and who holds the ground"></section></div><div id="mB"></div>`;
+    el.innerHTML = `<div style="flex:1;min-height:0;display:flex"><section class="pan l" id="mL" style="width:336px" aria-label="Units"></section><div class="mapcol"><div class="mapbar" id="mT" role="toolbar" aria-label="Map"></div><div style="position:relative;flex:1;min-height:0;display:flex"><div id="mM" style="flex:1"></div><div id="mO"></div></div></div><section class="pan r" id="mR" style="width:272px" aria-label="Units to place, and who holds the ground"></section></div>`;
     el.querySelector("#mR").addEventListener("dragstart", (e) => { const c = e.target.closest("[data-ids]"); if (!c) return; const ids = c.dataset.ids.split(" "), held = ctx.u.placing === "hold" ? ctx.u.hold : []; e.dataTransfer.setData("text/sentinel-units", (ids.every((i) => held.includes(i)) ? held : ids).join(" ")); /* a ticked one takes the other ticked ones along */ e.dataTransfer.effectAllowed = "move"; });
     const u = ctx.u; u.view = u.view || {}; u.menu = false; now = ctx;
     document.addEventListener("keydown", onEsc); document.addEventListener("click", outside);
@@ -196,7 +196,6 @@ export default {
     fill(document.getElementById("mT"), bar(ctx));
     fill(document.getElementById("mO"), over(ctx));
     fill(document.getElementById("mR"), right(ctx));
-    fill(document.getElementById("mB"), timeline(d, ctx.now()));
     map.update(mapState(ctx));
   },
   theme(ctx) { map.update(mapState(ctx)); },

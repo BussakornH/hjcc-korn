@@ -20,6 +20,9 @@ font:400 14px/1.5 B612,'IBM Plex Sans KR','Noto Sans KR',Verdana,sans-serif;colo
 .big{font-size:22px;line-height:1.2;font-weight:700}
 .mut{color:var(--mut)}.meta{font-size:12px;line-height:1.4;color:var(--mut)}
 .red{color:var(--red)}.blu{color:var(--blu)}.amb{color:var(--amb)}.ok{color:var(--ok)}
+.track{flex:none;height:32px;display:flex;background:var(--b1);border-bottom:1px solid var(--ln);font-size:13px;color:var(--mut);white-space:nowrap}
+.track>*{display:flex;align-items:center;gap:8px;padding:0 14px}.track>span{flex:none;border-right:1px solid var(--ln)}
+.track .on{flex:1;min-width:0;gap:12px}.track strong{color:var(--ink)}.track .bar{flex:1;height:6px;margin:0}
 .body{flex:1;min-height:0;display:flex}
 .rail{flex:none;width:84px;background:var(--b1);border-right:1px solid var(--ln);display:flex;flex-direction:column;padding-top:4px}
 .rail a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:62px;font-size:12px;line-height:1.3;color:var(--mut)}

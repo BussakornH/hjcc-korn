@@ -265,7 +265,7 @@ test("a battle lists each unit once", () => {
   d = run(d, { op: "battle.open", units: [id, id, id] });
   assert.equal(d.battles[0].u.length, 1);
 });
-test("an undone step is marked so the timeline can leave it out", () => {
+test("an undone step is marked so the meter history can leave it out", () => {
   let d = run(C.initial(0), { op: "meter.adjust", s: "r", d: -20 });
   d = run(d, { op: "meter.adjust", s: "b", d: -1 });
   d = run(d, { op: "undo" }); d = run(d, { op: "undo" });

@@ -69,10 +69,10 @@ function list(ctx, f) {
   const head = `<div class="sum">${box("In the field", all.length, "of " + (all.length + dead.length), "units")}${box("Strength", num(S.hp), "of " + num(S.full), share(S.hp, S.full) + "% of full")}${box("Attack", num(S.atk), "", "all units together")}${box("To place", S.off, "", "waiting on the Map page")}${box("Destroyed", dead.length, "", dead.length === 1 ? "unit" : "units")}</div>`;
   if (q && !mine.length) return head + `<div class="pad"><p class="mut" style="margin-bottom:10px">No unit matches that search.</p><button type="button" class="bt sm" data-act="frc.clearq">Clear search</button></div>`;
   const arms = ARMS.map(([dom, title]) => {
-    const kinds = Object.keys(C.KIND).filter((k) => C.KIND[k].dom === dom), rows = kinds.map((k) => [k, mine.filter((x) => x.k === k), q ? [] : dead.filter((x) => x.k === k)]), has = rows.filter((r) => r[1].length || r[2].length), none = rows.filter((r) => !r[1].length && !r[2].length);
-    if (q && !has.length) return "";
+    const kinds = Object.keys(C.KIND).filter((k) => C.KIND[k].dom === dom), rows = kinds.map((k) => [k, mine.filter((x) => x.k === k), q ? [] : dead.filter((x) => x.k === k)]), has = rows.filter((r) => r[1].length || r[2].length);
+    if (!has.length) return "";   /* nothing of this kind yet: Add units has every type */
     const us = has.flatMap((r) => r[1]), T = sums(d, us), n = us.length + total(has, (r) => r[2].length);
-    return `<section aria-label="${title}"><div class="arm"><h2>${title}</h2>${has.length ? `<span><b>${us.length}</b> of ${n} units left</span><span>Strength <b>${num(T.hp)}</b> of ${num(T.full)}</span><span>Attack <b>${num(T.atk)}</b></span>` : ""}</div>${has.map((r) => kindRow(ctx, f, r[0], r[1], r[2], q)).join("")}${q || !none.length ? "" : `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--ln)"><span class="meta">None yet:</span>${none.map(([k]) => `<button type="button" class="bt sm" data-act="frc.addk" data-w="${k}">${ic(I.plus, 14)}${esc(C.KIND[k].name)}</button>`).join("")}</div>`}</section>`;
+    return `<section aria-label="${title}"><div class="arm"><h2>${title}</h2><span><b>${us.length}</b> of ${n} units left</span><span>Strength <b>${num(T.hp)}</b> of ${num(T.full)}</span><span>Attack <b>${num(T.atk)}</b></span></div>${has.map((r) => kindRow(ctx, f, r[0], r[1], r[2], q)).join("")}</section>`;
   }).join("");
   return head + arms + (dead.length && !q ? `<section aria-label="Destroyed units"><div class="arm"><h2>Destroyed</h2><span>Bring one back at a tenth of its strength</span></div>${dead.map((x) => `<div class="row">${sym(x.s, x.k, 24)}<span class="t"><span class="wrap">${esc(x.name)}</span><span class="meta" style="display:block">${esc(C.KIND[x.k].name)}${x.turn ? ", turn " + x.turn : ""}${x.place ? ", near " + esc(x.place) : ""}</span></span><button type="button" class="bt sm" data-act="frc.back" data-id="${esc(x.id)}" aria-label="Bring back ${esc(x.name)}">Bring back</button></div>`).join("")}</section>` : "");
 }
@@ -125,7 +125,7 @@ function panel(ctx, f) {
 <div class="pad"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>Tokens to spend</span>${stepper(rd, "frc.rdless", "frc.rdmore", "", "Tokens on research, in threes")}</div>
 <p class="meta" style="margin:6px 0 10px">${rd ? "Adds " + plural(Math.floor(rd / 3), "token") + " to every later Deliberation." : "Every 3 tokens spent adds 1 token to every later Deliberation."}</p>
 <button type="button" class="bt" style="width:100%" data-act="frc.research">${rd ? "Spend " + rd + " on research" : "Set an amount first"}</button></div></div>
-${u.done ? `<div class="ft" role="status" style="justify-content:space-between;align-items:center;gap:8px"><span class="ok wrap">${esc(u.done)}</span><button type="button" class="bt sm" data-act="frc.undo">Undo</button></div>` : ""}`;
+${u.done ? `<div class="ft" role="status" style="justify-content:space-between;align-items:center;gap:8px"><span class="ok wrap">${esc(u.done)}</span><button type="button" class="bt sm" style="flex:none" data-act="frc.undo">Undo</button></div>` : ""}`;
 }
 /* after a change: say what happened, with an Undo that means exactly that change */
 function done(ctx) { ctx.u.done = ctx.doc.log[0] ? ctx.doc.log[0].x : "Done"; ctx.u.doneK = ctx.doc.undo[0] ? ctx.doc.undo[0].k : null; ctx.redraw(); }

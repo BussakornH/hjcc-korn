@@ -614,7 +614,7 @@
       const last = d.undo.shift();
       restore(d, last.p);
       const line = d.log.find((l) => !l.un && l.t === last.t && l.x === last.x);
-      if (line) line.un = true;   /* kept in the log, left off the timeline */
+      if (line) line.un = true;   /* kept in the log, left out of the meter history */
       addLog(d, ctx, last.s, "Undid: " + last.x);
       d.v += 1; return d;
     }

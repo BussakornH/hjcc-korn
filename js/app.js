@@ -1,6 +1,6 @@
-/* The operator console: top bar, page rail, keeping in step with the server, and the actions every page shares. */
+/* The operator console: top bar, the day's phases under it, page rail, keeping in step with the server, and the actions every page shares. */
 import { call, me, signOut } from "./api.js";
-import { esc, ic, I, flag, clock, theme, themeLabel, toast, fill, errText, cls, plural } from "./ui.js";
+import { esc, ic, I, flag, clock, hhmm, theme, themeLabel, toast, fill, errText, cls, plural } from "./ui.js";
 import mapPage from "./pages/map.js";
 import forcesPage from "./pages/forces.js";
 import combatPage from "./pages/combat.js";
@@ -62,6 +62,16 @@ function tick() {
   const l = ctx.left(); c.textContent = clock(l);
   c.className = "num " + (ctx.doc.paused || ctx.doc.waiting ? "mut" : l < 0 ? "amb" : "");
   c.parentElement.title = ctx.doc.waiting ? "Not started" : ctx.doc.paused ? "Clock paused" : l < 0 ? "Over time" : "Time left in this phase";
+  drawTrack(l);
+}
+/* The row under the top bar: today's finished phases with the time each started, then the running one with how far along it is. l: seconds left */
+function drawTrack(l) {
+  const d = ctx.doc, today = d.hist.filter((h) => h.day === d.day), past = today.slice(0, -1), name = (h) => esc(C.phaseName(h));
+  const hide = Math.max(0, past.length - Math.max(1, Math.floor((innerWidth - 480) / 175)));   /* a long day keeps only the latest ones that fit */
+  const time = (h, i) => hhmm(h.at) + " to " + hhmm(today[i + 1].at) + ", " + plural(Math.round((today[i + 1].at - h.at) / 60000), "minute");
+  fill($("track"), `${hide ? `<span title="${past.slice(0, hide).map((h, i) => name(h) + ", " + time(h, i)).join("&#10;")}">${hide} earlier</span>` : ""}${past.map((h, i) => (i < hide ? "" : `<span title="${time(h, i)}">${name(h)} <span class="num">${hhmm(h.at)}</span></span>`)).join("")}
+<div class="on"><strong>${name(d)}</strong>${d.waiting ? "" : `<span class="num">${hhmm(d.hist[d.hist.length - 1].at)}</span>`}<div class="bar" aria-hidden="true"><i id="gone"></i></div><span class="num">${d.waiting ? "Not started" : d.paused ? "Paused" : (l < 0 ? "Time was up at " : "Ends ") + hhmm(d.at + d.len * 1000)}</span></div>`);
+  const g = $("gone"); g.style.width = Math.max(0, Math.min(100, 100 - l / d.len * 100)) + "%"; g.style.background = "var(--" + (d.paused || d.waiting ? "ed" : l < 0 ? "amb" : "ink") + ")";
 }
 function drawRail() {
   const d = ctx.doc, open = d.battles.filter((b) => b.open).length, waiting = d.units.filter((u) => u.lon == null).length, ask = d.check.length;
