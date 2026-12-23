@@ -14,7 +14,7 @@ Its game data in the database (keys without the `kw:` prefix) is left where it w
 ## Access levels
 | Level | Sees | Can do |
 |---|---|---|
-| Anyone, no account | `viewer.html` only | Nothing. `/api/viewer` gives only what that screen shows (`viewerOf` in `core.js`): never a unit, the phase, tokens or the log. The game itself (`/api/state`) needs an Operator or Administrator. |
+| Anyone, no account | `viewer.html` only | Nothing. `/api/viewer` gives only what that screen shows (`viewerOf` in `core.js`): never a unit, the phase, tokens or the log. A small force behind enemy lines (up to 3 land units, no city) is left out altogether: its patch of ground is drawn as the enemy's and it makes nothing contested (`inPublic`). The game itself (`/api/state`) needs an Operator or Administrator. |
 | Operator | Everything but Admin | Runs the game: phases, units, combat, meters. |
 | Administrator | Everything | Also accounts, overrides that skip the rules, backup and restore, starting over. |
 
