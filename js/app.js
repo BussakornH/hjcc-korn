@@ -4,12 +4,13 @@ import { esc, ic, I, flag, clock, theme, themeLabel, toast, fill, errText, cls, 
 import mapPage from "./pages/map.js";
 import forcesPage from "./pages/forces.js";
 import combatPage from "./pages/combat.js";
+import politicalPage from "./pages/political.js";
 import rulesPage from "./pages/rules.js";
 import adminPage from "./pages/admin.js";
 
 const C = window.Core, $ = (id) => document.getElementById(id), root = $("app"), flip = theme(root);
-const PAGES = { map: mapPage, forces: forcesPage, combat: combatPage, rules: rulesPage, admin: adminPage };
-const NAV = [["map", "Map", "map"], ["forces", "Forces", "frc"], ["combat", "Combat", "cbt"], ["rules", "Rules", "rul"], ["admin", "Admin", "adm"]];
+const PAGES = { map: mapPage, forces: forcesPage, combat: combatPage, political: politicalPage, rules: rulesPage, admin: adminPage };
+const NAV = [["map", "Map", "map"], ["forces", "Forces", "frc"], ["combat", "Combat", "cbt"], ["political", "Political", "pol"], ["rules", "Rules", "rul"], ["admin", "Admin", "adm"]];
 const ctx = { doc: null, me: null, ui: {}, skew: 0, page: null, name: "" };
 ctx.now = () => Date.now() + ctx.skew;
 ctx.left = () => (ctx.doc ? C.remaining(ctx.doc, ctx.now()) : 0);
@@ -44,7 +45,7 @@ async function pull() {
 /* ---------- top bar ---------- */
 function drawTop() {
   const d = ctx.doc, S = C.SIDES, steps = C.nextSteps(d), last = C.lastUndo(d);
-  const side = (s) => `<button type="button" class="topbtn" data-act="top.meter" data-s="${s}" style="padding:0 18px;gap:12px" aria-label="${S[s].name} political meter ${d.meter[s]}%, ${d.tok[s]} tokens left. Change the meter">${flag(s)}<div class="mw" style="width:216px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.3"><span class="sname"><span class="nl">${S[s].name}</span><span class="ns">${s === "r" ? "Pact" : "UN JTF"}</span></span><strong class="num ${cls(s)}" style="font-size:18px">${d.meter[s]}%</strong></div><div class="bar" style="margin:3px 0 4px;height:6px"><i style="width:${d.meter[s]}%;background:var(--${s === "r" ? "red" : "blu"})"></i><u></u></div></div><div style="line-height:1.3"><strong class="num" style="font-size:18px">${d.tok[s]}</strong><div class="meta">tokens left</div></div></button>`;
+  const side = (s) => `<a class="topbtn" href="#political" title="Change the political meter" style="padding:0 18px;gap:12px"><span class="vh">${S[s].name} political meter</span>${flag(s)}<div class="mw" style="width:216px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1.3"><span class="sname" aria-hidden="true"><span class="nl">${S[s].name}</span><span class="ns">${s === "r" ? "Pact" : "UN JTF"}</span></span><strong class="num ${cls(s)}" style="font-size:18px">${d.meter[s]}%</strong></div><div class="bar" style="margin:3px 0 4px;height:6px"><i style="width:${d.meter[s]}%;background:var(--${s === "r" ? "red" : "blu"})"></i><u></u></div></div><div style="line-height:1.3"><strong class="num" style="font-size:18px">${d.tok[s]}</strong><div class="meta">tokens left</div></div></a>`;
   fill($("top"), `<a class="logo" href="#map"><img class="on-d" src="/brand/lockup-dark.svg" alt="SENTINEL, back to the map"><img class="on-l" src="/brand/lockup-light.svg" alt="SENTINEL, back to the map"></a>
 ${side("r")}${side("b")}
 <div style="flex:1;justify-content:flex-end;gap:16px;padding-right:12px">
@@ -81,7 +82,7 @@ function openPop(anchor, html) {
   pop.style.top = r.bottom + 4 + "px"; pop.style.left = Math.min(r.left, innerWidth - 300) + "px";
   const f = pop.querySelector("input,button"); if (f) f.focus();
   /* the top bar is redrawn while the pop-up is open, so remember which button opened it, not the element itself */
-  pop.back = '[data-act="' + anchor.dataset.act + '"]' + (anchor.dataset.s ? '[data-s="' + anchor.dataset.s + '"]' : "");
+  pop.back = '[data-act="' + anchor.dataset.act + '"]';
 }
 function closePop() { if (!pop.hidden) { pop.hidden = true; const a = pop.back && root.querySelector(pop.back); if (a) a.focus(); } }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
@@ -89,22 +90,10 @@ document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !pop.contai
 pop.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-p]"); if (!b) return;
   const k = b.dataset.p;
-  if (k === "meter") {
-    const s = pop.dataset.s, by = +b.dataset.d, why = pop.querySelector("#why").value;
-    const r = await ctx.act({ op: "meter.adjust", s, d: by, why }); if (r.ok) closePop();
-  }
   if (k === "time") { await ctx.act({ op: "phase.time", add: +b.dataset.d }); }
   if (k === "pause") { await ctx.act({ op: "phase.pause" }); closePop(); }
 });
 const TOP = {
-  meter(b) {
-    const s = b.dataset.s, d = ctx.doc;
-    pop.dataset.s = s;
-    openPop(b, `<h3>${esc(C.SIDES[s].long)} political meter: ${d.meter[s]}%</h3>
-<label class="fld" style="margin-bottom:10px"><span style="font-weight:400" class="meta">Why it changes (goes in the log)</span><input id="why" class="in" maxlength="200" placeholder="Press release, crisis, agreement"></label>
-<div class="cols2" style="grid-template-columns:repeat(4,1fr)">${[-5, -1, 1, 5].map((v) => `<button type="button" class="bt" data-p="meter" data-d="${v}">${v > 0 ? "+" : "−"}${Math.abs(v)}</button>`).join("")}</div>
-<p class="hint" style="margin-top:10px">Closing a battle changes the meter too.</p>`);
-  },
   clock(b) {
     const d = ctx.doc;
     openPop(b, `<h3>${esc(C.phaseName(d))}</h3><p class="hint" style="margin-bottom:10px">The rules give ${C.PHASE[d.ph].min} to ${C.PHASE[d.ph].max} minutes.</p>

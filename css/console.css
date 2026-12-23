@@ -26,7 +26,6 @@ font:400 14px/1.5 B612,'IBM Plex Sans KR','Noto Sans KR',Verdana,sans-serif;colo
 .rail a:hover{color:var(--ink);background:var(--b2)}
 .rail a[aria-current]{color:var(--ink);background:var(--b3)}
 .rail b{position:absolute;top:7px;right:20px;min-width:18px;height:18px;border-radius:9px;background:var(--act);color:var(--ai);font-size:12px;line-height:18px;text-align:center}
-.pan[hidden]{display:none!important}
 .pan{flex:none;background:var(--b1);display:flex;flex-direction:column;min-height:0}
 .pan.l{border-right:1px solid var(--ln)}.pan.r{border-left:1px solid var(--ln)}
 .hd{flex:none;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-bottom:1px solid var(--ln)}
@@ -138,7 +137,7 @@ button.row:hover,a.row:hover{background:var(--b2)}
 @media (prefers-reduced-motion:reduce){.app *{transition:none!important}}
 
 /* ---------- added for the working site ---------- */
-.app[hidden]{display:none}
+.app[hidden],.app [hidden]{display:none!important}
 .bt:disabled,.bt[aria-disabled=true]{cursor:not-allowed}
 .bt.warnb{border-color:var(--red);color:var(--red)}
 .bt.sm{min-height:32px;padding:0 10px}
@@ -154,7 +153,8 @@ textarea.in{padding:10px 12px;resize:vertical;line-height:1.5;min-height:96px}
 .topbtn{background:transparent;border:0;padding:0;text-align:left;color:inherit;display:flex;align-items:center;gap:12px;height:100%}
 .topbtn:hover{background:var(--b2)}
 .main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
-.toasts{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+/* under the top bar, clear of the buttons at the foot of a page */
+.toasts{position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 .wrap{min-width:0;overflow-wrap:anywhere}
 .toasts>div{overflow-wrap:anywhere;pointer-events:auto;background:var(--ink);color:var(--b1);padding:10px 16px;border-radius:2px;font-weight:700;max-width:560px}
 .toasts>div.bad{background:var(--red);color:#fff}
@@ -165,7 +165,6 @@ textarea.in{padding:10px 12px;resize:vertical;line-height:1.5;min-height:96px}
 .un.dragging{opacity:.7;cursor:grabbing}
 .grab{cursor:grab}
 .map.drop{outline:2px solid var(--act);outline-offset:-2px}
-.un.dim{opacity:.35}
 .un.hl::after{content:"";position:absolute;inset:-6px;border:2px dashed var(--act)}
 .banner{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--red);color:#fff;font-weight:700}
 .empty{padding:16px;color:var(--mut)}
@@ -200,5 +199,14 @@ textarea.in{padding:10px 12px;resize:vertical;line-height:1.5;min-height:96px}
 .tick:hover{background:var(--b2)}.tick .box{width:18px;height:18px;border:1px solid var(--ed);display:grid;place-items:center}
 .tick[aria-checked=true] .box{background:var(--ink);color:var(--b1);border-color:var(--ink)}.tick[aria-checked=true]{background:var(--b2)}
 .tw{display:flex;align-items:center;border-bottom:1px solid var(--ln)}
-.rng{display:grid;grid-template-columns:1fr 52px;gap:10px;align-items:center}.rng input{width:100%;height:24px;accent-color:var(--ink)}
+/* Political: the viewer's gauges, each with its slider, then the reason */
+.pol{flex:1;min-width:0;display:flex;flex-direction:column}.pol .hd{justify-content:flex-start}
+.polw{max-width:1040px;margin:0 auto;padding:24px 24px 20px;--h:clamp(190px,calc(100vh - 480px),500px)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.plev{display:flex;align-items:center;gap:20px}.pair section:first-child .plev{justify-content:flex-end;text-align:right}.plev svg{flex:none}
+.pw{min-width:0;min-height:172px}.pw h2{font-size:18px;line-height:1.3}.pw .big{display:block;font-size:64px;line-height:1.15;margin-top:8px}.pw p{margin-top:4px}
+.pctl{display:grid;grid-template-columns:44px 44px minmax(0,1fr) 44px 44px;gap:8px;align-items:center;margin-top:18px}.pctl .bt{padding:0;min-height:40px}.pctl input{width:100%;height:24px;margin:0;accent-color:var(--ink)}
+.pwhy{margin-top:26px;display:grid;gap:10px}.chips{display:flex;flex-wrap:wrap;gap:8px}
+.pastm{padding:10px 16px 10px 13px;border-left:3px solid var(--ed);border-bottom:1px solid var(--ln)}
+.cbar{flex:none;min-height:56px;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--b1);border-bottom:1px solid var(--ln)}.cbar .in{width:auto}
 .est{position:sticky;top:0;bottom:0;z-index:2;background:var(--b1);border-top:1px solid var(--ed)}

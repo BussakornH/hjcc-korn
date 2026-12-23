@@ -285,21 +285,21 @@
     const p = percent(d, u), w = WEAK.find((x) => p <= x[0]);
     return p < SPENT ? 0 : Math.round(power(d, u.k).atk * (w ? w[1] : 1) * (u.cut >= 2 ? 0.5 : 1));
   }
-  /* One round of a battle, worked out without changing anything. b: { att, u: [{ id, x }], o: { am, dm, mult, far } }.
-     The attackers' attack, added up, times their morale and the chair's multiplier, comes off the defenders in the order they were picked. The defenders
-     strike back the same way, without the multiplier. Morale is the side's political meter unless the chair sets it. far: artillery takes no damage. */
+  /* One round of a battle, worked out without changing anything. b: { att, u: [{ id, x }], o: { far } }.
+     The attackers' attack, added up, times their morale, comes off the defenders in the order they were picked. The defenders strike back the same way.
+     Morale is the side's political meter. far: artillery takes no damage. */
   function fight(d, b) {
     const o = b.o || {}, us = b.u.filter((q) => !q.x).map((q) => d.units.find((u) => u.id === q.id)).filter(Boolean);
     const A = us.filter((u) => u.s === b.att), D = us.filter((u) => u.s !== b.att); if (!A.length || !D.length) return null;
     const hp = new Map(us.map((u) => [u.id, hpOf(d, u)])), was = new Map(hp), atk = new Map();
-    const hit = (from, to, morale, mult, back) => {
+    const hit = (from, to, morale, back) => {
       const dry = to.every((u) => KIND[u.k].dom === "sea");   /* troops on land cannot hurt ships */
       from.forEach((u) => atk.set(u.id, dry && isLand(u) ? 0 : Math.round(attackOf(d, u) * (back && !hp.get(u.id) ? LAST : 1))));
-      const sum = from.reduce((t, u) => t + atk.get(u.id), 0), dmg = Math.round(sum * morale / 100 * mult); let left = dmg;
+      const sum = from.reduce((t, u) => t + atk.get(u.id), 0), dmg = Math.round(sum * morale / 100); let left = dmg;
       to.forEach((u) => { if (o.far && u.k === "artillery") return; const t = Math.min(left, hp.get(u.id)); hp.set(u.id, hp.get(u.id) - t); left -= t; });
-      return { atk: sum, morale, mult, dmg, done: dmg - left, dry: dry && from.some(isLand) };
+      return { atk: sum, morale, dmg, done: dmg - left, dry: dry && from.some(isLand) };
     };
-    const main = hit(A, D, o.am == null ? d.meter[b.att] : o.am, o.mult || 1, false), back = hit(D, A, o.dm == null ? d.meter[other(b.att)] : o.dm, 1, true);
+    const main = hit(A, D, d.meter[b.att], false), back = hit(D, A, d.meter[other(b.att)], true);
     const line = (u) => ({ id: u.id, s: u.s, k: u.k, name: u.name, atk: atk.get(u.id), was: was.get(u.id), now: hp.get(u.id), full: power(d, u.k).hp });
     return { main, back, A: A.map(line), D: D.map(line) };
   }
@@ -453,10 +453,14 @@
       const how = { buy: " for " + cost + " tokens", conscription: " by conscription", ability: " with a character ability", setup: " for the starting set-up" }[mode];
       return { s, x: SIDES[s].name + " added " + added.join(", ") + how };
     },
+    /* one side: s and d. Both sides in one step: r and b */
     "meter.adjust"(d, a, ctx) {
-      const s = sideOf(a.s), by = int(a.d, -100, 100), why = text(a.why, 200);
-      d.meter[s] = Math.max(0, Math.min(100, d.meter[s] + by));
-      return { s, x: SIDES[s].name + " political meter " + (by >= 0 ? "up " : "down ") + Math.abs(by) + " to " + d.meter[s] + "%" + (why ? ": " + why : "") };
+      const by = a.s !== undefined ? { [sideOf(a.s)]: a.d } : { r: a.r || 0, b: a.b || 0 }, why = text(a.why, 200), moved = [];
+      Object.keys(by).forEach((s) => {
+        const was = d.meter[s], v = d.meter[s] = Math.max(0, Math.min(100, was + int(by[s], -100, 100)));
+        if (v !== was) moved.push([s, (v > was ? "up " : "down ") + Math.abs(v - was) + " to " + v + "%"]);
+      });
+      return { s: moved.length === 1 ? moved[0][0] : "", x: (moved.length === 1 ? SIDES[moved[0][0]].name + " political meter " + moved[0][1] : "Political meters: " + moved.map(([s, t]) => SIDES[s].name + " " + t).join(", ")) + (why ? ": " + why : "") };
     },
     /* a chair corrects the map by hand: the ground along a stroke goes to one side */
     "ground.paint"(d, a, ctx) {
@@ -473,7 +477,7 @@
       if (!ids.length) throw err("units");
       const us = ids.map((id) => unit(d, id)), att = us[0].s, mid = us[0];
       if (!us.every(placed)) throw err("unplaced");
-      const b = { id: nextId(d, "b"), at: ctx.now, turn: d.turn, place: nearest(mid.lon, mid.lat), att, u: [], o: {}, r: [], res: null, mr: 0, mb: 0, note: "", open: true };
+      const b = { id: nextId(d, "b"), at: ctx.now, turn: d.turn, place: nearest(mid.lon, mid.lat), att, u: [], o: {}, r: [], note: "", open: true };
       const join = (u) => b.u.push({ id: u.id, x: 0, h: hpOf(d, u) });
       us.forEach(join);
       /* enemies close by are pulled in unless some were picked; the chair can take them out again */
@@ -493,20 +497,10 @@
         q.x = int(a.lose.x, 0, 1);
         const u = d.units.find((v) => v.id === q.id); if (u && !q.x && u.hp === 0) setHp(d, u, 1);
       }
-      /* the conditions the estimate uses: morale of each side (null: its political meter), the multiplier, artillery out of reach */
-      if (a.o && typeof a.o === "object") {
-        const o = b.o = b.o || {};
-        ["am", "dm"].forEach((k) => { if (a.o[k] === null) delete o[k]; else if (a.o[k] !== undefined) o[k] = int(a.o[k], 0, 100); });
-        if (a.o.mult !== undefined) { const m = Math.round(Number(a.o.mult) * 100) / 100; if (!(m >= 0.1 && m <= 5)) throw err("number"); if (m === 1) delete o.mult; else o.mult = m; }
-        if (a.o.far !== undefined) { if (a.o.far) o.far = 1; else delete o.far; }
-      }
-      if (a.res !== undefined) { if (![null, "att", "def", "draw"].includes(a.res)) throw err("result"); b.res = a.res; }
-      if (a.mr !== undefined) b.mr = int(a.mr, -100, 100);
-      if (a.mb !== undefined) b.mb = int(a.mb, -100, 100);
-      if (a.dmr != null) b.mr = Math.max(-100, Math.min(100, b.mr + int(a.dmr, -100, 100)));
-      if (a.dmb != null) b.mb = Math.max(-100, Math.min(100, b.mb + int(a.dmb, -100, 100)));
+      /* artillery out of reach: it hits and takes no damage */
+      if (a.o && typeof a.o === "object" && a.o.far !== undefined) { b.o = b.o || {}; if (a.o.far) b.o.far = 1; else delete b.o.far; }
       if (a.note !== undefined) b.note = text(a.note, 2000);
-      if (a.att !== undefined && a.att !== b.att) { b.att = sideOf(a.att); const o = b.o || {}, { am, dm } = o; delete o.am; delete o.dm; if (dm != null) o.am = dm; if (am != null) o.dm = am; }
+      if (a.att !== undefined) b.att = sideOf(a.att);
       ctx.quiet = true;
       return { s: b.att, x: "Battle near " + b.place + " changed" };
     },
@@ -520,10 +514,10 @@
       r.push({ hit: f.main.done, back: f.back.done }); if (r.length > 100) throw err("number");
       return { s: b.att, x: "Battle near " + b.place + ", round " + r.length + ": " + SIDES[b.att].name + " attacked for " + f.main.done + ", " + SIDES[other(b.att)].name + " struck back for " + f.back.done + (dead.length ? ". Destroyed: " + dead.map((l) => l.name).join(", ") : "") };
     },
+    /* takes destroyed units off the map. The meters stay as they are: the chairs move those themselves (meter.adjust) */
     "battle.close"(d, a, ctx) {
       const b = d.battles.find((q) => q.id === a.id); if (!b) throw err("battle");
       if (!b.open) throw err("closed");
-      if (!b.res) throw err("result");
       const lost = { r: 0, b: 0 }, names = [], gone = [];
       b.u.forEach((q) => {
         const u = d.units.find((v) => v.id === q.id); if (!u) return;
@@ -532,10 +526,9 @@
         if (q.x) { lost[u.s] += 1; names.push(u.name); gone.push(u); }
       });
       bury(d, gone);
-      d.meter.r = Math.max(0, Math.min(100, d.meter.r + b.mr)); d.meter.b = Math.max(0, Math.min(100, d.meter.b + b.mb));
       b.open = false; b.done = ctx.now;
-      const res = b.res === "draw" ? "both sides pulled back" : (b.res === "att") === (b.att === "r") ? "the Communist Pact won" : "the UN Joint Task Force won";
-      return { s: b.att, x: "Battle near " + b.place + " closed: " + res + ". Lost " + lost.r + " Communist Pact and " + lost.b + " UN Joint Task Force units" + (names.length ? " (" + names.join(", ") + ")" : "") + (b.note ? ". " + b.note : "") };
+      const n = (b.r || []).length;
+      return { s: b.att, x: "Battle near " + b.place + " closed" + (n ? " after " + n + (n === 1 ? " round" : " rounds") : "") + ". Lost " + lost.r + " Communist Pact and " + lost.b + " UN Joint Task Force units" + (names.length ? " (" + names.join(", ") + ")" : "") + (b.note ? ". " + b.note : "") };
     },
     "check.yes"(d, a, ctx) {
       const i = d.check.find((q) => q.id === a.id); if (!i) throw err("decided");
@@ -669,7 +662,7 @@
       obj(n.siege) && Object.keys(n.siege).every((c) => own(CITY, c) && obj(n.siege[c]) && (n.siege[c].s === "r" || n.siege[c].s === "b") && whole(n.siege[c].turn, 0, 999)) && sides(n.fell, 0, FALL_MAX) &&
       list(n.check, 500, (i) => ID.test(i.id) && (i.s === "r" || i.s === "b") && (i.t === "take" ? own(CITY, i.city) : (i.t === "cut" || i.t === "fall") && whole(i.n, 1, FALL_AT) && str(i.place, 80) && Array.isArray(i.units) && i.units.every((id) => ID.test(id)))) &&
       list(n.battles, 2000, (b) => ID.test(b.id) && (b.att === "r" || b.att === "b") && str(b.place, 80) && Array.isArray(b.u) && b.u.every((q) => obj(q) && ID.test(q.id) && whole(q.x || 0, 0, 99999) && (q.k == null || own(KIND, q.k)) && (q.name == null || str(q.name, 80)) && ["h", "e", "f"].every((k) => q[k] == null || whole(q[k], 0, POWER_MAX))) &&
-        (b.o == null || (obj(b.o) && ["am", "dm"].every((k) => b.o[k] == null || whole(b.o[k], 0, 100)) && (b.o.mult == null || num(b.o.mult, 0.1, 5)))) && (b.r == null || list(b.r, 100, (x) => whole(x.hit, 0, 1e6) && whole(x.back, 0, 1e6))) && whole(b.mr, -100, 100) && whole(b.mb, -100, 100)) &&
+        (b.o == null || (obj(b.o) && ["am", "dm"].every((k) => b.o[k] == null || whole(b.o[k], 0, 100)) && (b.o.mult == null || num(b.o.mult, 0.1, 5)))) && (b.r == null || list(b.r, 100, (x) => whole(x.hit, 0, 1e6) && whole(x.back, 0, 1e6))) && ["mr", "mb"].every((k) => b[k] == null || whole(b[k], -100, 100))) &&
       str(n.ground, 60000) && /^(\d{1,5}[rb])+$/.test(n.ground) && n.ground.split(/[rb]/).reduce((t, v) => t + +v, 0) === KOREA.length &&
       list(n.log, 5000, (l) => num(l.t, 0, 1e15) && str(l.x, 10000)) && list(n.hist, 1000, (h) => own(PHASE, h.ph) && num(h.at, 0, 1e15));
   }

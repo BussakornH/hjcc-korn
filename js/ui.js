@@ -8,6 +8,7 @@ export const I = {
   back: '<path d="M12 4 6 10l6 6"/>', plus: '<path d="M10 4v12M4 10h12"/>', minus: '<path d="M4 10h12"/>', yes: '<path d="m4 10.5 4 4 8-9"/>', no: '<path d="m5 5 10 10M15 5 5 15"/>',
   warn: '<path d="M10 3 18 17H2zM10 8v4.5M10 14.5v.2"/>', sun: '<circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.5 4.5l1 1M14.5 14.5l1 1M4.5 15.5l1-1M14.5 5.5l1-1"/>',
   out: '<path d="M8 3H3v14h5M8 10h9M13.5 6l4 4-4 4"/>', pause: '<path d="M7 4v12M13 4v12"/>', play: '<path d="M6 4l10 6-10 6z"/>', next: '<path d="m8 4 6 6-6 6"/>', prev: '<path d="M12 4 6 10l6 6"/>',
+  pol: '<path d="M3 13.5a7 7 0 0 1 14 0M10 13.5 13.5 9M3 17h14"/>',
   pen: '<path d="M13 3.5 16.5 7 7 16.5H3.5V13z"/>'
 };
 /* Unit symbols after NATO's: the frame shows the side and where it fights (diamond or rectangle on land, round at sea, an arch in the air), the mark what it is */
@@ -84,7 +85,7 @@ export const ERR = {
   tokens: "Not enough tokens for that.", limit: "Only 10 units can be raised in one turn.", conscription: "Conscription raises 20 to 40 units at once.", militia: "Only militia can be trained into infantry.", unplaced: "Put the unit on the map first.", waiting: "The clock has not started yet.", name: "Give the unit a name.", kind: "Pick a type.",
   empty: "Nothing to do yet: add something first.", immobile: "Anti-aircraft units cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.",
   phase: "The phase changed meanwhile. Look at the top bar and try again.", "too-soon": "The phase only just changed. Click again if you meant it.", unit: "That unit is gone.",
-  battle: "That battle is gone.", closed: "That battle is already closed.", result: "Pick a result first.", nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
+  battle: "That battle is gone.", closed: "That battle is already closed.", nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
   busy: "Too many changes at once. Try again.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", stroke: "Drag over the map to paint.", dead: "That unit was destroyed in its battle. Press Spare there first.", round: "That round was already applied. Look at the losses and go again if you meant it.", "one-side": "Tick at least one unit on each side first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
   "cut-off": "That unit is cut off from supply. It can only move while it is in a battle: start one from its panel on the map.", decided: "That was already decided.",
   held: "That side already holds that city.", city: "That is not a city a side can hold.",

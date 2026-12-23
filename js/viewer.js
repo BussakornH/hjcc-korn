@@ -1,19 +1,13 @@
 /* The Viewer page: the two political meters and the turn, readable from the back of the room. */
 import { call, me, signOut } from "./api.js";
 import { ic, I, theme, themeLabel, clock, esc } from "./ui.js";
+import { gauge } from "./parts.js";
 const $ = (id) => document.getElementById(id), app = $("app"), flip = theme(app);
 const C = window.Core;
 let data = null, skew = 0, gotAt = 0;
 
 function tape(side, name, m) {
-  const H = 560, yy = (v) => H - v / 100 * H, left = side === "r", cls = left ? "red" : "blu";
-  let tx = "";
-  for (let v = 0; v <= 100; v += 10) {
-    tx += `<path d="M${left ? (v % 20 ? 162 : 150) : 0} ${yy(v)}H${left ? 180 : v % 20 ? 18 : 30}" stroke="var(--ed)" stroke-width="2"/>`;
-    if (v % 20 === 0) tx += `<text x="${left ? 138 : 42}" y="${yy(v) + 6}" text-anchor="${left ? "end" : "start"}" font-size="18" fill="var(--mut)">${v}</text>`;
-  }
-  const gx = left ? 180 : -90, low = m < C.COLLAPSE;
-  const g = `<svg role="img" aria-label="${name} political meter at ${m} percent" style="height:var(--h);width:auto" viewBox="${left ? 90 : -90} -12 180 ${H + 24}" font-family="B612,Verdana,sans-serif"><defs><pattern id="hz${side}" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v12" stroke="var(--act)" stroke-width="7"/></pattern></defs><rect x="${gx}" y="0" width="90" height="${H}" fill="var(--b3)"/><rect x="${gx}" y="${yy(m)}" width="90" height="${m / 100 * H}" fill="var(--${cls})"/><rect x="${gx}" y="${yy(15)}" width="90" height="${0.15 * H}" fill="url(#hz${side})" fill-opacity=".55"/><path d="M${gx} ${yy(15)}h90" stroke="var(--ink)" stroke-width="3"/>${tx}</svg>`;
+  const left = side === "r", cls = left ? "red" : "blu", low = m < C.COLLAPSE, g = gauge(side, name, m);
   const words = `<div style="${left ? "text-align:right" : ""}"><h2 style="font-size:32px;line-height:1.2;max-width:9em;${left ? "margin-left:auto" : ""}">${name}</h2><strong class="num ${cls}" style="display:block;font-size:112px;line-height:1.05;letter-spacing:-.02em;margin-top:28px">${m}%</strong>${low ? '<p style="font-size:20px;margin-top:6px;font-weight:700" class="' + cls + '">Below 15%: the government may collapse</p>' : ""}</div>`;
   return `<section style="display:flex;align-items:center;gap:36px" aria-label="${name}">${left ? words + g : g + words}</section>`;
 }

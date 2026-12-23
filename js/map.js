@@ -158,14 +158,14 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   }
   function drawUnits() {
     if (!view.w) return;
-    const hl = st.hl || new Set(), dim = st.dim || null, picks = st.picks || new Set(), z = size(), back = focusMark(units), k = M.w / view.w;
+    const hl = st.hl || new Set(), picks = st.picks || new Set(), z = size(), back = focusMark(units), k = M.w / view.w;
     nodes = arrange();
     q(".leads").innerHTML = nodes.filter((n) => n.first && Math.hypot(n.px - n.ax, n.py - n.ay) > 26).map((n) => `<path d="M${(n.px * k).toFixed(1)} ${(n.py * k).toFixed(1)}L${(n.ax * k).toFixed(1)} ${(n.ay * k).toFixed(1)}"/><circle cx="${(n.ax * k).toFixed(1)}" cy="${(n.ay * k).toFixed(1)}" r="${(3 * k).toFixed(2)}"/>`).join("");
     const h = nodes.map((g) => {
       const u = g.list[0], n = g.list.length, ids = g.list.map((x) => x.id), on = ids.every((i) => picks.has(i)), what = C.SIDES[u.s].name + " " + C.KIND[u.k].name.toLowerCase();
       const left = st.doc ? g.list.reduce((t, x) => t + C.percent(st.doc, x), 0) / n : 100, cut = Math.max(0, ...g.list.map((x) => x.cut || 0));
       const title = (n === 1 ? u.name + ", " + what : n + " " + what + " units") + (g.gone ? ". Destroyed, leaves the map when its battle closes" : left < 100 ? ". " + Math.round(left) + "% of its strength" : "") + (cut ? ". Cut off for " + cut + (cut === 1 ? " Reaction" : " Reactions") : "");
-      return `<button type="button" class="un${n > 1 ? " crowd" : ""}${g.gone ? " gone" : ""}${ids.some((i) => hl.has(i)) ? " hl" : ""}${dim && !ids.some((i) => dim.has(i)) ? " dim" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${on}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px">${sym(u.s, u.k, z)}${left < 100 && !g.gone ? `<u><s style="width:${left}%"></s></u>` : ""}${cut ? `<i data-n="Cut ${cut}"></i>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${on && picks.size === 1 ? `<em>${esc(u.name)}</em>` : ""}</button>`;
+      return `<button type="button" class="un${n > 1 ? " crowd" : ""}${g.gone ? " gone" : ""}${ids.some((i) => hl.has(i)) ? " hl" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${on}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px">${sym(u.s, u.k, z)}${left < 100 && !g.gone ? `<u><s style="width:${left}%"></s></u>` : ""}${cut ? `<i data-n="Cut ${cut}"></i>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${on && picks.size === 1 ? `<em>${esc(u.name)}</em>` : ""}</button>`;
     }).join("");
     if (units.__h !== h) { units.innerHTML = units.__h = h; if (back) back(); }
     drawNames();

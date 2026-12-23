@@ -4,7 +4,7 @@ The tracker for the Historical Special Operations Committee (HSOC) at KMIDS MUN 
 Static pages plus serverless functions in `api/`, on Vercel with a Neon Postgres database. PC only.
 
 - `index.html`: sign in. 30 public domain photographs from the war (`photos/`, sources in `js/photos.js`) change once a minute.
-- `app.html`: the operator console. Map, Forces, Combat, Rules, and Admin for administrators (`js/app.js`, `js/pages/`).
+- `app.html`: the operator console. Map, Forces, Combat, Political, Rules, and Admin for administrators (`js/app.js`, `js/pages/`).
 - `viewer.html`: the two political meters and the turn, nothing else. For the projector and for Viewer accounts.
 - `core.js`: every game rule and every change to the game. The server runs it for each change; the pages load the same file for the rule checks.
 
@@ -41,16 +41,16 @@ the server adds, so every click counts).
 What the rules say, and where the draft is silent:
 - Tokens: 120 a side, refilled at the start of every Deliberation; unspent tokens are lost. Research adds a third of what was spent, rounded down, to every later Deliberation.
 - 10 units a side per turn when bought with tokens. Conscription (20 to 40 units, the entire cabinet) and character abilities are free and do not count toward the 10: the draft is silent, and the owner confirmed this on 22 December 2026. "Set-up" is free placement for the starting positions.
-- Directives are collected with a Google Form, outside this site. The chairs check them against the rules themselves (espionage as a cabinet directive, the entire cabinet for conscription, 3 press releases per side per Deliberation) and enter the results here: units on Forces and the map, the meter from the top bar.
+- Directives are collected with a Google Form, outside this site. The chairs check them against the rules themselves (espionage as a cabinet directive, the entire cabinet for conscription, 3 press releases per side per Deliberation) and enter the results here: units on Forces and the map, the meters on the Political page.
 - Tokens spent during Initial Deliberation are not given back: they count against Deliberation 1, and so do those units against its 10.
 - No clock starts by itself. A new game shows 40:00 until a chair presses Start Initial Deliberation, and every later phase starts on its own button.
 - Phase changes must be at least 1.5 seconds apart, so a second click cannot skip a phase.
 - Combat: the draft has no attack or defence numbers, so these are house rules built on the old HCC system. Every type has an attack and a strength (`POWER` in `core.js`, the old booklet's numbers times ten); chairs can change them on Forces, for both sides at once.
-  - One round (`fight`): the attackers' attack is added up, times their morale, times the chair's multiplier, and comes off the defenders' strength, first unit listed first. The defenders strike back with their own morale; one destroyed in that round strikes back at half. Morale is the side's political meter unless the chair sets another figure for the battle.
+  - One round (`fight`): the attackers' attack is added up, times their morale, and comes off the defenders' strength, first unit listed first. The defenders strike back with their own morale; one destroyed in that round strikes back at half. Morale is the side's political meter.
   - A unit at 75% of its strength or less attacks at 80%, at 50% or less at 60%, at 25% or less at 20%, and under 10% not at all.
-  - The page only estimates. Nothing changes until a chair presses Apply this round, and a chair can destroy or spare any unit by hand. Closing the battle takes destroyed units off the map and moves the meters.
+  - The page only estimates. Nothing changes until a chair presses Apply this round, and a chair can destroy or spare any unit by hand. Closing the battle takes destroyed units off the map. No winner is recorded and the meters stay as they are.
   - Destroyed units are listed at the bottom of Forces, where Bring back returns one at a tenth of its strength, to be placed again.
-- Political meter: starts at 80%. Below 15% a red banner warns that the government may collapse.
+- Political meter: starts at 80%. Chairs change it on the Political page, one side or both in one step, with a reason that only they see. The viewer screen asks for the meters every 3 seconds and draws the same gauges (`gauge` in `js/parts.js`). Taking a city and a surrender move the meters too, once a chair confirms them. Below 15% a red banner warns that the government may collapse.
 - Starting forces and characters are not in the draft: nothing is placed until the chairs set it up.
 - Cities and supply are house rules, agreed with the owner on 22 December 2026, because the draft has none. `survey` in `core.js` runs at the start of every Reaction and only lists what it found (`check`); a chair confirms or leaves each one on the Map page, under Ground. Taking a city needs a land unit within 15 km and no defending land unit for two Reactions in a row, and moves the meters 5 and 3 (10 and 5 for Seoul and Pyongyang). Units cut off from supply are held in place, then attack at half, then surrender. Chairs can also hand a city over by hand.
 - The ground is held cell by cell (5 km) in `ground`, and nobody draws a front line: `claim` in `core.js` runs when a land unit moves and gives its side what it enters, `sweep` clears closed-off patches with nobody on them, and the map draws the result (`js/ground.js`). Flat colour is a side's own ground, 45° lines are ground it advanced into, red and blue stripes are contested. The "Paint ground" tool lets a chair correct it. Destroyed units hold and contest nothing. Being cut off means having no way back to supply over ground of one's own side.
