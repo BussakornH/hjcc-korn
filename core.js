@@ -712,10 +712,23 @@
     d.lost.forEach((u) => add(u.s, u.k, 1)); d.units.forEach((u) => add(u.s, u.k, 1 - hpOf(d, u) / power(d, u.k).hp));
     return out;
   }
+  /* The game as anyone may see it. A small force behind enemy lines must not give itself away: its patch of ground is drawn as the enemy's, and it does
+     not make anything contested. The patch shows once more than QUIET land units hold it, or once it has a city of theirs. */
+  const QUIET = 3;
+  function inPublic(d) {
+    const g = unpack(d.ground), out = g.slice(), seen = new Uint8Array(SIZE), force = new Map(), towns = new Set(), parts = [], land = d.units.filter((u) => placed(u) && isLand(u));
+    land.forEach((u) => { const i = ashore([u.lon, u.lat], 12, (j) => g[j] === NUM[u.s]); if (i >= 0) force.set(i, (force.get(i) || 0) + 1); });
+    Object.keys(CITY).forEach((n) => { const i = ashore(cityAt(n), 12, (j) => g[j] === NUM[d.held[n]]); if (i >= 0) towns.add(i); });
+    KOREA.forEach((i) => { if (!seen[i]) { const me = g[i], part = flood([i], (j) => g[j] === me, seen); parts.push({ me, part, show: part.some((j) => towns.has(j) || APART[j]) || part.reduce((t, j) => t + (force.get(j) || 0), 0) > QUIET }); } });
+    [1, 2].forEach((me) => { const own = parts.filter((p) => p.me === me).sort((a, b) => b.part.length - a.part.length); if (own.length) own[0].show = true; });   /* a side's main ground always shows */
+    parts.forEach((p) => { if (!p.show) p.part.forEach((j) => { out[j] = 3 - p.me; }); });
+    return Object.assign({}, d, { ground: pack(out), units: land.filter((u) => ashore([u.lon, u.lat], HOLD_KM, (j) => out[j] === NUM[u.s]) >= 0) });
+  }
   /* What anyone may see without an account: the meters, who holds which ground and city, what is contested, and the losses.
-     Never a unit, its name or its place, nor the phase, tokens, the log or what the chairs still have to decide. hot: the contested cells, packed like the ground */
+     Never a unit, its name or its place, nor a small force behind enemy lines, the phase, tokens, the log or what the chairs still have to decide. hot: the contested cells, packed like the ground */
   function viewerOf(d, now) {
-    return { v: d.v, now, meter: d.meter, ground: d.ground, hot: pack(disputed(d)), held: d.held, siege: Object.fromEntries(Object.keys(d.siege).map((n) => [n, 1])), losses: losses(d) };
+    const open = inPublic(d);
+    return { v: d.v, now, meter: d.meter, ground: open.ground, hot: pack(disputed(open)), held: d.held, siege: Object.fromEntries(Object.keys(d.siege).filter((n) => !contested(d, n) || contested(open, n)).map((n) => [n, 1])), losses: losses(d) };
   }
 
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,

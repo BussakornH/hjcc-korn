@@ -154,6 +154,17 @@ test("anyone may see the meters, the ground and the losses, but never a unit or 
   assert.ok(!/Secret|Hidden|infantry|"lon"|"units"|"tok"|"log"|"check"/.test(all), "no names, types, places or tokens");
   const hot = C.unpack(w.hot), real = C.disputed(d); assert.ok(real.some((x) => x)); C.KOREA.forEach((i) => assert.equal(hot[i] === 1, real[i] === 1)); assert.equal(w.ground, d.ground);
 });
+test("a small force behind enemy lines does not show on the open screen, a big one or one with a city does", () => {
+  const front = [["r", "infantry", 127.1, 37.9, "F1"], ["b", "infantry", 127.1, 37.8, "F2"]], plain = C.viewerOf(field(C.initial(0), front), 0), cells = (t) => C.KOREA.filter((i) => C.unpack(t)[i] === 1).length;
+  const raid = field(C.initial(0), front.concat([["b", "special", 127.2, 39.9, "Raiders"], ["r", "infantry", 127.3, 39.9, "Guards"]])), v = C.viewerOf(raid, 0);
+  assert.notEqual(raid.ground, field(C.initial(0), front).ground, "the chairs see the patch"); assert.equal(v.ground, plain.ground, "viewers do not"); assert.equal(v.hot, plain.hot, "nor stripes around it, and the front keeps its own"); assert.ok(cells(v.hot) > 0);
+  const land = (n) => front.concat(Array.from({ length: n }, (_, k) => ["b", "infantry", 125.6 + k * 0.1, 39.2, "L" + k]));
+  assert.equal(C.viewerOf(field(C.initial(0), land(3)), 0).ground, plain.ground, "three units stay unseen"); const big = field(C.initial(0), land(4)); assert.equal(C.viewerOf(big, 0).ground, big.ground, "four show");
+  /* sneaking up on a city behind the lines: not named as contested until the city falls */
+  let s = field(run(C.initial(0), { op: "phase.next", to: "idp" }), [["b", "infantry", 127.43, 39.1, "Spies"]]); s = run(run(s, { op: "phase.next", to: "dp" }, { now: 1e6 }), { op: "phase.next", to: "rp" }, { now: 2e6 });
+  assert.ok(s.siege.Wonsan, "the chairs are told"); let w = C.viewerOf(s, 0); assert.deepEqual([w.siege, w.ground, cells(w.hot)], [{}, C.initial(0).ground, 0]);
+  s = run(s, { op: "city.set", city: "Wonsan", s: "b" }); w = C.viewerOf(s, 0); assert.equal(w.ground, s.ground, "once they have the city it shows"); assert.equal(w.held.Wonsan, "b");
+});
 test("losses count destroyed units and the strength missing in the field, side by side", () => {
   let d = field(C.initial(0), [["r", "infantry", 127, 38.5, "A"], ["r", "tank", 127.2, 38.5, "T"], ["r", "special", 127.3, 38.5, "S"], ["b", "infantry", 127, 37, "B"], ["b", "light", 130, 37, "L"]]); const id = (n) => d.units.find((u) => u.name === n).id;
   assert.deepEqual(C.losses(d), { r: {}, b: {} });
