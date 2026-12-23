@@ -62,6 +62,7 @@ export default {
       const file = f.files && f.files[0]; f.value = ""; if (!file) return;
       let doc; try { doc = JSON.parse(await file.text()); } catch (e) { toast("That file is not a SENTINEL backup.", true); return; }
       if (doc && doc.game) doc = doc.game;
+      let sound = false; try { sound = C.valid(C.upgrade(doc)); } catch (e) { /* not a game at all */ } if (!sound) { toast("That file is not a SENTINEL backup.", true); return; }
       if (!confirm("Replace the whole game with the backup from " + file.name + "? The game as it is now is lost unless you downloaded a backup.")) return;
       const r = await ctx.act({ op: "admin.restore", doc });
       if (r.ok) { clearOv(ctx); toast("Game restored from the backup"); ctx.redraw(); }

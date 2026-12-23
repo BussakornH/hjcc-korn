@@ -4,7 +4,7 @@ import { esc, ic, I, fill, toast, sym, num } from "../ui.js";
 import { spot, cutNote, hpBar } from "../parts.js";
 const C = window.Core, NEAR = 90;
 
-const pc = (a, b) => (b ? Math.round(a / b * 100) : 0), set = (ctx, a) => ctx.act(Object.assign({ op: "combat.set" }, a));
+const pc = (a, b) => (b ? Math.round(a / b * 100) : 0), set = (ctx, a) => ctx.lineup(a);
 const fighters = (ctx) => ctx.doc.combat.u.map((id) => ctx.doc.units.find((v) => v.id === id)).filter((v) => v && v.lon != null);
 
 /* one side: who fights, in the order they take damage, then the ones close by */

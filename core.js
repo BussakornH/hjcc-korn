@@ -468,6 +468,8 @@
     },
     /* one side: s and d. Both sides in one step: r and b */
     "meter.adjust"(d, a, ctx) {
+      /* two chairs at once: nobody lands on a number they did not see */
+      if (a.seen !== undefined && ["r", "b"].some((s) => !a.seen || a.seen[s] !== d.meter[s])) throw err("meter-moved");
       const by = a.s !== undefined ? { [sideOf(a.s)]: a.d } : { r: a.r || 0, b: a.b || 0 }, why = text(a.why, 200), moved = [];
       Object.keys(by).forEach((s) => {
         const was = d.meter[s], v = d.meter[s] = Math.max(0, Math.min(100, was + int(by[s], -100, 100)));
