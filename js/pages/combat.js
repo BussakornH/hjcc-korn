@@ -27,7 +27,7 @@ function estimate(ctx) {
   const names = (L, h) => L.map((l) => `${esc(l.name)} ${l.atk}`).join(" + ") + (L.length > 1 ? ` = <b>${num(h.atk)}</b>` : "");
   const falls = (L) => L.map((l) => `${esc(l.name)} ${l.was} to <b>${l.now}</b>`).join(", ");
   /* the first line stays in sight while the lists above are scrolled */
-  return `<div class="hd est"><h2>Estimate</h2><span class="num" style="margin-right:auto">${num(f.main.done)} dealt, ${num(f.back.done)} struck back</span><button type="button" class="bt go" data-act="cbt.hit" data-n="${c.n + 1}">Apply damage</button></div>
+  return `<div class="hd est"><h2>Estimate</h2><span class="num" style="margin-right:auto">${num(f.main.done)} dealt, ${num(f.back.done)} struck back</span><button type="button" class="bt go" data-act="cbt.hit" data-n="${c.n + 1}" data-seen="${esc(C.lineOf(ctx.doc))}">Apply damage</button></div>
 <section style="background:var(--b1)" aria-label="Estimate"><div class="sum" style="grid-template-columns:repeat(4,1fr)">${big("Damage dealt", num(f.main.done), pc(f.main.done, hp) + "% of " + num(hp) + " strength")}${big("Defenders destroyed", dead(f.D) + " <small>of " + f.D.length + "</small>", esc(D), "")}${big("Struck back", num(f.back.done), pc(f.back.done, hpA) + "% of " + num(hpA) + " strength")}${big("Attackers destroyed", dead(f.A) + " <small>of " + f.A.length + "</small>", esc(A), "")}</div>
 <table class="tbl"><thead><tr><th scope="col" style="width:32%">Unit</th><th scope="col" class="n">Attack</th><th scope="col" class="n">Strength</th><th scope="col" class="n">After</th><th scope="col" class="n">Change</th><th scope="col">Left</th></tr></thead><tbody>${f.A.map((l) => row(l, "Attacking")).join("")}${f.D.map((l) => row(l, "Defending")).join("")}</tbody></table>
 <div class="pad"><button type="button" class="bt sm" data-act="cbt.work" aria-expanded="${!!ctx.u.work}">${ctx.u.work ? "Hide the working" : "Show the working"}</button>${ctx.u.work ? `<ol style="margin:14px 0 0;padding-left:20px;display:grid;gap:12px">
@@ -57,7 +57,7 @@ export default {
     "cbt.work": (b, ctx) => { ctx.u.work = !ctx.u.work; ctx.redraw(); },
     "cbt.swap": (b, ctx) => set(ctx, { att: C.other(ctx.doc.combat.att) }),
     "cbt.hit": async (b, ctx) => {
-      const f = C.fight(ctx.doc), dead = f ? f.A.concat(f.D).filter((l) => !l.now).map((l) => l.name) : [], r = await ctx.act({ op: "combat.hit", n: +b.dataset.n });
+      const f = C.fight(ctx.doc), dead = f ? f.A.concat(f.D).filter((l) => !l.now).map((l) => l.name) : [], r = await ctx.act({ op: "combat.hit", n: +b.dataset.n, seen: b.dataset.seen });
       if (r.ok) toast("Damage applied." + (dead.length ? " Destroyed: " + dead.slice(0, 4).join(", ") + (dead.length > 4 ? " and " + (dead.length - 4) + " more" : "") + "." : ""));
     }
   }

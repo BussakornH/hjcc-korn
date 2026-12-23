@@ -83,6 +83,13 @@ test("units move one or several at a time; anti-aircraft only for an administrat
   run(d, { op: "unit.move", id: aa, lon: 126.5, lat: 38.3 }, { admin: true });
   bad(d, { op: "unit.move", id: inf[0], lon: 150, lat: 38.3 }, "place");
 });
+test("damage is applied only to the line-up the chair was looking at", () => {
+  let d = field(C.initial(0), [["r", "infantry", 127, 38.2, "Red"], ["b", "infantry", 127.1, 38, "Blue"], ["b", "tank", 127.2, 38, "Late"]]); const id = (n) => d.units.find((u) => u.name === n).id;
+  d = run(d, { op: "combat.set", units: [id("Red"), id("Blue")] }); const seen = C.lineOf(d);
+  const more = run(d, { op: "combat.set", add: [id("Late")] }), healed = run(d, { op: "unit.hp", id: id("Blue"), d: -10 });
+  bad(more, { op: "combat.hit", n: 1, seen }, "line-up"); bad(healed, { op: "combat.hit", n: 1, seen }, "line-up");
+  assert.equal(run(d, { op: "combat.hit", n: 1, seen }).combat.n, 1);
+});
 test("a moved group keeps its shape, but troops stay on land and ships on the water", () => {
   let d = started(); [["infantry", 127.3, 36.8, "Lead"], ["infantry", 128.8, 37.5, "Coast"], ["tank", 127.95, 37.55, "Hills"], ["light", 130.1, 37.2, "Ships"]].forEach(([k, lon, lat, name]) => { d = add(d, "b", k, 1, { name }); d = run(d, { op: "unit.move", id: d.units.at(-1).id, lon, lat }); });
   const land = (u) => /[a-r]/.test(C.LAND.cells[C.cellAt(u.lon, u.lat)] || ""), by = (n) => d.units.find((u) => u.name === n), ids = d.units.map((u) => u.id);
