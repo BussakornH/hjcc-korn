@@ -140,6 +140,14 @@ test("bad input is refused, never stored", () => {
   bad(d, { op: "ground.paint", s: "r", r: 15, pts: [] }, "stroke"); bad(d, { op: "ground.paint", s: "r", r: 900, pts: [[126, 38]] }, "number"); bad(d, { op: "ground.paint", s: "r", r: 15, pts: [[1, 2]] }, "place");
 });
 
+test("lists and objects where a word or a number belongs are refused, never a crash", () => {
+  const d = add(deliberating(), "r", "infantry", 1), odd = [{ toString: 1 }, { valueOf: 1 }, [[1]], [], {}];
+  odd.forEach((v) => {
+    bad(d, { op: "phase.time", add: v }, "number"); bad(d, { op: "meter.adjust", r: v, b: 0 }, "number"); bad(d, { op: "power.set", k: v, atk: 1, hp: 1 }, "kind"); bad(d, { op: "raise", s: "r", k: v }, "kind"); bad(d, { op: "phase.next", to: v }, "phase");
+    bad(d, { op: "unit.move", id: d.units[0].id, lon: v, lat: 38 }, "place"); bad(d, { op: "city.set", s: "r", city: v }, "city", { admin: true }); bad(d, { op: "unit.rename", id: d.units[0].id, name: v }, "name"); bad(d, { op: v }, "op");
+  });
+});
+
 test("undo names the change it means and will not undo someone else's newer one", () => {
   let d = run(C.initial(0), { op: "raise", s: "r", k: "infantry", mode: "setup" }, { u: "a" });
   const mine = d.undo[0].k;
@@ -348,6 +356,13 @@ test("ground nearer to an enemy unit stays with the enemy and is disputed; citie
   assert.equal(C.disputed(d)[C.cellAt(...SEOUL)], 1, "a contested city shows as disputed");
   d = run(d, { op: "city.set", city: "Seoul", s: "r" }); assert.equal(holds(d, ...SEOUL), "r");
 });
+test("an enemy that only passes by leaves a unit the ground it stands on", () => {
+  /* the Guard stands 6 km beside the road from Kaesong to Suwon that the Pact unit drives down */
+  const before = field(deliberating(), [["b", "infantry", 127.2, 37.62, "Guard"], ["r", "infantry", 127.13, 38.2, "Racer"]]), d = go(before, "Racer", 127.13, 37.05);
+  assert.equal(holds(before, 127.2, 37.62), "b"); assert.equal(holds(d, 127.2, 37.62), "b", "the ground under the Guard"); assert.equal(holds(d, 127.13, 37.05), "r"); assert.equal(holds(d, 127.08, 37.45), "r", "the way there");
+  assert.equal(d.units.length, 2);
+});
+
 test("provinces count what each side holds", () => {
   const p = C.provinces(C.initial(0));
   assert.deepEqual([p.a, p.p.s, p.q.s], [{ r: 100, b: 0, s: "r" }, "b", "b"]); assert.equal(Object.keys(p).length, 15);

@@ -1,5 +1,5 @@
 /* The operator console: top bar, the day's phases under it, page rail, keeping in step with the server, and the actions every page shares. */
-import { call, me, signOut } from "./api.js";
+import { call, meForSure, signOut } from "./api.js";
 import { esc, ic, I, flag, clock, hhmm, theme, themeLabel, toast, fill, errText, cls, plural } from "./ui.js";
 import mapPage from "./pages/map.js";
 import forcesPage from "./pages/forces.js";
@@ -22,7 +22,7 @@ ctx.act = async (a, quiet) => {
   const r = await call("POST", "/api/state", a);
   if (r.status === 200 && r.json.doc) { take(r.json); return { ok: true, made: r.json.made }; }
   if (r.status !== 401) toast(errText(r.json.error), true);
-  if (r.json.error === "phase") pull();
+  if (["phase", "undo-moved", "unit", "applied", "decided"].includes(r.json.error)) pull();   /* someone else was first: show what they did */
   return { ok: false, error: r.json.error };
 };
 function take(j) {
@@ -33,11 +33,15 @@ function take(j) {
   drawTop(); drawRail(); drawBanner();
   if (first) route(); else ctx.redraw();
 }
-let pulling = false;
+/* two missed answers in a row: say that the page may be behind, until the server answers again */
+let pulling = false, missed = 0;
+function heard(ok) { const was = missed > 1; missed = ok ? 0 : missed + 1; if (was !== missed > 1) drawBanner(); }
+addEventListener("offline", () => { missed = 1; heard(false); });
+addEventListener("online", () => pull());
 async function pull() {
   if (pulling) return; pulling = true;
   const r = await call("GET", "/api/state" + (ctx.doc ? "?v=" + ctx.doc.v : ""));
-  pulling = false;
+  pulling = false; heard(r.status > 0 && r.status < 500);
   if (r.status === 200) take(r.json);
   else if (r.status === 403) location.replace("/viewer.html");
 }
@@ -81,8 +85,8 @@ function drawRail() {
   }).join(""));
 }
 function drawBanner() {
-  const d = ctx.doc, low = ["r", "b"].filter((s) => d.meter[s] < C.COLLAPSE);
-  $("banner").innerHTML = low.map((s) => `<div class="banner" role="alert">${ic(I.warn)}${esc(C.SIDES[s].long)} is below 15%. Its government may collapse, and the other side wins.</div>`).join("");
+  const d = ctx.doc, low = d ? ["r", "b"].filter((s) => d.meter[s] < C.COLLAPSE) : [];
+  fill($("banner"), (missed > 1 ? `<div class="banner lostc" role="alert">${ic(I.warn)}No connection to the server. What you see may be old, and changes are not saved. Trying again.</div>` : "") + low.map((s) => `<div class="banner" role="alert">${ic(I.warn)}${esc(C.SIDES[s].long)} is below 15%. Its government may collapse, and the other side wins.</div>`).join(""));
 }
 
 /* ---------- pop-ups from the top bar ---------- */
@@ -116,7 +120,7 @@ const TOP = {
     const r = await ctx.act({ op: "phase.next", to });
     if (r.ok) toast(label.replace(/^Start /, "") + " started" + ((to === "dp" && ctx.doc.turn > 1) || to === "day" ? ". Tokens refilled." : to === "rp" && ctx.doc.check.length ? ". " + plural(ctx.doc.check.length, "decision") + " waiting on the Map page." : "."));
   },
-  async undo(b) { const x = C.lastUndo(ctx.doc); if (!x) return; const r = await ctx.act({ op: "undo", k: x.k }); if (r.ok) toast("Undid: " + x.x); },
+  async undo(b) { const x = C.lastUndo(ctx.doc); if (!x) return; const r = await ctx.act({ op: "undo", k: x.k }); if (r.ok) toast("Undid: " + (x.x.length > 110 ? x.x.slice(0, 110).replace(/\s+\S*$/, "") + "…" : x.x)); },
   theme() { flip(); drawTop(); if (ctx.page && ctx.page.theme) ctx.page.theme(ctx); },
   out() { signOut(); }
 };
@@ -161,12 +165,12 @@ root.addEventListener("submit", (e) => e.preventDefault());   /* Enter in a fiel
 root.addEventListener("change", (e) => { const t = e.target; if (t.type === "checkbox" || t.tagName === "SELECT") onField(e); const f = e.target.closest("[data-change]"); if (f && ctx.page.change) ctx.page.change[f.dataset.change] && ctx.page.change[f.dataset.change](f, ctx); });
 
 (async () => {
-  ctx.me = await me();
+  const down = () => { root.hidden = false; fill($("page"), '<p class="empty" role="status">Cannot reach the server. Trying again.</p>'); };
+  ctx.me = await meForSure(down);
   if (!ctx.me) { location.replace("/"); return; }
   if (ctx.me.role === "viewer") { location.replace("/viewer.html"); return; }
   root.hidden = false;
-  await pull();
-  if (!ctx.doc) { $("page").innerHTML = '<p class="empty">Cannot load the game. Reload the page.</p>'; return; }
+  for (await pull(); !ctx.doc; await pull()) { down(); await new Promise((r) => setTimeout(r, 3000)); }
   setInterval(pull, 2500);
   setInterval(tick, 1000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });

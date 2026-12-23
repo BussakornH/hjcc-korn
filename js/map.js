@@ -25,19 +25,19 @@ export function createMap(host, o) {
 ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCES[k].d}"/>`).join("")}
 <clipPath id="k-land">${Object.keys(PROVINCES).map((k) => `<use href="#kp-${k}"/>`).join("")}</clipPath>
 <clipPath id="k-n"><path d="M0 0H${M.w}V${Y38}H0Z"/></clipPath><clipPath id="k-s"><path d="M0 ${Y38}H${M.w}V${M.h}H0Z"/></clipPath>
-<clipPath id="k-r"><path class="sr" clip-rule="evenodd"/></clipPath><clipPath id="k-b"><path class="sb" clip-rule="evenodd"/></clipPath>
+<clipPath id="k-calm"><path class="sx" clip-rule="evenodd"/></clipPath><clipPath id="k-r"><path class="sr" clip-rule="evenodd"/></clipPath><clipPath id="k-b"><path class="sb" clip-rule="evenodd"/></clipPath>
 <pattern id="k-hr" class="pat" data-turn="45" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M3.5 0V7" stroke="var(--red)" stroke-width="1.5"/></pattern>
 <pattern id="k-hb" class="pat" data-turn="-45" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M3.5 0V7" stroke="var(--blu)" stroke-width="1.5"/></pattern>
 <pattern id="k-hx" class="pat" data-turn="45" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M2.5 0V10" stroke="var(--red)" stroke-width="2.2"/><path d="M7.5 0V10" stroke="var(--blu)" stroke-width="2.2"/></pattern>
 </defs><g clip-path="url(#k-land)"><g class="held"><path class="sr tint" fill="var(--red)" fill-rule="evenodd"/><path class="sb tint" fill="var(--blu)" fill-rule="evenodd"/>
-<g clip-path="url(#k-s)"><path class="sr" fill="url(#k-hr)" fill-rule="evenodd"/></g><g clip-path="url(#k-n)"><path class="sb" fill="url(#k-hb)" fill-rule="evenodd"/></g><path class="sh" fill="url(#k-hx)" fill-rule="evenodd"/></g></g>
+<g clip-path="url(#k-calm)"><g clip-path="url(#k-s)"><path class="sr" fill="url(#k-hr)" fill-rule="evenodd"/></g><g clip-path="url(#k-n)"><path class="sb" fill="url(#k-hb)" fill-rule="evenodd"/></g></g><path class="sh" fill="url(#k-hx)" fill-rule="evenodd"/></g></g>
 <g class="pfill"></g>
 <g class="water" fill="none">${Object.values(RIVERS).map((d) => `<path d="${d}"/>`).join("")}${Object.values(LAKES).map((d) => `<path class="lake" d="${d}"/>`).join("")}</g>
 <g class="plines" fill="none"></g>
 <g class="line" clip-path="url(#k-land)" fill="none"><path class="par" d="M0 ${Y38}H${M.w}"/><g clip-path="url(#k-r)"><path class="sr" stroke="var(--red)"/></g><g clip-path="url(#k-b)"><path class="sr" stroke="var(--blu)"/></g></g>
 <g class="br" fill="none" stroke-linecap="round" stroke-linejoin="round"></g><g class="leads" fill="none"></g></svg><div class="names"></div><div class="units"></div></div>
-<div class="tb ctl"><button type="button" data-z="1" aria-label="Zoom in" title="Zoom in">${ic(I.plus)}</button><button type="button" data-z="-1" aria-label="Zoom out" title="Zoom out">${ic(I.minus)}</button></div>
-<div class="mft"><span class="scale"><i class="sbar"></i>100 km</span><span class="key"></span><span class="credit">Map data © OpenStreetMap contributors, Overture Maps</span></div>`;
+<div class="tb ctl"><button type="button" data-z="1" aria-label="Zoom in" title="Zoom in">${ic(I.plus)}</button><button type="button" data-z="-1" aria-label="Zoom out" title="Zoom out">${ic(I.minus)}</button><button type="button" data-z="0" aria-label="Show the whole peninsula" title="Show the whole peninsula">${ic('<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>')}</button></div>
+<div class="mft"><span class="scale"><i class="sbar"></i><span class="skm num"></span></span><span class="key"></span><span class="credit">Map data © OpenStreetMap contributors, Overture Maps</span></div>`;
   const world = host.querySelector(".world"), units = host.querySelector(".units"), q = (s) => host.querySelector(s), all = (s) => [...host.querySelectorAll(s)];
   const view = o.view || {};
   let st = {}, drag = null, seen = null, nodes = [];
@@ -47,9 +47,13 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   function layout() {
     fit();
     const W = view.w, H = W * ASPECT, hw = host.clientWidth, hh = host.clientHeight;
+    /* the map can be pulled a quarter of the window past its edge, never out of sight */
+    const held = (at, seen) => (seen >= 0.8 ? 0.5 : Math.max(seen / 4, Math.min(1 - seen / 4, at)));
+    view.cx = M.lon0 + held(lx(view.cx), hw / W) * (M.lon1 - M.lon0); view.cy = M.lat1 - held(ly(view.cy), hh / H) * (M.lat1 - M.lat0);
     world.style.width = W + "px"; world.style.height = H + "px";
     world.style.left = Math.round(hw / 2 - lx(view.cx) * W) + "px"; world.style.top = Math.round(hh / 2 - ly(view.cy) * H) + "px";
-    host.querySelector(".sbar").style.width = Math.round(W * 100 / ((M.lon1 - M.lon0) * 87.5)) + "px";
+    const px = W / ((M.lon1 - M.lon0) * 87.5), km = [100, 50, 20, 10].find((n) => n * px <= 130) || 5;   /* the scale stays short: 50, 20, 10 km as the map gets bigger */
+    q(".sbar").style.width = Math.round(km * px) + "px"; q(".skm").textContent = km + " km";
     drawScale(); drawFine();
     /* markers and names keep clear of each other on the screen, so they are laid out again at every zoom */
     if (host.__w !== W) { host.__w = W; if (!drag || !drag.un) drawUnits(); }
@@ -75,7 +79,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     const d = st.doc; if (!d) return;
     const g = shapes(d), by = st.by === "province", on = st.ground !== false;
     q(".held").style.display = on && !by ? "" : "none"; q(".line").style.display = on ? "" : "none";
-    if (seen !== g) { seen = g; [["sr", g.r], ["sb", g.b], ["sh", g.hot]].forEach(([c, v]) => all("." + c).forEach((p) => p.setAttribute("d", v))); }
+    if (seen !== g) { seen = g; [["sr", g.r], ["sb", g.b], ["sh", g.hot], ["sx", `M0 0H${M.w}V${M.h}H0Z` + g.hot]].forEach(([c, v]) => all("." + c).forEach((p) => p.setAttribute("d", v))); }
     /* provinces: outlined in the colour of the side that holds nine tenths of them, the contested ones last so their outline is on top */
     const ks = Object.keys(PROVINCES).sort((a, b) => (g.share[a].s ? 0 : 1) - (g.share[b].s ? 0 : 1)), ink = (s) => (s === "r" ? "var(--red)" : s === "b" ? "var(--blu)" : "var(--ink)");
     const lines = st.provinces === false ? "" : ks.map((k) => `<use href="#kp-${k}" stroke="${ink(g.share[k].s)}"/>`).join("");
@@ -208,7 +212,9 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     const d = drag; drag = null; world.classList.remove("panning");
     if (d.stroke) { drawBrush(null); if (o.onPaint) o.onPaint(d.stroke.map((p) => [+p[0].toFixed(3), +p[1].toFixed(3)]), brushKm()); return; }
     if (d.un) {
-      if (d.moved && o.canMove && d.all.every(o.canMove)) {
+      const box = host.getBoundingClientRect(), off = e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom;
+      if (d.moved && off) back();   /* let go over a panel or the menu: nothing moves */
+      else if (d.moved && o.canMove && d.all.every(o.canMove)) {
         /* the marker's middle, not the pointer, is where the unit ends up */
         const r = world.getBoundingClientRect(), v = d.els.find((x) => x.el === d.un), [lon, lat] = toLL(r.left + v.x + e.clientX - d.x, r.top + v.y + e.clientY - d.y); units.__h = null;
         if (o.onMove) o.onMove(d.all, ...onMap([lon, lat]));
@@ -217,8 +223,12 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     }
     if (!d.moved) { const [lon, lat] = toLL(e.clientX, e.clientY); if (st.placing) o.onPlace && o.onPlace(lon, lat); else o.onSelect && o.onSelect([], more(e)); }
   };
+  /* give up a drag: the markers go back to where the units are */
+  function back() { drag = null; world.classList.remove("panning"); units.__h = null; drawBrush(null); drawUnits(); }
+  const esc_ = (e) => { if (e.key === "Escape" && drag) { e.stopPropagation(); back(); } };
+  document.addEventListener("keydown", esc_, true);
   world.addEventListener("pointerup", end);
-  world.addEventListener("pointercancel", () => { drag = null; world.classList.remove("panning"); units.__h = null; drawUnits(); });
+  world.addEventListener("pointercancel", back);
   world.addEventListener("pointerleave", () => { if (!drag) drawBrush(null); });
   /* units dragged in from the panel beside the map */
   const ours = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("text/sentinel-units");
@@ -228,7 +238,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   /* the keyboard: Enter or Space on a unit picks it */
   units.addEventListener("click", (e) => { const un = e.target.closest(".un"); if (un && e.detail === 0) o.onSelect && o.onSelect(un.dataset.ids.split(" "), more(e)); });
   host.addEventListener("wheel", (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX, e.clientY); }, { passive: false });
-  host.querySelector(".ctl").addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (b) zoom(+b.dataset.z > 0 ? 1.4 : 1 / 1.4); });
+  host.querySelector(".ctl").addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (!b) return; if (b.dataset.z === "0") { view.w = 0; layout(); } else zoom(+b.dataset.z > 0 ? 1.4 : 1 / 1.4); });
   const ro = new ResizeObserver(() => layout()); ro.observe(host);
 
   return {
@@ -239,6 +249,6 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
       drawGround(); drawFine(); if (!drag || !drag.un) drawUnits();
     },
     center(lon, lat, w) { view.cx = lon; view.cy = lat; if (w) view.w = w; layout(); },
-    destroy() { ro.disconnect(); }
+    destroy() { ro.disconnect(); document.removeEventListener("keydown", esc_, true); }
   };
 }
