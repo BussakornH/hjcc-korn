@@ -74,9 +74,9 @@ function drawTrack(l) {
   const g = $("gone"); g.style.width = Math.max(0, Math.min(100, 100 - l / d.len * 100)) + "%"; g.style.background = "var(--" + (d.paused || d.waiting ? "ed" : l < 0 ? "amb" : "ink") + ")";
 }
 function drawRail() {
-  const d = ctx.doc, open = d.battles.filter((b) => b.open).length, waiting = d.units.filter((u) => u.lon == null).length, ask = d.check.length;
+  const d = ctx.doc, waiting = d.units.filter((u) => u.lon == null).length, ask = d.check.length;
   fill($("rail"), NAV.filter((n) => n[0] !== "admin" || ctx.admin()).map(([k, t, i]) => {
-    const badge = k === "combat" && open ? `<b>${open}</b>` : k === "map" && ask ? `<b title="Decisions waiting">${ask}<span class="vh"> decisions waiting</span></b>` : k === "map" && waiting ? `<b title="Units to place">${waiting}<span class="vh"> units to place</span></b>` : "";
+    const badge = k === "map" && ask ? `<b title="Decisions waiting">${ask}<span class="vh"> decisions waiting</span></b>` : k === "map" && waiting ? `<b title="Units to place">${waiting}<span class="vh"> units to place</span></b>` : "";
     return `<a href="#${k}"${ctx.name === k ? ' aria-current="page"' : ""}>${ic(I[i])}${t}${badge}</a>`;
   }).join(""));
 }
@@ -111,11 +111,8 @@ const TOP = {
   clock(b) { if (pop.hidden) openPop(b, clockPop(ctx.doc)); else closePop(); },
   async next(b) {
     const to = b.dataset.to, label = b.textContent;
-    if (ctx.doc.ph === "rp") {
-      const open = to === "dp" ? ctx.doc.battles.filter((x) => x.open).length : 0, ask = ctx.doc.check.length, are = (n, one) => n + " " + one + (n > 1 ? "s are" : " is");
-      const left = [open ? are(open, "battle") + " still open." : "", ask ? are(ask, "decision") + " still waiting on the Map page." : ""].filter(Boolean).join(" ");
-      if (left && !confirm(left + " " + label + " anyway?")) return;
-    }
+    const ask = ctx.doc.ph === "rp" ? ctx.doc.check.length : 0;
+    if (ask && !confirm(plural(ask, "decision") + (ask > 1 ? " are" : " is") + " still waiting on the Map page. " + label + " anyway?")) return;
     const r = await ctx.act({ op: "phase.next", to });
     if (r.ok) toast(label.replace(/^Start /, "") + " started" + ((to === "dp" && ctx.doc.turn > 1) || to === "day" ? ". Tokens refilled." : to === "rp" && ctx.doc.check.length ? ". " + plural(ctx.doc.check.length, "decision") + " waiting on the Map page." : "."));
   },

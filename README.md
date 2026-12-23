@@ -15,7 +15,7 @@ Its game data in the database (keys without the `kw:` prefix) is left where it w
 | Level | Sees | Can do |
 |---|---|---|
 | Viewer | `viewer.html` only | Nothing. The server refuses the game itself to a Viewer (`/api/state` answers 403); `/api/viewer` gives only the meters and the turn. |
-| Operator | Everything but Admin | Runs the game: phases, units, battles, meters. |
+| Operator | Everything but Admin | Runs the game: phases, units, combat, meters. |
 | Administrator | Everything | Also accounts, overrides that skip the rules, backup and restore, starting over. |
 
 Accounts saved as `chair` by the previous version sign in as Operators. Old `delegate` accounts cannot sign in.
@@ -46,10 +46,10 @@ What the rules say, and where the draft is silent:
 - No clock starts by itself. A new game shows 40:00 until a chair presses Start Initial Deliberation, and every later phase starts on its own button.
 - Phase changes must be at least 1.5 seconds apart, so a second click cannot skip a phase.
 - Combat: the draft has no attack or defence numbers, so these are house rules built on the old HCC system. Every type has an attack and a strength (`POWER` in `core.js`, the old booklet's numbers times ten); chairs can change them on Forces, for both sides at once.
-  - One round (`fight`): the attackers' attack is added up, times their morale, and comes off the defenders' strength, first unit listed first. The defenders strike back with their own morale; one destroyed in that round strikes back at half. Morale is the side's political meter.
+  - Damage (`fight`): the attackers' attack is added up, times their morale, and comes off the defenders' strength, first unit listed first. The defenders strike back with their own morale; one that is destroyed strikes back at half. Morale is the side's political meter.
   - A unit at 75% of its strength or less attacks at 80%, at 50% or less at 60%, at 25% or less at 20%, and under 10% not at all.
-  - Battles go by number, in the order they were opened (`battleNo` in `core.js`). They have no place name. Combat only shows a list to pick from when there is more than one.
-  - The page only estimates. Nothing changes until a chair presses Apply this round, and a chair can destroy or spare any unit by hand. Closing the battle takes destroyed units off the map. No winner and no announcement are recorded, and the meters stay as they are.
+  - There are no separate battles to open, close or number. One board (`combat` in the game: who is ticked, which side attacks, artillery out of reach) is always there, the same for every chair, and fighting locks nothing: a ticked unit can be moved, removed or destroyed at any time. "Fight" on the Map ticks the selected units, with enemies within 45 km. Games saved while battles were opened and closed are changed over by `toBoard`.
+  - The page only estimates. Nothing changes until a chair presses Apply damage, as often as they like. Destroyed units leave the map at once. Ticking is not logged and not undone; applied damage is both. The meters stay as they are.
   - Destroyed units are listed at the bottom of Forces, where Bring back returns one at a tenth of its strength, to be placed again.
 - Political meter: starts at 80%. Chairs change it on the Political page, one side or both in one step, with a reason that only they see. The viewer screen asks for the meters every 3 seconds and draws the same gauges (`gauge` in `js/parts.js`). Taking a city and a surrender move the meters too, once a chair confirms them. Below 15% a red banner warns that the government may collapse.
 - Starting forces and characters are not in the draft: nothing is placed until the chairs set it up.
@@ -57,7 +57,7 @@ What the rules say, and where the draft is silent:
 - The ground is held cell by cell (5 km) in `ground`, and nobody draws a front line: `claim` in `core.js` runs when a land unit moves and gives its side what it enters, `sweep` clears closed-off patches with nobody on them, and the map draws the result (`js/ground.js`). Flat colour is a side's own ground, 45° lines are ground it advanced into, red and blue stripes are contested. The "Paint ground" tool lets a chair correct it. Destroyed units hold and contest nothing. Being cut off means having no way back to supply over ground of one's own side.
 - Provinces are those of June 1950, put together from today's borders, so their edges are approximate where borders moved since.
 - Units have a name and a type, one unit per record, under **Communist Pact** or **United Nations Joint Task Force**. There are no countries. A new unit has no position: it waits in the panel on the right of the Map page until a chair ticks it and clicks the map, or drags it there. Several put down together line up about 10 km apart.
-- Every unit has a marker of its own on the map, moved aside a little where it would cover another; only more than eight of one side and type in one place share a marker with a count. Select units by clicking them in the list beside the map, or on the map with "Select units" on (or with Shift held). The list stays open and its foot has what they can do together: move, or start a battle. A plain click on the map opens one unit.
+- Every unit has a marker of its own on the map, moved aside a little where it would cover another; only more than eight of one side and type in one place share a marker with a count. Select units by clicking them in the list beside the map, or on the map with "Select units" on (or with Shift held). The list stays open and its foot has what they can do together: move, or fight. A plain click on the map opens one unit.
 
 ## Vercel setup (once)
 1. Project → Storage → add a **Neon Postgres** database (Marketplace). It injects `DATABASE_URL`.

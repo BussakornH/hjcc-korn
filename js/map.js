@@ -135,12 +135,12 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     const W = view.w, H = W * ASPECT, z = size(), BW = Math.round(z * 1.18) + 3, BH = z + 6, picks = st.picks || new Set(), own = picks.size <= MANY, crowds = [], spots = [];
     if (st.units === false) return [];
     (st.list || []).filter((u) => u.lon != null).forEach((u, nr) => {
-      const ax = lx(u.lon) * W, ay = ly(u.lat) * H, gone = st.doc ? C.isGone(st.doc, u) : false, c = own && picks.has(u.id) ? null : crowds.find((g) => !g.one && g.gone === gone && g.s === u.s && g.k === u.k && Math.hypot(g.ax - ax, g.ay - ay) < 24);
-      if (c) c.list.push({ u, ax, ay, nr }); else crowds.push({ s: u.s, k: u.k, ax, ay, gone, one: own && picks.has(u.id), list: [{ u, ax, ay, nr }] });
+      const ax = lx(u.lon) * W, ay = ly(u.lat) * H, c = own && picks.has(u.id) ? null : crowds.find((g) => !g.one && g.s === u.s && g.k === u.k && Math.hypot(g.ax - ax, g.ay - ay) < 24);
+      if (c) c.list.push({ u, ax, ay, nr }); else crowds.push({ s: u.s, k: u.k, ax, ay, one: own && picks.has(u.id), list: [{ u, ax, ay, nr }] });
     });
     crowds.forEach((g) => {
-      if (g.list.length > MANY) { const n = g.list.length, x = g.list.reduce((t, v) => t + v.ax, 0) / n, y = g.list.reduce((t, v) => t + v.ay, 0) / n; spots.push({ s: g.s, x, y, ax: x, ay: y, many: 1, in: [{ list: g.list.map((v) => v.u), gone: g.gone }] }); return; }
-      g.list.forEach(({ u, ax, ay, nr }) => { const p = spots.find((q) => !q.many && q.s === u.s && Math.hypot(q.ax - ax, q.ay - ay) < 6), one = { list: [u], gone: g.gone, nr }; if (p) p.in.push(one); else spots.push({ s: u.s, x: ax, y: ay, ax, ay, in: [one] }); });
+      if (g.list.length > MANY) { const n = g.list.length, x = g.list.reduce((t, v) => t + v.ax, 0) / n, y = g.list.reduce((t, v) => t + v.ay, 0) / n; spots.push({ s: g.s, x, y, ax: x, ay: y, many: 1, in: [{ list: g.list.map((v) => v.u) }] }); return; }
+      g.list.forEach(({ u, ax, ay, nr }) => { const p = spots.find((q) => !q.many && q.s === u.s && Math.hypot(q.ax - ax, q.ay - ay) < 6), one = { list: [u], nr }; if (p) p.in.push(one); else spots.push({ s: u.s, x: ax, y: ay, ax, ay, in: [one] }); });
     });
     /* units on one spot stand in a block, always in the same order; whole blocks are then pushed apart until none overlap */
     spots.forEach((p) => { p.in.sort((a, b) => a.nr - b.nr); const n = p.in.length; p.cols = Math.ceil(Math.sqrt(n)); p.w = p.cols * BW + (p.many ? 28 : 0); p.h = Math.ceil(n / p.cols) * BH; });
@@ -154,7 +154,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
         else { const up = Math.abs(dy) < 1 && a.s !== b.s ? (a.s === "r" ? 1 : -1) : dy < 0 ? -1 : 1, m = up * oy / 2; a.y -= m; b.y += m; }
       }
     }
-    return spots.flatMap((p) => p.in.map((m, i) => { const row = Math.floor(i / p.cols), inRow = Math.min(p.cols, p.in.length - row * p.cols); return { list: m.list, gone: m.gone, s: p.s, x: p.x + ((i % p.cols) - (inRow - 1) / 2) * BW, y: p.y + (row + 0.5) * BH - p.h / 2, w: p.many ? p.w : BW, h: BH, ax: p.ax, ay: p.ay, px: p.x, py: p.y, first: !i }; }));
+    return spots.flatMap((p) => p.in.map((m, i) => { const row = Math.floor(i / p.cols), inRow = Math.min(p.cols, p.in.length - row * p.cols); return { list: m.list, s: p.s, x: p.x + ((i % p.cols) - (inRow - 1) / 2) * BW, y: p.y + (row + 0.5) * BH - p.h / 2, w: p.many ? p.w : BW, h: BH, ax: p.ax, ay: p.ay, px: p.x, py: p.y, first: !i }; }));
   }
   function drawUnits() {
     if (!view.w) return;
@@ -164,8 +164,8 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     const h = nodes.map((g) => {
       const u = g.list[0], n = g.list.length, ids = g.list.map((x) => x.id), on = ids.every((i) => picks.has(i)), what = C.SIDES[u.s].name + " " + C.KIND[u.k].name.toLowerCase();
       const left = st.doc ? g.list.reduce((t, x) => t + C.percent(st.doc, x), 0) / n : 100, cut = Math.max(0, ...g.list.map((x) => x.cut || 0));
-      const title = (n === 1 ? u.name + ", " + what : n + " " + what + " units") + (g.gone ? ". Destroyed, leaves the map when its battle closes" : left < 100 ? ". " + Math.round(left) + "% of its strength" : "") + (cut ? ". Cut off for " + cut + (cut === 1 ? " Reaction" : " Reactions") : "");
-      return `<button type="button" class="un${n > 1 ? " crowd" : ""}${g.gone ? " gone" : ""}${ids.some((i) => hl.has(i)) ? " hl" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${on}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px">${sym(u.s, u.k, z)}${left < 100 && !g.gone ? `<u><s style="width:${left}%"></s></u>` : ""}${cut ? `<i data-n="Cut ${cut}"></i>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${on && picks.size === 1 ? `<em>${esc(u.name)}</em>` : ""}</button>`;
+      const title = (n === 1 ? u.name + ", " + what : n + " " + what + " units") + (left < 100 ? ". " + Math.round(left) + "% of its strength" : "") + (cut ? ". Cut off for " + cut + (cut === 1 ? " Reaction" : " Reactions") : "");
+      return `<button type="button" class="un${n > 1 ? " crowd" : ""}${ids.some((i) => hl.has(i)) ? " hl" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${on}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px">${sym(u.s, u.k, z)}${left < 100 ? `<u><s style="width:${left}%"></s></u>` : ""}${cut ? `<i data-n="Cut ${cut}"></i>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${on && picks.size === 1 ? `<em>${esc(u.name)}</em>` : ""}</button>`;
     }).join("");
     if (units.__h !== h) { units.innerHTML = units.__h = h; if (back) back(); }
     drawNames();
