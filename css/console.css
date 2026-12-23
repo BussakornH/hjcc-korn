@@ -2,7 +2,7 @@
 html,body{margin:0;height:100%}
 body{background:#0C0F0D}
 .app{--sea:#080A09;--b0:#0C0F0D;--b1:#141816;--b2:#1E2421;--b3:#2B3430;--ln:#2B3430;--ed:#6F7D76;--ink:#EDF1EF;--mut:#A5B1AB;--red:#FF7A6E;--blu:#6CBBFF;--amb:#FFC145;--ok:#55D187;--act:#FFB81C;--ai:#17120A;--onr:#17120A;--halo:#080A09;
-font:400 14px/1.5 B612,'IBM Plex Sans KR','Noto Sans KR',Verdana,sans-serif;color:var(--ink);background:var(--b0);position:relative;height:100vh;min-height:640px;min-width:1180px;display:flex;flex-direction:column;overflow:hidden}
+font:400 14px/1.5 B612,'IBM Plex Sans KR','Noto Sans KR',Verdana,sans-serif;color:var(--ink);background:var(--b0);position:relative;height:100vh;min-height:540px;min-width:1180px;display:flex;flex-direction:column;overflow:hidden}
 .app[data-theme=light]{--sea:#D3DAD6;--b0:#DDE4E0;--b1:#F4F7F5;--b2:#FFFFFF;--b3:#D6DEDA;--ln:#BFC9C4;--ed:#6B7871;--ink:#121815;--mut:#4A5650;--red:#B3261E;--blu:#0E5A9E;--amb:#7A4F00;--ok:#176B3A;--onr:#FFFFFF;--halo:#FAFBFA}
 .app *{box-sizing:border-box}
 :where(.app) :where(h1,h2,h3,p,ul,ol,dl,dd){margin:0;padding:0}
@@ -158,7 +158,7 @@ textarea.in{padding:10px 12px;resize:vertical;line-height:1.5;min-height:96px}
 .main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
 /* at the foot of the page, in the middle: the buttons there sit left and right. It never takes a click */
 .toasts{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:90;width:max-content;max-width:560px;pointer-events:none}
-.wrap{min-width:0;overflow-wrap:anywhere}
+.cutl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wrap{min-width:0;overflow-wrap:anywhere}.hd .wrap{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .app:has(.pol) .toasts{left:calc((100% - 260px)/2);max-width:440px}   /* Political has its main button in the middle of the window: stay left of it */
 .toasts>div{overflow-wrap:anywhere;box-shadow:0 4px 16px rgba(0,0,0,.35);background:var(--ink);color:var(--b1);padding:10px 16px;border-radius:2px;font-weight:700}
 .toasts>div.bad{background:var(--red);color:var(--onr)}

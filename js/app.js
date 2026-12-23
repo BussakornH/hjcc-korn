@@ -1,6 +1,6 @@
 /* The operator console: top bar, the day's phases under it, page rail, keeping in step with the server, and the actions every page shares. */
 import { call, meForSure, signOut } from "./api.js";
-import { esc, ic, I, flag, clock, hhmm, theme, themeLabel, toast, fill, errText, cls, plural } from "./ui.js";
+import { esc, ic, I, flag, clock, hhmm, theme, themeLabel, toast, hush, fill, errText, cls, plural } from "./ui.js";
 import mapPage from "./pages/map.js";
 import forcesPage from "./pages/forces.js";
 import combatPage from "./pages/combat.js";
@@ -20,7 +20,7 @@ ctx.redraw = () => { if (ctx.page && ctx.doc) ctx.page.update(ctx); };
 /* one change to the game; the answer is the new game */
 ctx.act = async (a, quiet) => {
   const r = await call("POST", "/api/state", a);
-  if (r.status === 200 && r.json.doc) { take(r.json); return { ok: true, made: r.json.made }; }
+  if (r.status === 200 && r.json.doc) { hush(); take(r.json); return { ok: true, made: r.json.made }; }
   if (r.status !== 401) toast(errText(r.json.error), true);
   if (["phase", "undo-moved", "unit", "applied", "decided"].includes(r.json.error)) pull();   /* someone else was first: show what they did */
   return { ok: false, error: r.json.error };
@@ -30,7 +30,7 @@ function take(j) {
   if (j.same) return;
   if (ctx.doc && j.doc.v < ctx.doc.v) return;   /* a slow answer that left before our own change: keep the newer game */
   const first = !ctx.doc; ctx.doc = j.doc;
-  drawTop(); drawRail(); drawBanner();
+  drawTop(); drawRail(); drawBanner(); if (!pop.hidden) fill(pop, clockPop(j.doc));   /* another chair may have paused it meanwhile */
   if (first) route(); else ctx.redraw();
 }
 /* two missed answers in a row: say that the page may be behind, until the server answers again */
@@ -106,11 +106,11 @@ pop.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-p]"); if (!b) return;
   const k = b.dataset.p;
   if (k === "time") { await ctx.act({ op: "phase.time", add: +b.dataset.d }); }
-  if (k === "pause") { await ctx.act({ op: "phase.pause" }); closePop(); }
+  if (k === "pause") { await ctx.act({ op: "phase.pause", on: !!b.dataset.on }); closePop(); }
 });
 const clockPop = (d) => `<h3>${esc(C.phaseName(d))}</h3><p class="hint" style="margin-bottom:10px">The rules give ${C.PHASE[d.ph].min} to ${C.PHASE[d.ph].max} minutes.</p>
 <div class="cols2"><button type="button" class="bt" data-p="time" data-d="-300">5 minutes less</button><button type="button" class="bt" data-p="time" data-d="300">5 minutes more</button></div>
-${d.waiting ? `<p class="hint" style="margin-top:10px">The clock starts when you press Start Initial Deliberation.</p>` : `<button type="button" class="bt" data-p="pause" style="width:100%;margin-top:8px">${d.paused ? "Restart the clock" : "Pause the clock"}</button>`}`;
+${d.waiting ? `<p class="hint" style="margin-top:10px">The clock starts when you press Start Initial Deliberation.</p>` : `<button type="button" class="bt" data-p="pause" data-on="${d.paused ? "" : 1}" style="width:100%;margin-top:8px">${d.paused ? "Start the clock again" : "Pause the clock"}</button>`}`;
 const TOP = {
   clock(b) { if (pop.hidden) openPop(b, clockPop(ctx.doc)); else closePop(); },
   async next(b) {
@@ -127,7 +127,7 @@ const TOP = {
 
 /* ---------- pages ---------- */
 function route() {
-  if (!ctx.doc) return;
+  if (!ctx.doc) return; hush();
   let name = (location.hash || "#map").slice(1).split("?")[0];
   if (!Object.prototype.hasOwnProperty.call(PAGES, name) || (name === "admin" && !ctx.admin())) name = "map";
   if (ctx.page && ctx.page.unmount) ctx.page.unmount(ctx);
