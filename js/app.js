@@ -54,6 +54,7 @@ ${side("r")}${side("b")}
 ${steps.map((s, i) => `<button type="button" class="bt ${i ? "" : "go"}" data-act="top.next" data-to="${s.to}">${esc(s.label)}</button>`).join("")}
 </div>
 <div style="padding:0 12px;gap:4px">${last ? `<button type="button" class="bt sq" data-act="top.undo" title="${esc("Undo: " + last.x)}" aria-label="${esc("Undo: " + last.x)}" style="border-color:transparent">${ic('<path d="M4 7h8.5a4.5 4.5 0 0 1 0 9H8M7.5 3.5 4 7l3.5 3.5"/>')}</button>` : ""}<button type="button" class="bt sq" data-act="top.theme" aria-label="${themeLabel(root)}" title="${themeLabel(root)}" style="border-color:transparent">${ic(I.sun)}</button><a class="bt sq" href="/viewer.html" aria-label="Open the viewer screen" title="Open the viewer screen" style="border-color:transparent">${ic('<path d="M2.5 4h15v10h-15zM7 17.5h6M10 14v3.5"/>')}</a><button type="button" class="bt sq" data-act="top.out" aria-label="Sign out" title="Sign out" style="border-color:transparent">${ic(I.out)}</button></div>`);
+  if (!pop.hidden) fill(pop, clockPop(d));   /* the phase or the pause may have changed on another screen */
   tick();
 }
 function tick() {
@@ -77,29 +78,27 @@ function drawBanner() {
 /* ---------- pop-ups from the top bar ---------- */
 const pop = $("pop");
 function openPop(anchor, html) {
-  pop.innerHTML = html; pop.hidden = false;
-  const r = anchor.getBoundingClientRect();
-  pop.style.top = r.bottom + 4 + "px"; pop.style.left = Math.min(r.left, innerWidth - 300) + "px";
+  fill(pop, html); pop.hidden = false;
+  const r = anchor.getBoundingClientRect(), a = root.getBoundingClientRect();
+  pop.style.top = r.bottom + 4 - a.top + "px"; pop.style.left = Math.min(r.left - a.left, a.width - pop.offsetWidth - 12) + "px";
   const f = pop.querySelector("input,button"); if (f) f.focus();
   /* the top bar is redrawn while the pop-up is open, so remember which button opened it, not the element itself */
   pop.back = '[data-act="' + anchor.dataset.act + '"]';
 }
 function closePop() { if (!pop.hidden) { pop.hidden = true; const a = pop.back && root.querySelector(pop.back); if (a) a.focus(); } }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
-document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest("[data-act^='top.']")) pop.hidden = true; });
+document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !pop.contains(e.target) && !e.target.closest("[data-act='top.clock']")) pop.hidden = true; });
 pop.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-p]"); if (!b) return;
   const k = b.dataset.p;
   if (k === "time") { await ctx.act({ op: "phase.time", add: +b.dataset.d }); }
   if (k === "pause") { await ctx.act({ op: "phase.pause" }); closePop(); }
 });
-const TOP = {
-  clock(b) {
-    const d = ctx.doc;
-    openPop(b, `<h3>${esc(C.phaseName(d))}</h3><p class="hint" style="margin-bottom:10px">The rules give ${C.PHASE[d.ph].min} to ${C.PHASE[d.ph].max} minutes.</p>
+const clockPop = (d) => `<h3>${esc(C.phaseName(d))}</h3><p class="hint" style="margin-bottom:10px">The rules give ${C.PHASE[d.ph].min} to ${C.PHASE[d.ph].max} minutes.</p>
 <div class="cols2"><button type="button" class="bt" data-p="time" data-d="-300">5 minutes less</button><button type="button" class="bt" data-p="time" data-d="300">5 minutes more</button></div>
-${d.waiting ? `<p class="hint" style="margin-top:10px">The clock starts when you press Start Initial Deliberation.</p>` : `<button type="button" class="bt" data-p="pause" style="width:100%;margin-top:8px">${d.paused ? "Restart the clock" : "Pause the clock"}</button>`}`);
-  },
+${d.waiting ? `<p class="hint" style="margin-top:10px">The clock starts when you press Start Initial Deliberation.</p>` : `<button type="button" class="bt" data-p="pause" style="width:100%;margin-top:8px">${d.paused ? "Restart the clock" : "Pause the clock"}</button>`}`;
+const TOP = {
+  clock(b) { if (pop.hidden) openPop(b, clockPop(ctx.doc)); else closePop(); },
   async next(b) {
     const to = b.dataset.to, label = b.textContent;
     if (ctx.doc.ph === "rp") {
