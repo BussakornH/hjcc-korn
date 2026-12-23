@@ -83,6 +83,16 @@ test("units move one or several at a time; anti-aircraft only for an administrat
   run(d, { op: "unit.move", id: aa, lon: 126.5, lat: 38.3 }, { admin: true });
   bad(d, { op: "unit.move", id: inf[0], lon: 150, lat: 38.3 }, "place");
 });
+test("a moved group keeps its shape, but troops stay on land and ships on the water", () => {
+  let d = started(); [["infantry", 127.3, 36.8, "Lead"], ["infantry", 128.8, 37.5, "Coast"], ["tank", 127.95, 37.55, "Hills"], ["light", 130.1, 37.2, "Ships"]].forEach(([k, lon, lat, name]) => { d = add(d, "b", k, 1, { name }); d = run(d, { op: "unit.move", id: d.units.at(-1).id, lon, lat }); });
+  const land = (u) => /[a-r]/.test(C.LAND.cells[C.cellAt(u.lon, u.lat)] || ""), by = (n) => d.units.find((u) => u.name === n), ids = d.units.map((u) => u.id);
+  d = run(d, { op: "unit.move", ids, lon: 128.5, lat: 35.9 });
+  assert.deepEqual([by("Lead").lon, by("Lead").lat], [128.5, 35.9]); assert.ok(land(by("Coast")), "not in the East Sea"); assert.ok(land(by("Hills"))); assert.deepEqual([by("Hills").lon, by("Hills").lat], [129.15, 36.65], "the shape is kept where it can be"); assert.ok(!land(by("Ships")));
+  d = run(d, { op: "unit.move", ids, lon: 125.6, lat: 36.4 }); assert.ok(!land(by("Lead")), "the whole group can still be shipped across the sea");
+  bad(d, { op: "unit.move", id: by("Ships").id, lon: 127.4, lat: 36.9 }, "dry"); d = run(d, { op: "unit.move", id: by("Ships").id, lon: 126.63, lat: 37.47 }); assert.equal(by("Ships").lon, 126.63, "a port is fine");
+  ["Incheon", "Busan", "Gangneung", "Wonsan", "Hungnam", "Chongjin"].forEach((n) => { const c = C.CITIES.find((x) => x[0] === n); d = run(d, { op: "unit.move", id: by("Ships").id, lon: c[1], lat: c[2] }); assert.equal(by("Ships").lat, c[2], n); });
+  bad(add(d, "r", "capital", 2), { op: "unit.move", ids: add(d, "r", "capital", 2).units.slice(-2).map((u) => u.id), lon: 127, lat: 39.5 }, "dry");
+});
 test("new units put down together line up on the same ground, never across the front or in the sea", () => {
   let d = add(C.initial(0), "r", "infantry", 8); const ids = d.units.map((u) => u.id), was = d.ground;
   d = run(d, { op: "unit.move", ids, lon: 126.8, lat: 38.03 });
@@ -223,7 +233,8 @@ test("a backup is checked record by record, and restored ids stay unique", () =>
 test("pausing, extra time and meter changes", () => {
   let d = run(run(C.initial(0), { op: "phase.next", to: "idp" }, { now: 0 }), { op: "phase.pause" }, { now: 60000 });
   assert.equal(C.remaining(d, 600000), 40 * 60 - 60, "the clock stops while paused");
-  d = run(d, { op: "phase.pause" }, { now: 120000 });
+  assert.equal(run(d, { op: "phase.pause", on: true }, { now: 61000 }), d, "a second chair pressing Pause does not start it again");
+  d = run(d, { op: "phase.pause", on: false }, { now: 120000 });
   assert.equal(C.remaining(d, 120000), 40 * 60 - 60, "and restarts where it stopped");
   d = run(d, { op: "phase.time", add: 300 }); assert.equal(d.len, 45 * 60);
   d = run(d, { op: "meter.adjust", s: "r", d: -90 }); assert.equal(d.meter.r, 0, "the meter stops at 0");
@@ -369,8 +380,9 @@ test("provinces count what each side holds", () => {
   assert.equal(p.g.s, "", "the 38th parallel runs through Gangwon"); assert.ok(p.g.r > 30 && p.g.b > 30 && p.g.r + p.g.b === 100);
 });
 test("a chair can paint ground by hand and set it back to the parallel, units included", () => {
-  let d = run(field(C.initial(0), [["r", "infantry", 128.4, 36.6, "Raiders"]]), { op: "ground.paint", s: "b", r: 20, pts: [[126.2, 38.6], [126.4, 38.6]] });
-  assert.equal(holds(d, 126.3, 38.6), "r", "a patch with nobody on it, closed in by the enemy, does not last");
+  let d = field(C.initial(0), [["r", "infantry", 128.4, 36.6, "Raiders"]]);
+  bad(d, { op: "ground.paint", s: "b", r: 20, pts: [[126.2, 38.6], [126.4, 38.6]] }, "pocket"); assert.equal(holds(d, 126.3, 38.6), "r", "a patch with nobody on it, closed in by the enemy, does not last");
+  bad(d, { op: "ground.paint", s: "r", r: 20, pts: [[126.2, 38.6]] }, "theirs");
   d = run(d, { op: "ground.paint", s: "b", r: 20, pts: [[126.3, 38.1], [126.3, 38.3], [126.3, 38.5]] });
   assert.equal(holds(d, 126.3, 38.5), "b");
   d = run(d, { op: "ground.reset" });

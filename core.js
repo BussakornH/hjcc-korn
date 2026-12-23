@@ -166,6 +166,7 @@
   const LINE_KM = 10, SLOTS = [];
   for (let y = -3; y <= 3; y++) for (let x = -7; x <= 7; x++) SLOTS.push([x, y]);
   SLOTS.sort((a, b) => a[0] ** 2 + 5 * a[1] ** 2 - b[0] ** 2 - 5 * b[1] ** 2);
+  const cellOf = (p) => LAND.cells[cellAt(p[0], p[1])], dry = (p) => { const c = cellOf(p); return c !== undefined && c !== "s"; }, inland = (p) => dry(p) && ashore(p, 12, (i) => LAND.cells[i] === "s") < 0;
   function lineUp(d, p, n) {
     const g = unpack(d.ground), soil = (q) => { const i = cellAt(q[0], q[1]); return i < 0 ? "s" : isKorea(i) ? g[i] : LAND.cells[i]; }, own = soil(p), out = [p];
     for (const [x, y] of SLOTS.slice(1, n * 2 + 4)) {
@@ -349,13 +350,15 @@
       return phaseName(d) + " started" + (to === "dp" && d.turn > 1 ? ". Both sides back to their full tokens" : "");
     },
     "phase.time"(d, a, ctx) {
-      const add = int(a.add, -3600, 3600);
-      d.len = Math.max(60, d.len + add);
-      return (add > 0 ? "Added " : "Took off ") + Math.abs(Math.round(add / 60)) + " minutes";
+      const was = d.len; d.len = Math.max(60, was + int(a.add, -3600, 3600));
+      const n = Math.abs(Math.round((d.len - was) / 60));
+      return (d.len > was ? "Added " : "Took off ") + n + (n === 1 ? " minute" : " minutes");
     },
     "phase.pause"(d, a, ctx) {
       if (d.waiting) throw err("waiting");
-      if (d.paused) { d.at += ctx.now - d.paused; d.paused = null; return "Clock restarted"; }
+      /* the button says which of the two it means: two chairs who both press Pause must not start the clock again */
+      if (a.on !== undefined && !!a.on === !!d.paused) return "";
+      if (d.paused) { d.at += ctx.now - d.paused; d.paused = null; return "Clock started again"; }
       d.paused = ctx.now; return "Clock paused";
     },
     "unit.move"(d, a, ctx) {
@@ -370,8 +373,15 @@
       const fresh = us.every((u) => !placed(u)), at = where(lon, lat);
       /* the first unit goes to the place given. Units already on the map keep their places around it, new ones line up around it */
       const lead = placed(us[0]) ? [lon - us[0].lon, lat - us[0].lat] : null, spots = lineUp(d, [lon, lat], us.filter((u) => !lead || !placed(u)).length + (lead ? 1 : 0)); if (lead) spots.shift();
+      /* ships stay on the water, up to 12 km into a harbour or a river mouth: every port on the map is that close to the sea */
+      if (us.some((u, i) => (!i || !placed(u)) && KIND[u.k].dom === "sea" && inland([lon, lat]))) throw err("dry");
       const inside = (v, a, b) => Math.round(Math.max(a, Math.min(b, v)) * 1000) / 1000;
       const to = us.map((u) => (lead && placed(u) ? [inside(u.lon + lead[0], MAP.lon0, MAP.lon1), inside(u.lat + lead[1], MAP.lat0, MAP.lat1)] : spots.shift()));
+      /* a group keeps its shape, but nobody ends up in the wrong element for it: troops go to the nearest land, ships to the nearest water */
+      us.forEach((u, i) => {
+        const sea = KIND[u.k].dom === "sea", wrong = sea ? inland(to[i]) : isLand(u) && i > 0 && dry([lon, lat]) && placed(u) && dry([u.lon, u.lat]) && !dry(to[i]); if (!wrong) return;
+        const c = ashore(to[i], 150, (j) => (LAND.cells[j] === "s") === sea); if (c >= 0) to[i] = mid(c).map((v) => Math.round(v * 1000) / 1000);
+      });
       const moves = us.map((u, i) => ({ u, s: u.s, at: to[i], from: placed(u) ? [u.lon, u.lat] : null })).filter((m) => isLand(m.u));
       us.forEach((u, i) => { u.lon = to[i][0]; u.lat = to[i][1]; });
       claim(d, moves.filter((m, i) => moves.findIndex((q) => q.s === m.s && String(q.at) === String(m.at) && String(q.from) === String(m.from)) === i));
@@ -466,8 +476,10 @@
     /* a chair corrects the map by hand: the ground along a stroke goes to one side */
     "ground.paint"(d, a, ctx) {
       const s = sideOf(a.s), r = int(a.r, 3, 60); if (!Array.isArray(a.pts) || !a.pts.length || a.pts.length > 300) throw err("stroke");
-      const g = unpack(d.ground); a.pts.map((p) => coord(p && p[0], p && p[1])).forEach((p) => around(p, r, (i) => { if (g[i]) g[i] = NUM[s]; }));
-      d.ground = pack(g);
+      const was = d.ground, g = unpack(was); a.pts.map((p) => coord(p && p[0], p && p[1])).forEach((p) => around(p, r, (i) => { if (g[i]) g[i] = NUM[s]; }));
+      /* a stroke that changes nothing, or only makes a patch that the sweep takes away again, is refused with the reason: never a tool that seems dead */
+      d.ground = pack(g); if (d.ground === was) throw err("theirs");
+      sweep(d); if (d.ground === was) throw err("pocket");
       return { s, x: "Ground given to the " + SIDES[s].name + " by hand" };
     },
     "ground.reset"(d, a, ctx) {

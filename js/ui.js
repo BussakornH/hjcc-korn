@@ -27,7 +27,8 @@ export const flag = (s, size = 22) => s === "r"
   ? `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 22 22"><path d="M11 1 21 11 11 21 1 11z" fill="var(--red)"/></svg>`
   : `<svg aria-hidden="true" width="${size + 2}" height="${size}" viewBox="0 0 24 22"><path d="M1 4h22v14H1z" fill="var(--blu)"/></svg>`;
 export const cls = (s) => (s === "r" ? "red" : s === "b" ? "blu" : "");
-export const clock = (sec) => { const neg = sec < 0, a = Math.abs(sec), m = Math.floor(a / 60), s = a % 60; return (neg ? "+" : "") + m + ":" + String(s).padStart(2, "0"); };
+/* a clock left running overnight counts in hours: nobody can read +1097:26 */
+export const clock = (sec) => { const neg = sec < 0, a = Math.abs(sec), m = Math.floor(a / 60), s = a % 60; if (neg && m > 99) return "+" + Math.floor(m / 60) + " h " + (m % 60) + " min"; return (neg ? "+" : "") + m + ":" + String(s).padStart(2, "0"); };
 export const hhmm = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 export const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
 export const num = (n) => Number(n).toLocaleString("en-US");
@@ -45,6 +46,8 @@ export function toast(text, bad) {
   toastBox.replaceChildren(el);   /* one at a time: an old message next to a new one reads as if both were still true */
   setTimeout(() => el.remove(), bad ? 6000 : 3500);
 }
+/* what went wrong is over once something worked, or once the chair is on another page */
+export function hush() { if (toastBox) toastBox.querySelectorAll(".bad").forEach((e) => e.remove()); }
 /* Replace the HTML inside an element without losing the caret in a field the user is typing in. */
 let filling = false;
 export function fill(el, html) {
@@ -83,10 +86,10 @@ export function focusMark(el) {
 /* what an error code from the server means, in words */
 export const ERR = {
   tokens: "Not enough tokens for that.", limit: "Only 10 units can be raised in one turn.", conscription: "Conscription raises 20 to 40 units at once.", militia: "Only militia can be trained into infantry.", unplaced: "Put the unit on the map first.", waiting: "The clock has not started yet.", name: "Give the unit a name.", kind: "Pick a type.",
-  empty: "Nothing to do yet: add something first.", immobile: "Anti-aircraft units cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.",
+  empty: "Nothing to do yet: add something first.", immobile: "Anti-aircraft units cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.", dry: "Ships stay on the water. Pick a spot at sea or in a port.",
   phase: "The phase changed meanwhile. Look at the top bar and try again.", "too-soon": "The phase only just changed. Click again if you meant it.", unit: "That unit is gone.",
   nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
-  busy: "Too many changes at once. Try again.", server: "The server had a problem. Try again in a moment.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", stroke: "Drag over the map to paint.", applied: "Someone already applied that damage. Look at the new estimate and go again if you meant it.", "one-side": "Tick at least one unit on each side first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
+  busy: "Too many changes at once. Try again.", server: "The server had a problem. Try again in a moment.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", stroke: "Drag over the map to paint.", theirs: "That ground is already theirs.", pocket: "Nobody would hold that patch. Put one of that side’s land units there first, or start the stroke on ground it already holds.", applied: "Someone already applied that damage. Look at the new estimate and go again if you meant it.", "one-side": "Tick at least one unit on each side first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
   "cut-off": "That unit is cut off from supply. It can only move while it is ticked on the Combat page.", decided: "That was already decided.",
   held: "That side already holds that city.", city: "That is not a city a side can hold.",
   number: "That number is out of range.", "too-large": "That file is too big."
