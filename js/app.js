@@ -18,18 +18,27 @@ ctx.admin = () => ctx.me && ctx.me.role === "admin";
 ctx.go = (h) => { if (location.hash === "#" + h) route(); else location.hash = h; };
 ctx.redraw = () => { if (ctx.page && ctx.doc) ctx.page.update(ctx); };
 /* one change to the game; the answer is the new game */
-ctx.act = async (a, quiet) => {
-  const r = await call("POST", "/api/state", a);
+ctx.act = async (a) => { await sending; return send(a); };
+async function send(a, after) {
+  const r = await call("POST", "/api/state", a); if (after) after();
   if (r.status === 200 && r.json.doc) { hush(); take(r.json); return { ok: true, made: r.json.made }; }
   if (r.status !== 401) toast(errText(r.json.error), true);
-  if (["phase", "undo-moved", "unit", "applied", "line-up", "decided"].includes(r.json.error)) pull();   /* someone else was first: show what they did */
+  if (["phase", "undo-moved", "unit", "applied", "line-up", "meter-moved", "decided"].includes(r.json.error)) pull();   /* someone else was first: show what they did */
   return { ok: false, error: r.json.error };
+}
+/* Who fights is shown at once and sent in order, one change after the other: on a slow line a tick must not come late, nor swallow the click that
+   takes it back. What the server has not answered yet is laid over the last game it sent, by the same rules. A refused change disappears again. */
+let base = null, waiting = [], sending = Promise.resolve();
+const over = () => waiting.reduce((d, a) => { try { const n = C.apply(d, a, { now: ctx.now(), who: "" }); return n === d ? d : Object.assign({}, n, { v: d.v }); } catch (e) { return d; } }, base);
+ctx.lineup = (a) => {
+  const o = Object.assign({ op: "combat.set" }, a); waiting.push(o); ctx.doc = over(); ctx.redraw();
+  return (sending = sending.then(() => send(o, () => { waiting = waiting.filter((x) => x !== o); })).then((r) => { if (!r.ok) { ctx.doc = over(); ctx.redraw(); } return r; }));
 };
 function take(j) {
   ctx.skew = j.now - Date.now();
   if (j.same) return;
   if (ctx.doc && j.doc.v < ctx.doc.v) return;   /* a slow answer that left before our own change: keep the newer game */
-  const first = !ctx.doc; ctx.doc = j.doc;
+  const first = !ctx.doc; base = j.doc; ctx.doc = over();
   drawTop(); drawRail(); drawBanner(); if (!pop.hidden) fill(pop, clockPop(j.doc));   /* another chair may have paused it meanwhile */
   if (first) route(); else ctx.redraw();
 }

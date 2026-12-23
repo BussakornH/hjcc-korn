@@ -83,6 +83,11 @@ test("units move one or several at a time; anti-aircraft only for an administrat
   run(d, { op: "unit.move", id: aa, lon: 126.5, lat: 38.3 }, { admin: true });
   bad(d, { op: "unit.move", id: inf[0], lon: 150, lat: 38.3 }, "place");
 });
+test("a meter change made on numbers that have moved meanwhile is refused", () => {
+  const d = C.initial(0), other = run(d, { op: "meter.adjust", r: -5, b: 0, seen: { r: 80, b: 80 } }); assert.equal(other.meter.r, 75);
+  bad(other, { op: "meter.adjust", r: -10, b: 0, seen: { r: 80, b: 80 } }, "meter-moved"); [null, 5, {}, "x"].forEach((seen) => bad(d, { op: "meter.adjust", r: -1, b: 0, seen }, "meter-moved"));
+  assert.equal(run(other, { op: "meter.adjust", r: -10, b: 0 }).meter.r, 65, "a tab left open on the older page still works");
+});
 test("damage is applied only to the line-up the chair was looking at", () => {
   let d = field(C.initial(0), [["r", "infantry", 127, 38.2, "Red"], ["b", "infantry", 127.1, 38, "Blue"], ["b", "tank", 127.2, 38, "Late"]]); const id = (n) => d.units.find((u) => u.name === n).id;
   d = run(d, { op: "combat.set", units: [id("Red"), id("Blue")] }); const seen = C.lineOf(d);

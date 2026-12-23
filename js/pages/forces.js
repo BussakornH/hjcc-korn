@@ -84,7 +84,7 @@ function search(ctx) {
 /* ---------- both sides: cards, and the tray ---------- */
 /* the Combat board: which side attacks, and who is ticked, in the order they were put in */
 const tray = (ctx) => ({ att: ctx.doc.combat.att, ids: ctx.doc.combat.u.filter((id) => ctx.doc.units.some((v) => v.id === id && v.lon != null)) });
-const board = (ctx, a) => ctx.act(Object.assign({ op: "combat.set" }, a));
+const board = (ctx, a) => ctx.lineup(a);
 function putIn(ctx, id, zone) {
   const t = tray(ctx), x = ctx.doc.units.find((v) => v.id === id); if (!x) return;
   if (x.lon == null) { toast("Put " + x.name + " on the map first.", true); return; }

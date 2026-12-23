@@ -54,7 +54,7 @@ export default {
     "pol.clear": (b, ctx) => { ctx.u.by = {}; ctx.redraw(); },
     "pol.save": async (b, ctx) => {
       const u = ctx.u, by = {}; moved(ctx).forEach((s) => (by[s] = target(ctx, s) - ctx.doc.meter[s]));
-      const r = await ctx.act(Object.assign({ op: "meter.adjust", why: [u.why, (u.note || "").trim()].filter(Boolean).join(": ") }, by)); if (!r.ok) return;
+      const r = await ctx.act(Object.assign({ op: "meter.adjust", seen: ctx.doc.meter, why: [u.why, (u.note || "").trim()].filter(Boolean).join(": ") }, by)); if (!r.ok) return;
       Object.assign(u, { by: {}, why: null, note: "" }); ctx.redraw(); toast("Changed. The viewer screen follows in a moment.");
     }
   }
