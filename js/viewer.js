@@ -1,54 +1,63 @@
-/* The Viewer page: the two political meters and the turn, readable from the back of the room. */
-import { call, meForSure, signOut } from "./api.js";
-import { ic, I, theme, themeLabel, clock, esc } from "./ui.js";
+/* The viewer screen. Pattern: dashboard. Open to anyone, no account: the time in three places on top, the Pact's political meter on the left, the UN's on
+   the right, the map between them with who holds the ground and what is contested, and the losses at the bottom. Troops and the phase are never on it:
+   the server does not send them. */
+import { token, signOut } from "./api.js";
+import { ic, I, theme, themeLabel, esc, cls, flag, num, plural } from "./ui.js";
 import { gauge } from "./parts.js";
-const $ = (id) => document.getElementById(id), app = $("app"), flip = theme(app);
-const C = window.Core;
-let data = null, skew = 0, gotAt = 0, zoom = 1;
-/* the page is laid out for 1280 by 680 and then grown or shrunk to fill the screen, from an old projector to a 4K one */
-function fit() { zoom = Math.max(.7, Math.min(innerWidth / 1280, innerHeight / 680)); app.style.setProperty("--z", zoom.toFixed(3)); }
+import { createMap, keyOf } from "./map.js";
+const $ = (id) => document.getElementById(id), app = $("app"), flip = theme(app), C = window.Core;
+let data = null, skew = 0, map = null;
 
-function tape(side, name, m) {
-  const left = side === "r", cls = left ? "red" : "blu", low = m < C.COLLAPSE, g = gauge(side, name, m);
-  const words = `<div style="${left ? "text-align:right" : ""}"><h2 style="font-size:32px;line-height:1.2;max-width:9em;${left ? "margin-left:auto" : ""}">${name}</h2><strong class="num ${cls}" style="display:block;font-size:112px;line-height:1.05;letter-spacing:-.02em;margin-top:28px">${m}%</strong>${low ? '<p style="font-size:20px;line-height:1.3;margin-top:6px;font-weight:700;text-wrap:balance" class="' + cls + '">Below 15%: the government may collapse</p>' : ""}</div>`;
-  return `<section style="flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:${left ? "flex-end" : "flex-start"};gap:36px" aria-label="${name}">${left ? words + g : g + words}</section>`;
+/* the page is laid out for 1280 by 680 and then grown or shrunk to fill the screen, from an old projector to a 4K one */
+function fit() { app.style.setProperty("--z", Math.max(.7, Math.min(innerWidth / 1280, innerHeight / 680)).toFixed(3)); }
+function meter(s) {
+  const m = data.meter[s], low = m < C.COLLAPSE;
+  $(s).innerHTML = `<h2>${esc(C.SIDES[s].long)}</h2><strong class="num ${cls(s)}">${m}%</strong>${gauge(s, C.SIDES[s].long, m)}<p class="${low ? cls(s) : "mut"}">${low ? `<b>Below ${C.COLLAPSE}%: the government may collapse</b>` : `May collapse below ${C.COLLAPSE}%`}</p>`;
+}
+/* everything lost that is not troops, in words */
+const GEAR = [["tanks", "tank"], ["guns", "gun"], ["ships", "ship"], ["boats", "submarine"], ["craft", "landing craft", "landing craft"], ["planes", "plane"]];
+function lost(s) {
+  const n = data.losses[s], more = GEAR.filter(([k]) => n[k]).map(([k, one, many]) => `${num(n[k])} ${n[k] === 1 ? one : many || one + "s"}`).join(", ");
+  return `<div><p>${flag(s, 22)}<strong class="num ${cls(s)}">${num(n.troops || 0)}</strong></p><p class="mut">${esc(C.SIDES[s].name)}${more ? `, and ${more}` : ""}</p></div>`;
+}
+/* where the fighting is: the middle latitude of the front and of what is contested */
+function front(d) {
+  const g = C.unpack(d.ground), q = C.unpack(d.hot), L = C.LAND, on = C.KOREA.filter((i) => q[i] === 1 || (g[i] === 1 && g[i + L.cols] === 2));
+  return on.length ? on.reduce((t, i) => t + L.lat - (Math.floor(i / L.cols) + .5) * L.step, 0) / on.length : 38;
 }
 function draw() {
-  if (!data) return;
-  const d = data, S = C.SIDES;
-  $("tapes").innerHTML = tape("r", S.r.long, d.meter.r) +
-    `<div style="position:relative;flex:none;width:150px;align-self:stretch"><p class="mut" style="position:absolute;left:0;right:0;top:calc(50% + var(--h) * .336);transform:translateY(-50%);text-align:center;font-size:16px;line-height:1.35">May collapse<br>below 15%</p></div>` +
-    tape("b", S.b.long, d.meter.b);
-  /* today's phases so far, then what comes next */
-  const done = d.hist.slice(0, -1), steps = done.map((h) => ({ n: name(h), k: 0 })).concat([{ n: name(d), k: 1 }]);
-  if (d.ph === "idp") steps.push({ n: "Deliberation 1", k: 2 }); else if (d.ph === "dp") steps.push({ n: "Reaction " + d.turn, k: 2 }); else if (d.ph === "rp") steps.push({ n: "Deliberation " + (d.turn + 1), k: 2 });
-  if (d.ph !== "cp") steps.push({ n: "Concluding", k: 2 });
-  const show = steps.slice(-Math.max(4, Math.min(7, Math.floor((innerWidth / zoom - 760) / 112))));   /* only as many as have room for their names */
-  const next = d.ph === "idp" ? "Deliberation comes next" : d.ph === "dp" ? "Reaction comes next" : d.ph === "rp" ? "Deliberation or the end of the day comes next" : "The day is ending";
-  $("turn").innerHTML = `<div><strong style="font-size:32px;line-height:1.2">${d.ph === "dp" || d.ph === "rp" ? "Turn " + d.turn + ", " + C.PHASE[d.ph].name : C.PHASE[d.ph].name}</strong><div class="mut" style="font-size:18px">Day ${d.day}. ${next}</div></div>
-<div style="flex:1;display:flex;gap:3px;min-width:0">${show.map((s) => `<div style="flex:1;min-width:0"><div style="height:10px;background:${s.k === 0 ? "var(--ed)" : "var(--b3)"}">${s.k === 1 ? '<div id="gone" style="height:100%;background:var(--act)"></div>' : ""}</div><div style="font-size:14px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(${s.k === 1 ? "--ink" : "--mut"});font-weight:${s.k === 1 ? 700 : 400}">${esc(s.n)}</div></div>`).join("")}</div>
-<div style="text-align:right"><strong class="num" id="clock" style="font-size:64px;line-height:1"></strong>${d.waiting ? '<div class="mut" style="font-weight:700">Not started</div>' : d.paused ? '<div class="amb" style="font-weight:700">Clock paused</div>' : ""}</div>`;
-  tickClock();
+  const d = data, p = C.provinces(d), hot = Object.keys(d.siege), fought = Object.values(p).filter((x) => !x.s).length;
+  ["r", "b"].forEach(meter);
+  $("cost").innerHTML = lost("r") + "<h2>Troops lost in the war</h2>" + lost("b");
+  $("say").textContent = `${plural(fought, "province")} contested.` + (hot.length ? " Contested cities: " + hot.join(", ") + "." : "");
+  map.update({ doc: d, at: front(d), list: [], units: false, key: keyOf("ground") });
 }
-const name = (h) => (h.ph === "dp" || h.ph === "rp" ? C.PHASE[h.ph].name + " " + h.turn : C.PHASE[h.ph].name);
-const left = () => (data.paused || data.waiting ? data.left : data.left - Math.round((Date.now() - gotAt) / 1000));
-function tickClock() { const c = $("clock"); if (c && data) { const l = left(); c.textContent = clock(l); c.style.fontSize = c.textContent.length > 7 ? "40px" : "64px"; c.className = "num " + (l < 0 ? "amb" : ""); $("gone").style.width = Math.max(0, Math.min(100, 100 - l / data.len * 100)) + "%"; } }
+/* the time of day in the three places, by the server's clock, so a laptop set wrong still shows it right. With the day: Washington is often still on the day before */
+const at = (zone, o) => new Intl.DateTimeFormat("en-GB", Object.assign({ timeZone: zone }, o));
+const ZONES = [["Bangkok", "Asia/Bangkok"], ["Korea", "Asia/Seoul"], ["Washington, D.C.", "America/New_York"]].map(([name, z]) => ({ name, time: at(z, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), day: at(z, { weekday: "short", day: "numeric", month: "short" }) }));
+function tick() {
+  const now = new Date(Date.now() + skew), h = ZONES.map((z) => `<div><span>${z.name}</span><strong class="num">${z.time.format(now)}</strong><span class="mut">${z.day.format(now).replace(",", "")}</span></div>`).join("");
+  const el = $("times"); if (el.__h !== h) el.innerHTML = el.__h = h;
+}
 let missed = 0, pulling = false;
 async function pull() {
-  if (pulling) return; pulling = true;
-  const r = await call("GET", "/api/viewer");
-  pulling = false; missed = r.status === 200 ? 0 : missed + 1; $("lost").hidden = missed < 2;   /* two missed answers: say that the numbers may be old */
-  if (r.status === 200) { const changed = !data || data.v !== r.json.v; data = r.json; gotAt = Date.now(); skew = r.json.now - Date.now(); if (changed) draw(); else tickClock(); }
+  if (pulling || document.hidden) return; pulling = true;
+  /* no sign-in goes along with this: Vercel's network only keeps a copy of answers that are the same for everyone. Age: how old that copy is */
+  let j = null, age = 0; try { const r = await fetch("/api/viewer", { signal: AbortSignal.timeout(8000) }); if (r.ok) { j = await r.json(); age = +r.headers.get("age") || 0; } } catch (e) { /* no answer */ }
+  pulling = false; missed = j ? 0 : missed + 1; $("lost").textContent = data || j ? "No connection. What you see may be old. Trying again." : "Cannot reach the server. Trying again."; $("lost").hidden = missed < 2;   /* two missed answers: say that the numbers may be old */
+  if (!j || (data && j.v < data.v && j.now < data.now)) return;
+  const changed = !data || data.v !== j.v; data = j; skew = j.now + age * 1000 - Date.now(); if (changed) draw(); tick();
 }
-(async () => {
-  fit();
-  const m = await meForSure(() => { app.hidden = false; $("tapes").innerHTML = '<p class="mut" role="status" style="font-size:20px">Cannot reach the server. Trying again.</p>'; }); if (!m) { location.replace("/"); return; }
-  if (m.role !== "viewer") $("ops").hidden = false;
-  app.hidden = false;
-  const tb = $("theme"), setT = () => { tb.innerHTML = ic(I.sun); tb.setAttribute("aria-label", themeLabel(app)); tb.title = themeLabel(app); };
-  setT(); tb.addEventListener("click", () => { flip(); setT(); });
-  $("out").addEventListener("click", () => signOut());
-  await pull(); setInterval(pull, 3000); setInterval(tickClock, 1000);
-  addEventListener("resize", () => { fit(); draw(); });
-  setInterval(() => call("POST", "/api/status", { page: "viewer" }), 60000); call("POST", "/api/status", { page: "viewer" });
-})();
+/* a chair who opens this screen gets a way back to the console */
+async function door() {
+  const b = $("door"); if (!token()) return;
+  let me = null; try { const r = await fetch("/api/me", { headers: { Authorization: "Bearer " + token() } }); if (r.ok) me = await r.json(); } catch (e) { /* stays Sign in */ }
+  if (!me) return;
+  if (me.role === "viewer") { b.textContent = "Sign out"; b.addEventListener("click", (e) => { e.preventDefault(); signOut(); }); } else { b.textContent = "Back to the console"; b.href = "/app.html#map"; }
+}
+const tb = $("theme"), setT = () => { tb.innerHTML = ic(I.sun); tb.setAttribute("aria-label", themeLabel(app)); tb.title = themeLabel(app); };
+setT(); tb.addEventListener("click", () => { flip(); setT(); if (data) draw(); });
+fit(); addEventListener("resize", fit);
+map = createMap($("map"), { watch: true });
+tick(); pull(); door(); setInterval(pull, 5000); setInterval(tick, 1000);
+document.addEventListener("visibilitychange", pull);

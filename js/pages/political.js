@@ -37,7 +37,7 @@ export default {
   title: "Political meter",
   mount(el, ctx) {
     sliding = false;
-    el.innerHTML = `<div style="flex:1;min-height:0;display:flex"><main class="pol"><div class="hd"><h1>Political meter</h1><p class="mut" style="margin-right:auto">The viewer screen follows within 3 seconds.</p><a class="bt sm" href="/viewer.html" target="_blank" rel="noopener">Open the viewer screen</a></div>
+    el.innerHTML = `<div style="flex:1;min-height:0;display:flex"><main class="pol"><div class="hd"><h1>Political meter</h1><p class="mut" style="margin-right:auto">The viewer screen follows in a few seconds.</p><a class="bt sm" href="/viewer.html" target="_blank" rel="noopener">Open the viewer screen</a></div>
 <div class="sc"><div class="polw"><div class="pair">${SIDES.map((s) => `<section aria-label="${esc(C.SIDES[s].name)}"><div class="plev" id="pL_${s}"></div><div class="pctl" id="pC_${s}"></div></section>`).join("")}</div><div id="pW" class="pwhy"></div></div></div><div class="ft" id="pF" style="align-items:center"></div></main><section class="pan r" id="pP" style="width:312px" aria-label="Past changes"></section></div><form id="polForm" autocomplete="off"></form>`;
     /* while a slider moves, everything but the slider itself follows */
     el.firstElementChild.addEventListener("input", (e) => { const s = e.target.dataset.slide; if (!s) return; sliding = true; plan(ctx, s, +e.target.value); e.target.setAttribute("aria-valuetext", e.target.value + "%"); this.update(ctx); });

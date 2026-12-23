@@ -41,14 +41,15 @@ function outline(test) {
   }
   return d;
 }
-/* the shapes for one version of the game: the Pact's ground, the UN's (all the rest) and what is contested. Kept until the game changes. */
+/* the shapes for one version of the game: the Pact's ground, the UN's (all the rest) and what is contested. Kept until the game changes.
+   The viewer screen is sent no units: there the server has worked out the contested cells already (hot). */
 const made = new WeakMap(); let last = null;
 export function shapes(d) {
   if (made.has(d)) return made.get(d);
-  const spots = d.units.filter((u) => u.lon != null && C.isLand(u)).map((u) => u.s + u.lon + "," + u.lat).sort().join(), key = d.ground + spots + JSON.stringify(d.held);
+  const spots = d.hot || d.units.filter((u) => u.lon != null && C.isLand(u)).map((u) => u.s + u.lon + "," + u.lat).sort().join(), key = d.ground + spots + JSON.stringify(d.held);
   if (!last || last.key !== key) {
-    const g = C.unpack(d.ground), q = C.disputed(d), r = outline((i) => g[i] === 1);
-    last = { key, r, b: `M0 0H${M.w}V${M.h}H0Z` + r, hot: q.some((v) => v) ? outline((i) => q[i] === 1) : "", share: C.provinces(d) };
+    const g = C.unpack(d.ground), q = d.hot ? C.unpack(d.hot) : C.disputed(d), r = outline((i) => g[i] === 1);
+    last = { key, r, b: `M0 0H${M.w}V${M.h}H0Z` + r, hot: q.some((v) => v === 1) ? outline((i) => q[i] === 1) : "", share: C.provinces(d) };
   }
   made.set(d, last); return last;
 }

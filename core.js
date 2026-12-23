@@ -706,11 +706,18 @@
     d.units = units; d.undo = [];   /* old undo steps point at stacks that are gone */
     return d;
   }
-  /* what a Viewer account may see */
+  /* what the war has cost each side, in troops, tanks, guns, ships and planes: every unit destroyed, and the strength missing from those still in the field */
+  function losses(d) {
+    const out = { r: {}, b: {} }, add = (s, k, part) => { const K = KIND[k], n = K.what === "troops" ? Math.round(K.per * part) : Math.floor(K.per * part + 1e-9); if (n > 0) out[s][K.what] = (out[s][K.what] || 0) + n; };
+    d.lost.forEach((u) => add(u.s, u.k, 1)); d.units.forEach((u) => add(u.s, u.k, 1 - hpOf(d, u) / power(d, u.k).hp));
+    return out;
+  }
+  /* What anyone may see without an account: the meters, who holds which ground and city, what is contested, and the losses.
+     Never a unit, its name or its place, nor the phase, tokens, the log or what the chairs still have to decide. hot: the contested cells, packed like the ground */
   function viewerOf(d, now) {
-    return { v: d.v, day: d.day, ph: d.ph, turn: d.turn, phase: phaseName(d), meter: d.meter, left: remaining(d, now), len: d.len, paused: !!d.paused, waiting: !!d.waiting, hist: d.hist.filter((h) => h.day === d.day).map((h) => ({ ph: h.ph, turn: h.turn })), now };
+    return { v: d.v, now, meter: d.meter, ground: d.ground, hot: pack(disputed(d)), held: d.held, siege: Object.fromEntries(Object.keys(d.siege).map((n) => [n, 1])), losses: losses(d) };
   }
 
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
-    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, lineOf, WEAK, SPENT, LAST, POWER, POWER_MAX };
+    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, losses, viewerOf, valid, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, lineOf, WEAK, SPENT, LAST, POWER, POWER_MAX };
 });

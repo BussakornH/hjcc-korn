@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Political meter · SENTINEL</title>
+<title>The war · SENTINEL</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&amp;display=swap">
@@ -12,14 +12,20 @@
 <script type="module" src="/js/viewer.js"></script>
 </head>
 <body>
-<div class="app" id="app" data-theme="dark" hidden style="background:var(--sea);min-width:960px;zoom:var(--z,1);height:calc(100vh / var(--z,1))">
-<header style="flex:none;display:flex;align-items:center;justify-content:space-between;padding:16px 28px 0 18px">
-<img class="on-d" src="/brand/lockup-dark.svg" alt="SENTINEL" style="height:52px"><img class="on-l" src="/brand/lockup-light.svg" alt="SENTINEL" style="height:52px">
-<div style="display:flex;gap:8px"><a class="bt" id="ops" href="/app.html#map" hidden style="min-height:36px">Back to the console</a><button type="button" class="bt sq" id="theme" style="border-color:transparent"></button><button type="button" class="bt" id="out" style="min-height:36px">Sign out</button></div>
+<div class="app vw" id="app" data-theme="dark">
+<header>
+<div><img class="on-d" src="/brand/lockup-dark.svg" alt="SENTINEL"><img class="on-l" src="/brand/lockup-light.svg" alt="SENTINEL"></div>
+<div id="times" class="vt" role="group" aria-label="Time in Bangkok, Korea and Washington"></div>
+<div class="end"><button type="button" class="bt sq" id="theme" style="border-color:transparent"></button><a class="bt" id="door" href="/">Sign in</a></div>
 </header>
-<main id="main" style="flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center"><h1 class="vh">Political meter and turn</h1><div id="tapes" style="display:flex;justify-content:center;--h:min(584px,calc(100vh / var(--z,1) - 210px))"></div></main>
-<div id="lost" class="banner lostc" role="status" hidden style="justify-content:center;font-size:18px">No connection. These numbers may be old. Trying again.</div>
-<section id="turn" aria-label="Turn" style="flex:none;background:var(--b1);border-top:1px solid var(--ln);display:flex;align-items:center;gap:40px;padding:18px 28px"></section>
+<div id="lost" class="banner lostc" role="status" hidden>No connection. What you see may be old. Trying again.</div>
+<main>
+<h1 class="vh">The Korean War: political meters, map and losses</h1>
+<section class="vm" id="r" aria-label="Communist Pact"></section>
+<section class="vmap" aria-label="Map"><p class="vh" id="say"></p><div id="map"></div></section>
+<section class="vm" id="b" aria-label="United Nations Joint Task Force"></section>
+</main>
+<footer id="cost" aria-label="Losses"></footer>
 </div>
 </body>
 </html>

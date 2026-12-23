@@ -1,7 +1,7 @@
 /* Map page. Pattern: split pane. Units, or the ones picked, on the left; the war map with its tools above it; on the right, only when there is
    something in it or a chair opens it, the units to place and who holds the ground. */
 import { esc, ic, I, sym, cls, fill, toast, plural, num } from "../ui.js";
-import { createMap } from "../map.js";
+import { createMap, keyOf } from "../map.js";
 import { shapes, landAt, landText } from "../ground.js";
 import { PROVINCES } from "../geo.js";
 import { strength, troops, spot, cutNote, hpBar } from "../parts.js";
@@ -120,12 +120,10 @@ ${K.note ? `<p class="pad hint" style="border-bottom:1px solid var(--ln)">${esc(
 </div>`;
 }
 const left = (ctx) => { const x = ctx.u.open && ctx.doc.units.find((v) => v.id === ctx.u.open); return x ? one(ctx, x) : listing(ctx); };
-const HOT = "Land units of both sides stand within 20 km, or a city has only enemy land units close by";
-const KEYS = { ground: [["f", "Pact ground"], ["f b", "UN ground"], ["h", "Pact advance"], ["h b", "UN advance"], ["x", "Contested", HOT]], province: [["f", "Held by the Pact"], ["f b", "Held by the UN"], ["x", "Contested", "Neither side holds nine tenths of the province"]] };
 function mapState(ctx) {
   const d = ctx.doc, u = ctx.u, on = (k) => u[k] !== false, by = u.by || "ground", asked = u.tab === "ground" ? d.check.flatMap((i) => i.units || []) : [];
   return { doc: d, list: onMap(d), picks: new Set(u.picks || []), ground: on("ground"), provinces: on("provinces"), terrain: on("terrain"), cities: on("cities"), units: on("units"), by, brush: u.tool === "paint" ? u.brush || "r" : null,
-    placing: !!(u.placing === "hold" ? u.hold && u.hold.length : u.placing && picked(ctx).length), hl: new Set(asked), key: on("ground") ? KEYS[by].map(([c, t, tip]) => `<span${tip ? ` title="${tip}"` : ""}><i class="${c}"></i>${t}</span>`).join("") : "" };
+    placing: !!(u.placing === "hold" ? u.hold && u.hold.length : u.placing && picked(ctx).length), hl: new Set(asked), key: on("ground") ? keyOf(by) : "" };
 }
 /* the bar above the map: its two tools, what is shown, and the panel on the right */
 const TOOLS = [["select", "Select units", "Click units on the map one by one to select them", '<path d="M3.5 3.5h13v13h-13zM6.5 10l2.5 2.5 4.5-5"/>'], ["paint", "Paint ground", "Correct by hand who holds the ground", I.pen]];

@@ -2,11 +2,12 @@
 const L = require("./_lib");
 const Core = require("../core.js");
 
-/* GET -> the political meters and the turn. Nothing else, so this is all a Viewer account can ever read. Any signed-in account may ask. */
+/* GET, open to everyone, no account needed -> what core.js viewerOf lets out: the meters, the ground and the losses, never a unit.
+   A whole room may have this open, so Vercel's network answers for 2 seconds from its own copy, and one server reads the game at most every 1.5 seconds. */
+let kept = null;
 module.exports = L.wrap(async (req, res) => {
-  const me = await L.session(req);
-  if (!me) return L.send(res, 401, { error: "auth" });
   if (req.method !== "GET") return L.send(res, 405, { error: "method" });
-  const now = Date.now(), d = (await L.db.getKv("kw:game")) || Core.initial(now);
-  L.send(res, 200, Core.viewerOf(Core.upgrade(d), now));
+  const now = Date.now();
+  if (!kept || now - kept.t > 1500) kept = { t: now, d: Core.upgrade((await L.db.getKv("kw:game")) || Core.initial(now)) };
+  L.send(res, 200, Core.viewerOf(kept.d, now), { "Vercel-CDN-Cache-Control": "max-age=2" });
 });

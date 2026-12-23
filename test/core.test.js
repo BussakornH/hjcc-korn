@@ -147,10 +147,21 @@ test("only administrators override, reset or restore", () => {
   assert.equal(back.meter.r, 80); assert.ok(back.v > o.v);
   bad(o, { op: "admin.restore", doc: { nope: 1 } }, "backup", { admin: true });
 });
-test("the viewer sees only meters and the turn", () => {
+test("anyone may see the meters, the ground and the losses, but never a unit or the phase", () => {
   const v = C.viewerOf(C.initial(0), 60000);
-  assert.deepEqual(Object.keys(v).sort(), ["day", "hist", "left", "len", "meter", "now", "paused", "ph", "phase", "turn", "v", "waiting"]);
-  assert.equal(v.left, 40 * 60, "not running until started"); assert.equal(v.waiting, true);
+  assert.deepEqual(Object.keys(v).sort(), ["ground", "held", "hot", "losses", "meter", "now", "siege", "v"]); assert.deepEqual(v.losses, { r: {}, b: {} });
+  const d = field(C.initial(0), [["r", "infantry", 127.1, 37.9, "Secret Guards"], ["b", "infantry", 127.1, 37.8, "Hidden Rangers"]]), w = C.viewerOf(d, 0), all = JSON.stringify(w);
+  assert.ok(!/Secret|Hidden|infantry|"lon"|"units"|"tok"|"log"|"check"/.test(all), "no names, types, places or tokens");
+  const hot = C.unpack(w.hot), real = C.disputed(d); assert.ok(real.some((x) => x)); C.KOREA.forEach((i) => assert.equal(hot[i] === 1, real[i] === 1)); assert.equal(w.ground, d.ground);
+});
+test("losses count destroyed units and the strength missing in the field, side by side", () => {
+  let d = field(C.initial(0), [["r", "infantry", 127, 38.5, "A"], ["r", "tank", 127.2, 38.5, "T"], ["r", "special", 127.3, 38.5, "S"], ["b", "infantry", 127, 37, "B"], ["b", "light", 130, 37, "L"]]); const id = (n) => d.units.find((u) => u.name === n).id;
+  assert.deepEqual(C.losses(d), { r: {}, b: {} });
+  d = run(d, { op: "unit.kill", id: id("A") }); assert.deepEqual(C.losses(d).r, { troops: 1000 });
+  d = run(d, { op: "unit.hp", id: id("T"), hp: 30 }); d = run(d, { op: "unit.hp", id: id("B"), hp: 35 }); d = run(d, { op: "unit.kill", id: id("S") }); d = run(d, { op: "unit.kill", id: id("L") });
+  assert.deepEqual(C.losses(d), { r: { troops: 1200, tanks: 50 }, b: { troops: 500, ships: 2 } });
+  d = run(d, { op: "unit.back", id: d.lost.find((u) => u.name === "A").id }); assert.equal(C.losses(d).r.troops, 1100, "brought back at a tenth: nine tenths stay lost");
+  d = run(d, { op: "unit.remove", id: id("B") }); assert.equal(C.losses(d).b.troops, undefined, "a unit a chair takes out of the game is no loss");
 });
 test("bad input is refused, never stored", () => {
   const d = C.initial(0);

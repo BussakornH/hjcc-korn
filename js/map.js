@@ -17,6 +17,10 @@ const NAMES = [
   ["river", "Chosin Reservoir", 127.2, 40.47, 2600], ["river", "Supung Reservoir", 125.1, 40.52, 3000], ["river", "Hwacheon Reservoir", 127.85, 38.1, 3400]
 ];
 
+const HOT = "Land units of both sides stand within 20 km, or a city has only enemy land units close by";
+const KEYS = { ground: [["f", "Pact ground"], ["f b", "UN ground"], ["h", "Pact advance"], ["h b", "UN advance"], ["x", "Contested", HOT]], province: [["f", "Held by the Pact"], ["f b", "Held by the UN"], ["x", "Contested", "Neither side holds nine tenths of the province"]] };
+export const keyOf = (by) => KEYS[by].map(([c, t, tip]) => `<span${tip ? ` title="${tip}"` : ""}><i class="${c}"></i>${t}</span>`).join("");
+/* o.watch, the viewer screen: the map opens close in on the latitude it is given (the front) and follows it, and the window's size, until somebody zooms or drags */
 export function createMap(host, o) {
   host.classList.add("map");
   host.innerHTML = `<div class="world"><img class="on-d" src="/img/map-dark.jpg" alt="" draggable="false"><img class="on-l" src="/img/map-light.jpg" alt="" draggable="false">
@@ -43,10 +47,14 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   let st = {}, drag = null, seen = null, nodes = [];
 
   /* the starting zoom follows the height as well as the width, so a wide window still shows the whole peninsula */
-  function fit() { if (!view.w) { view.w = Math.max(host.clientWidth, 1300, Math.min(host.clientWidth * 2.1, host.clientHeight * 2)); view.cx = 127.4; view.cy = 37.9; } }
+  const room = () => host.clientHeight - (o.watch ? q(".mft").offsetHeight : 0), drawn = () => host.getBoundingClientRect().width / host.clientWidth || 1;   /* drawn: the viewer screen is enlarged as a whole */
+  function fit() {
+    if (o.watch) { if (!view.w || !view.moved) { const all = Math.max(host.clientWidth, room() / ASPECT); view.w = all * (view.all ? 1 : 1.5); view.cx = 127.5; view.cy = view.all ? 38.05 : Math.max(36.6, Math.min(40, st.at || 38)); } return; }
+    if (!view.w) { view.w = Math.max(host.clientWidth, 1300, Math.min(host.clientWidth * 2.1, host.clientHeight * 2)); view.cx = 127.4; view.cy = 37.9; }
+  }
   function layout() {
     fit();
-    const W = view.w, H = W * ASPECT, hw = host.clientWidth, hh = host.clientHeight;
+    const W = view.w, H = W * ASPECT, hw = host.clientWidth, hh = room();
     /* the map can be pulled a quarter of the window past its edge, never out of sight */
     const held = (at, seen) => (seen >= 0.8 ? 0.5 : Math.max(seen / 4, Math.min(1 - seen / 4, at)));
     view.cx = M.lon0 + held(lx(view.cx), hw / W) * (M.lon1 - M.lon0); view.cy = M.lat1 - held(ly(view.cy), hh / H) * (M.lat1 - M.lat0);
@@ -63,7 +71,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     px = px == null ? hr.left + hr.width / 2 : px; py = py == null ? hr.top + hr.height / 2 : py;
     const lon = M.lon0 + (px - r.left) / r.width * (M.lon1 - M.lon0), lat = M.lat1 - (py - r.top) / r.height * (M.lat1 - M.lat0);
     const w2 = Math.max(host.clientWidth * 0.9, Math.min(10260, view.w * f));
-    const k = view.w / w2;
+    const k = view.w / w2; view.moved = true;
     view.cx = lon - (lon - view.cx) * k; view.cy = lat - (lat - view.cy) * k; view.w = w2;
     layout();
   }
@@ -72,7 +80,8 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   const onMap = (p) => [Math.max(M.lon0, Math.min(M.lon1, p[0])), Math.max(M.lat0, Math.min(M.lat1, p[1]))];
   /* lines and stripes keep their size on the screen at every zoom */
   function drawScale() {
-    const k = (M.w / (view.w || M.w)).toFixed(3); if (host.__k === k) return; host.__k = k;
+    const wide = !!o.watch && view.w < 1300; world.classList.toggle("wide", wide);
+    const k = (M.w / (view.w || M.w) * (wide ? 0.6 : 1)).toFixed(3); if (host.__k === k) return; host.__k = k;
     all(".pat").forEach((p) => p.setAttribute("patternTransform", `rotate(${p.dataset.turn}) scale(${k})`));
   }
   function drawGround() {
@@ -106,7 +115,8 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
       put("city" + (s ? " own " + cls(s) : "") + (hot ? " hot" : ""), esc(t), x, y, w, 15, [[k, 0], [-k, 0], [0, 15], [0, -15], [k, 12], [k, -12], [-k, 12], [-k, -12]], !!hot, `<i class="dot${s ? " own " + cls(s) : ""}${hot ? " hot" : ""}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"></i>`);
     });
     const around = [0, -20, 20, -40, 40, -60, 60].flatMap((y) => [[0, y], [-44, y], [44, y]]), some = [[0, 0], [0, -14], [0, 14], [0, -28], [0, 28]];
-    if (st.provinces !== false) Object.keys(PROVINCES).forEach((k) => {
+    /* on the viewer screen the front comes first: province names wait until somebody zooms in */
+    if (st.provinces !== false && !(o.watch && W < 1300)) Object.keys(PROVINCES).forEach((k) => {
       const P = PROVINCES[k], p = share[k], [x, y] = at(...P.at), say = st.by === "province" && !p.s ? `Pact ${p.r}%, UN ${p.b}%` : "";
       put("prov " + cls(p.s), esc(P.name) + (say ? `<small>${say}</small>` : ""), x, y, Math.max(long(P.name, 13), long(say, 12)), say ? 32 : 17, around);
     });
@@ -117,7 +127,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   function drawFine() {
     const el = q(".fine"), W = view.w, H = W * ASPECT, dark = (host.closest("[data-theme]") || {}).dataset?.theme !== "light";
     let h = "";
-    if (W * (window.devicePixelRatio || 1) > M.w * 1.25 && host.clientWidth) {
+    if (W * drawn() * (window.devicePixelRatio || 1) > M.w * 1.25 && host.clientWidth) {
       const x0 = view.cx - host.clientWidth / 2 / W * 19, x1 = view.cx + host.clientWidth / 2 / W * 19, y0 = view.cy - host.clientHeight / 2 / H * 12, y1 = view.cy + host.clientHeight / 2 / H * 12;
       h = SHARP.filter(([a, b]) => a + 1 > x0 && a < x1 && b + 1 > y0 && b < y1).map(([a, b]) => `<img alt="" draggable="false" src="/img/relief/${dark ? "dark" : "light"}/${a}-${b}.webp" style="left:${lx(a) * 100}%;top:${ly(b + 1) * 100}%;width:${100 / 19}%;height:${100 / 12}%">`).join("");
     }
@@ -202,7 +212,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
       if (!o.canMove || !drag.all.every(o.canMove)) return;
       drag.els.forEach((v) => { v.el.classList.add("dragging"); v.el.style.left = v.x + dx + "px"; v.el.style.top = v.y + dy + "px"; });
     } else if (drag.pan) {
-      const W = view.w, H = W * ASPECT;
+      const W = view.w * drawn(), H = W * ASPECT; view.moved = true;
       view.cx = drag.pan.cx - dx / W * (M.lon1 - M.lon0); view.cy = drag.pan.cy + dy / H * (M.lat1 - M.lat0);
       layout();
     }
@@ -238,7 +248,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   /* the keyboard: Enter or Space on a unit picks it */
   units.addEventListener("click", (e) => { const un = e.target.closest(".un"); if (un && e.detail === 0) o.onSelect && o.onSelect(un.dataset.ids.split(" "), more(e)); });
   host.addEventListener("wheel", (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX, e.clientY); }, { passive: false });
-  host.querySelector(".ctl").addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (!b) return; if (b.dataset.z === "0") { view.w = 0; layout(); } else zoom(+b.dataset.z > 0 ? 1.4 : 1 / 1.4); });
+  host.querySelector(".ctl").addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (!b) return; if (b.dataset.z === "0") { view.w = 0; view.moved = false; view.all = true; layout(); } else zoom(+b.dataset.z > 0 ? 1.4 : 1 / 1.4); });
   const ro = new ResizeObserver(() => layout()); ro.observe(host);
 
   return {
@@ -246,6 +256,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
       st = s; world.classList.toggle("placing", !!s.placing || !!s.brush);
       if (!s.brush) drawBrush(null);
       const key = q(".key"); if (key.__h !== s.key) key.innerHTML = key.__h = s.key || "";
+      if (o.watch && !view.moved) layout();
       drawGround(); drawFine(); if (!drag || !drag.un) drawUnits();
     },
     center(lon, lat, w) { view.cx = lon; view.cy = lat; if (w) view.w = w; layout(); },
