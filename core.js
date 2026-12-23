@@ -272,6 +272,8 @@
   }
   /* drop decisions that no longer mean anything: the units are gone, or the city already changed hands */
   function tidy(d) { sweep(d); d.check = d.check.filter((i) => (i.t === "take" ? d.held[i.city] !== i.s : i.units.some((id) => d.units.some((u) => u.id === id)))); }
+  /* battles are numbered in the order they were opened, the newest first in the list */
+  const battleNo = (d, b) => d.battles.length - d.battles.indexOf(b);
   const inOpenBattle = (d, id) => d.battles.some((b) => b.open && b.u.some((q) => q.id === id));
   const power = (d, k) => { const p = d.power && own(d.power, k) ? d.power[k] : POWER[k]; return { atk: p[0], hp: p[1] }; };
   /* a unit keeps its strength only once it is below full */
@@ -475,16 +477,16 @@
     "battle.open"(d, a, ctx) {
       const ids = Array.isArray(a.units) ? [...new Set(a.units)].slice(0, 200) : [];
       if (!ids.length) throw err("units");
-      const us = ids.map((id) => unit(d, id)), att = us[0].s, mid = us[0];
+      const us = ids.map((id) => unit(d, id)), att = us[0].s;
       if (!us.every(placed)) throw err("unplaced");
-      const b = { id: nextId(d, "b"), at: ctx.now, turn: d.turn, place: nearest(mid.lon, mid.lat), att, u: [], o: {}, r: [], note: "", open: true };
+      const b = { id: nextId(d, "b"), at: ctx.now, turn: d.turn, att, u: [], o: {}, r: [], note: "", open: true };
       const join = (u) => b.u.push({ id: u.id, x: 0, h: hpOf(d, u) });
       us.forEach(join);
       /* enemies close by are pulled in unless some were picked; the chair can take them out again */
       if (us.every((u) => u.s === att)) d.units.forEach((v) => { if (v.s !== att && placed(v) && !b.u.some((q) => q.id === v.id) && us.some((u) => km([u.lon, u.lat], [v.lon, v.lat]) < 45)) join(v); });
       d.battles.unshift(b);
       ctx.made = b.id;
-      return { s: att, x: "Battle opened near " + b.place };
+      return { s: att, x: "Battle " + battleNo(d, b) + " opened" };
     },
     "battle.set"(d, a, ctx) {
       const b = d.battles.find((q) => q.id === a.id); if (!b) throw err("battle");
@@ -502,7 +504,7 @@
       if (a.note !== undefined) b.note = text(a.note, 2000);
       if (a.att !== undefined) b.att = sideOf(a.att);
       ctx.quiet = true;
-      return { s: b.att, x: "Battle near " + b.place + " changed" };
+      return { s: b.att, x: "Battle " + battleNo(d, b) + " changed" };
     },
     /* takes one round's losses off both sides. n: the round the chair saw, so two clicks do not fight it twice */
     "battle.round"(d, a, ctx) {
@@ -512,7 +514,7 @@
       const f = fight(d, b); if (!f) throw err("one-side");
       const dead = f.A.concat(f.D).filter((l) => { setHp(d, unit(d, l.id), l.now); if (!l.now) b.u.find((q) => q.id === l.id).x = 1; return !l.now; });
       r.push({ hit: f.main.done, back: f.back.done }); if (r.length > 100) throw err("number");
-      return { s: b.att, x: "Battle near " + b.place + ", round " + r.length + ": " + SIDES[b.att].name + " attacked for " + f.main.done + ", " + SIDES[other(b.att)].name + " struck back for " + f.back.done + (dead.length ? ". Destroyed: " + dead.map((l) => l.name).join(", ") : "") };
+      return { s: b.att, x: "Battle " + battleNo(d, b) + ", round " + r.length + ": " + SIDES[b.att].name + " attacked for " + f.main.done + ", " + SIDES[other(b.att)].name + " struck back for " + f.back.done + (dead.length ? ". Destroyed: " + dead.map((l) => l.name).join(", ") : "") };
     },
     /* takes destroyed units off the map. The meters stay as they are: the chairs move those themselves (meter.adjust) */
     "battle.close"(d, a, ctx) {
@@ -528,7 +530,7 @@
       bury(d, gone);
       b.open = false; b.done = ctx.now;
       const n = (b.r || []).length;
-      return { s: b.att, x: "Battle near " + b.place + " closed" + (n ? " after " + n + (n === 1 ? " round" : " rounds") : "") + ". Lost " + lost.r + " Communist Pact and " + lost.b + " UN Joint Task Force units" + (names.length ? " (" + names.join(", ") + ")" : "") + (b.note ? ". " + b.note : "") };
+      return { s: b.att, x: "Battle " + battleNo(d, b) + " closed" + (n ? " after " + n + (n === 1 ? " round" : " rounds") : "") + ". Lost " + lost.r + " Communist Pact and " + lost.b + " UN Joint Task Force units" + (names.length ? " (" + names.join(", ") + ")" : "") + (b.note ? ". " + b.note : "") };
     },
     "check.yes"(d, a, ctx) {
       const i = d.check.find((q) => q.id === a.id); if (!i) throw err("decided");
@@ -661,7 +663,7 @@
       obj(n.held) && Object.keys(n.held).length === Object.keys(CITY).length && Object.keys(CITY).every((c) => n.held[c] === "r" || n.held[c] === "b") &&
       obj(n.siege) && Object.keys(n.siege).every((c) => own(CITY, c) && obj(n.siege[c]) && (n.siege[c].s === "r" || n.siege[c].s === "b") && whole(n.siege[c].turn, 0, 999)) && sides(n.fell, 0, FALL_MAX) &&
       list(n.check, 500, (i) => ID.test(i.id) && (i.s === "r" || i.s === "b") && (i.t === "take" ? own(CITY, i.city) : (i.t === "cut" || i.t === "fall") && whole(i.n, 1, FALL_AT) && str(i.place, 80) && Array.isArray(i.units) && i.units.every((id) => ID.test(id)))) &&
-      list(n.battles, 2000, (b) => ID.test(b.id) && (b.att === "r" || b.att === "b") && str(b.place, 80) && Array.isArray(b.u) && b.u.every((q) => obj(q) && ID.test(q.id) && whole(q.x || 0, 0, 99999) && (q.k == null || own(KIND, q.k)) && (q.name == null || str(q.name, 80)) && ["h", "e", "f"].every((k) => q[k] == null || whole(q[k], 0, POWER_MAX))) &&
+      list(n.battles, 2000, (b) => ID.test(b.id) && (b.att === "r" || b.att === "b") && (b.place == null || str(b.place, 80)) && Array.isArray(b.u) && b.u.every((q) => obj(q) && ID.test(q.id) && whole(q.x || 0, 0, 99999) && (q.k == null || own(KIND, q.k)) && (q.name == null || str(q.name, 80)) && ["h", "e", "f"].every((k) => q[k] == null || whole(q[k], 0, POWER_MAX))) &&
         (b.o == null || (obj(b.o) && ["am", "dm"].every((k) => b.o[k] == null || whole(b.o[k], 0, 100)) && (b.o.mult == null || num(b.o.mult, 0.1, 5)))) && (b.r == null || list(b.r, 100, (x) => whole(x.hit, 0, 1e6) && whole(x.back, 0, 1e6))) && ["mr", "mb"].every((k) => b[k] == null || whole(b[k], -100, 100))) &&
       str(n.ground, 60000) && /^(\d{1,5}[rb])+$/.test(n.ground) && n.ground.split(/[rb]/).reduce((t, v) => t + +v, 0) === KOREA.length &&
       list(n.log, 5000, (l) => num(l.t, 0, 1e15) && str(l.x, 10000)) && list(n.hist, 1000, (h) => own(PHASE, h.ph) && num(h.at, 0, 1e15));
@@ -713,5 +715,5 @@
   }
 
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
-    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid, isGone, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, WEAK, SPENT, LAST, POWER, POWER_MAX };
+    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, viewerOf, valid, isGone, battleNo, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, WEAK, SPENT, LAST, POWER, POWER_MAX };
 });

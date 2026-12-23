@@ -59,8 +59,8 @@ function foot(ctx, b) {
   return `<div style="flex:1;min-width:0"><label for="note" style="display:block;font-weight:700;margin-bottom:6px">Announcement for the Reaction phase</label><textarea rows="2" class="in" style="resize:none;min-height:56px" data-k="note" id="note" maxlength="2000" placeholder="What both sides hear when the result is read out">${esc(ctx.u.note != null && ctx.u.noteFor === b.id ? ctx.u.note : b.note)}</textarea></div>
 <div style="flex:none;width:232px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px"><p class="hint">Takes destroyed units off the map.</p><button type="button" class="bt ${over ? "go" : ""}" style="min-height:56px" data-act="cbt.close">Close this battle</button></div>`;
 }
-/* which battle the page shows */
-const picker = (ctx, b) => (!b ? "" : `<select class="in" id="cbtP" aria-label="Battle to show" data-change="cbt.pick">${ctx.doc.battles.map((x) => `<option value="${esc(x.id)}"${x.id === b.id ? " selected" : ""}>Near ${esc(x.place)}, turn ${x.turn}, ${x.open ? "open" : "closed"}</option>`).join("")}</select>`);
+/* which battle the page shows: only a choice when there is more than one */
+const picker = (ctx, b) => (ctx.doc.battles.length < 2 ? "" : `<select class="in" id="cbtP" aria-label="Battle to show" data-change="cbt.pick">${ctx.doc.battles.map((x) => `<option value="${esc(x.id)}"${x.id === b.id ? " selected" : ""}>Battle ${C.battleNo(ctx.doc, x)}, turn ${x.turn}, ${x.open ? "open" : "closed"}</option>`).join("")}</select>`);
 export default {
   title: "Combat",
   mount(el, ctx) {
