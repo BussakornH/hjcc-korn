@@ -227,8 +227,8 @@ ${both ? "" : `<div class="seg" role="group" aria-label="Side">${["r", "b"].map(
     "frc.show": (b, ctx) => {
       const x = ctx.doc.units.find((v) => v.id === b.dataset.id); if (!x) return;
       const m = ctx.ui.map = ctx.ui.map || {}; m.view = m.view || {}; m.f = "a";
-      if (x.lon == null) Object.assign(m, { sel: null, hold: [x.id], placing: "hold" });   /* the map opens ready for the click that places it */
-      else { Object.assign(m, { sel: x.id, hold: null, placing: false }); Object.assign(m.view, { cx: x.lon, cy: x.lat }); }
+      if (x.lon == null) Object.assign(m, { picks: [], tool: "", hold: [x.id], placing: "hold" });   /* the map opens ready for the click that places it */
+      else { Object.assign(m, { picks: [x.id], hold: null, placing: false }); Object.assign(m.view, { cx: x.lon, cy: x.lat }); }
       ctx.go("map");
     },
     "frc.remove": async (b, ctx) => {

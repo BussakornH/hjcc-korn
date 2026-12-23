@@ -71,12 +71,26 @@ test("units move one or several at a time; anti-aircraft only for an administrat
   assert.match(d.log[0].x, /^Infantry 1 moved /);
   d = run(d, { op: "unit.move", id: aa, lon: 125.7, lat: 39 });   /* anti-aircraft can be put down by anyone */
   d = run(d, { op: "unit.move", ids: inf, lon: 126.6, lat: 38.2 });
-  assert.equal(d.units.filter((u) => u.lon === 126.6 && u.lat === 38.2).length, 3);
   assert.match(d.log[0].x, /^3 Communist Pact units moved/);
+  const at = (h) => inf.map((id) => { const u = h.units.find((x) => x.id === id); return [u.lon, u.lat]; });
+  assert.deepEqual(at(d)[0], [126.6, 38.2], "the first goes where it was put");
+  assert.equal(new Set(at(d).map(String)).size, 3, "and no two on the same spot");
+  assert.ok(at(d).every((p) => C.km(p, [126.6, 38.2]) < 25));
+  const was = at(d); d = run(d, { op: "unit.move", ids: inf, lon: 126.9, lat: 38.5 });
+  at(d).forEach((p, i) => { assert.ok(Math.abs(p[0] - was[i][0] - 0.3) < 0.002 && Math.abs(p[1] - was[i][1] - 0.3) < 0.002, "a group keeps its shape"); });
   bad(d, { op: "unit.move", id: aa, lon: 126.5, lat: 38.3 }, "immobile");
   bad(d, { op: "unit.move", id: aa, lon: 126.5, lat: 38.3, force: true }, "immobile");
   run(d, { op: "unit.move", id: aa, lon: 126.5, lat: 38.3 }, { admin: true });
   bad(d, { op: "unit.move", id: inf[0], lon: 150, lat: 38.3 }, "place");
+});
+test("new units put down together line up on the same ground, never across the front or in the sea", () => {
+  let d = add(C.initial(0), "r", "infantry", 8); const ids = d.units.map((u) => u.id), was = d.ground;
+  d = run(d, { op: "unit.move", ids, lon: 126.8, lat: 38.03 });
+  assert.equal(d.ground, was, "lining up takes no ground"); assert.ok(d.units.every((u) => u.lat >= 38));
+  assert.equal(new Set(d.units.map((u) => u.lon + "," + u.lat)).size, 8);
+  let s = add(C.initial(0), "b", "light", 4); s = run(s, { op: "unit.move", ids: s.units.map((u) => u.id), lon: 129.5, lat: 37.5 });
+  assert.ok(s.units.every((u) => { const i = C.cellAt(u.lon, u.lat); return i < 0 || C.LAND.cells[i] === "s"; }), "ships stay at sea");
+  let far = add(C.initial(0), "r", "infantry", 2); far = run(far, { op: "unit.move", ids: far.units.map((u) => u.id), lon: 118, lat: 44 }); assert.ok(C.valid(far));
 });
 test("a battle takes lost units off the map and moves the meters when it closes", () => {
   let d = run(C.initial(0), { op: "raise", s: "r", k: "infantry", count: 2, mode: "setup" });
@@ -304,6 +318,14 @@ test("ships and planes take no ground, and an empty patch goes back once its uni
   d = field(C.initial(0), [["r", "infantry", 128.4, 36.6, "Raiders"]]);
   d = run(d, { op: "unit.remove", id: named(d, "Raiders").id });
   assert.equal(d.ground, C.initial(0).ground);
+});
+test("a destroyed unit contests nothing, takes no city and cannot move, though it is on the map until its battle closes", () => {
+  let d = field(C.initial(0), [["r", "infantry", ...SEOUL, "Guards", [126.9, 38.2]], ["b", "special", 127.05, 37.65, "Rangers"]]);
+  const hot = (h) => C.disputed(h).some((v) => v), r = named(d, "Rangers").id, g = named(d, "Guards").id; assert.equal(hot(d), true); assert.equal(C.contested(d, "Seoul"), null, "defended");
+  d = run(d, { op: "battle.open", units: [g, r] }); const id = d.battles[0].id; let x = run(d, { op: "battle.set", id, lose: { id: r, x: 1 } });
+  assert.equal(C.contested(x, "Seoul"), "r"); bad(x, { op: "unit.move", id: r, lon: 127.2, lat: 37.7 }, "dead");
+  const by = C.cellAt(127.14, 37.68); assert.deepEqual([C.disputed(d)[by], C.disputed(x)[by]], [1, 0], "away from the city nothing is disputed any more");
+  x = run(x, { op: "battle.set", id, lose: { id: r, x: 0 } }); assert.equal(C.contested(x, "Seoul"), null, "spared, it defends again");
 });
 test("ground nearer to an enemy unit stays with the enemy and is disputed; cities keep their own until captured", () => {
   let d = field(C.initial(0), [["b", "infantry", 127.7, 37.5, "7th"], ["r", "infantry", 127.7, 37.7, "Guards", [127.7, 38.1]]]);
