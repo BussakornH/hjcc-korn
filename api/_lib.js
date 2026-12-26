@@ -5,10 +5,11 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
-/* Three access levels. Viewer: the political meter and the turn, nothing else. Operator: runs the whole game. Admin: that, plus accounts,
-   overrides and backups. Accounts saved as "chair" before the Korean War version count as operators. An old "delegate" account is refused. */
-const ROLES = ["viewer", "operator", "admin"];
-const normRole = (r) => (r === "chair" ? "operator" : r);
+/* Who may do what. Delegate: their own page, api/delegate.js, once an administrator has given the account a character. Compliance: sees the whole game and
+   changes nothing. Chair: runs the game. Admin: that, plus accounts, overrides and backups. Viewer: accounts from before the viewer screen was open to all.
+   Chairs were saved as "operator" for a while. SEES and RUNS are lists of who may, so an access level added later gets neither by accident. */
+const ROLES = ["viewer", "delegate", "compliance", "chair", "admin"], SEES = ["compliance", "chair", "admin"], RUNS = ["chair", "admin"];
+const normRole = (r) => (r === "operator" ? "chair" : r);
 const SESSION_TTL = 12 * 3600;
 const SCRYPT = { N: 1 << 15, r: 8, p: 1 };
 /* LIMIT_IP is deliberately generous: a whole committee can sit behind one venue wifi address, and a few typos must not lock the room out.
@@ -208,7 +209,7 @@ async function session(req) {
   if (!s || !(s.exp >= Date.now() / 1000)) return null;   /* a token with no expiry is refused too */
   const a = await db.account(s.u);
   const role = a && normRole(a.role);
-  return a && ROLES.includes(role) && role === s.role && s.f === fingerprint(a.hash) ? { u: s.u, role } : null;
+  return a && ROLES.includes(role) && role === normRole(s.role) && s.f === fingerprint(a.hash) ? { u: s.u, role } : null;
 }
 /* ---------- http ---------- */
 function send(res, status, obj, headers) {
@@ -279,4 +280,4 @@ const wrap = (fn) => async (req, res) => {
   }
 };
 
-module.exports = { ROLES, normRole, LIMIT_IP, LIMIT_ACCT, LIMIT_ACCT_ALL, PW_MIN, db, hashPassword, verifyPassword, passwordProblem, dummyHash, makeToken, session, send, readJson, sameOrigin, clientIp, ipNet, isKnown, addKnown, forgetKnown, wrap, SESSION_TTL, verOf, updateKv };
+module.exports = { ROLES, SEES, RUNS, normRole, LIMIT_IP, LIMIT_ACCT, LIMIT_ACCT_ALL, PW_MIN, db, hashPassword, verifyPassword, passwordProblem, dummyHash, makeToken, session, send, readJson, sameOrigin, clientIp, ipNet, isKnown, addKnown, forgetKnown, wrap, SESSION_TTL, verOf, updateKv };

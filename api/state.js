@@ -2,7 +2,7 @@
 const L = require("./_lib");
 const Core = require("../core.js");
 
-/* The whole game, for operators and administrators.
+/* The whole game: chairs and administrators change it, compliance only reads it.
    GET ?v=<version>  -> { same: true, v, now } when nothing changed since that version, otherwise { doc, now }
    POST { op, ... }  -> { doc, now, made }: one change, checked against the rules in core.js. A refused change answers 400 { error }.
    Every change reads, changes and writes back in one step that cannot overwrite someone else's change made at the same moment. */
@@ -24,7 +24,7 @@ async function keepCopy(game, by, at) {
 module.exports = L.wrap(async (req, res) => {
   const me = await L.session(req);
   if (!me) return L.send(res, 401, { error: "auth" });
-  if (me.role === "viewer") return L.send(res, 403, { error: "forbidden" });
+  if (!L.SEES.includes(me.role)) return L.send(res, 403, { error: "forbidden" });
   const now = Date.now();
   if (req.method === "GET") {
     const d = Core.upgrade(await load(now)), url = new URL(req.url, "http://x"), since = Number(url.searchParams.get("v"));
@@ -32,6 +32,7 @@ module.exports = L.wrap(async (req, res) => {
     return L.send(res, 200, { doc: d, now });
   }
   if (req.method !== "POST") return L.send(res, 405, { error: "method" });
+  if (!L.RUNS.includes(me.role)) return L.send(res, 403, { error: "look-only" });
   if (!L.sameOrigin(req)) return L.send(res, 403, { error: "origin" });
   /* only a restore, which is for administrators, needs to send a whole game */
   const a = await L.readJson(req, me.role === "admin" ? 2 * 1024 * 1024 : 64 * 1024);

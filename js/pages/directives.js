@@ -4,6 +4,9 @@ import { stepper, place } from "../parts.js";
 const C = window.Core, SIDE = { r: "Pact", b: "UN", n: "Neutral" }, STATE = { new: "Waiting", yes: "Approved", mod: "Approved with changes", no: "Rejected" };
 const SHOW = [["new", "Waiting"], ["ok", "Approved"], ["all", "All"]];
 export const mark = (s) => (s === "n" ? `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8" fill="none" stroke="var(--ed)" stroke-width="3"/></svg>` : flag(s, 20));
+const KINDS = { own: "Personal directive", cab: "Cabinet directive", troops: "Troop request" };
+/* the delegate who handed it in from their own page */
+const sender = (ctx, o) => { const p = o.who && ctx.doc.people.find((x) => x.id === o.who); return p ? p.name : ""; };
 const from = (o) => (o.t === "cab" ? SIDE[o.s] + " cabinet" : o.by + ", " + SIDE[o.s]);
 const listed = (ctx) => {
   const u = ctx.u, q = (u.q || "").trim().toLowerCase(), f = u.f || "new";
@@ -18,7 +21,7 @@ function left(ctx) {
     : `<div class="pad"><p class="mut">${f === "new" ? "Nothing waiting. Every directive has a ruling." : "None approved yet."}</p></div>`;
   return `<div class="hd"><h1>Directives</h1><button type="button" class="bt sm" data-act="dir.new">${ic(I.plus, 14)}Add</button></div>
 <div style="display:grid;gap:10px;padding:10px 16px;border-bottom:1px solid var(--ln)"><div class="seg" role="group" aria-label="Show">${seg}</div><label style="display:flex;align-items:center;gap:10px"><span>Search</span><input id="oq" class="in" type="search" style="min-height:36px" data-k="q" data-live autocomplete="off" value="${esc(u.q || "")}"></label></div>
-<div class="sc" id="oList">${L.map((o) => `<button type="button" class="row ord${o.st === "new" ? " new" : ""}" data-act="dir.open" data-id="${o.id}" aria-pressed="${!u.add && u.open === o.id}">${mark(o.s)}<span class="t"><strong class="cutt">${esc(from(o))}</strong><span class="meta cutt">${esc(o.mx || o.x)}</span></span><span class="meta" style="text-align:right">Turn ${o.turn}<br>${o.used ? "Carried out" : o.st === "mod" ? "Changed" : STATE[o.st]}</span></button>`).join("") || none}</div>`;
+<div class="sc" id="oList">${L.map((o) => `<button type="button" class="row ord${o.st === "new" ? " new" : ""}" data-act="dir.open" data-id="${o.id}" aria-pressed="${!u.add && u.open === o.id}">${mark(o.s)}<span class="t"><strong class="cutt">${esc(from(o))}</strong><span class="meta cutt">${o.t === "troops" ? "<strong>Troops:</strong> " : ""}${esc(o.mx || o.x)}</span></span><span class="meta" style="text-align:right">Turn ${o.turn}<br>${o.used ? "Carried out" : o.st === "mod" ? "Changed" : STATE[o.st]}</span></button>`).join("") || none}</div>`;
 }
 
 /* ---------- a new one ---------- */
@@ -67,17 +70,26 @@ ${p.html}<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px
 <p class="hint" style="margin-bottom:14px">${p.k === "kill" ? `If it fails, ${loss}. If it works, the character’s abilities are off for ${A.turns} turns and their side loses ${A.foe}%.` : `On a 1 it is found out, and ${loss}.`}</p>
 <div style="display:flex;align-items:center;gap:12px"><button type="button" class="bt ${p.stop ? "" : "go"}" data-act="dir.roll" aria-disabled="${!!p.stop}">Roll for ${A.name.toLowerCase()}, ${A.cost} tokens</button>${p.stop ? `<span class="meta">${p.stop}</span>` : ""}</div></section>`;
 }
+/* what stands in the way of a request for troops, checked again when it is approved */
+function short(ctx, o) {
+  const d = ctx.doc, cost = o.n * C.price(d, o.k), left = C.limitOf(d, o.s) - d.raised[o.s];
+  return cost > d.tok[o.s] ? `The ${SIDE[o.s]} has ${d.tok[o.s]} tokens and needs ${cost}.` : o.n > left ? `The ${SIDE[o.s]} can only raise ${Math.max(0, left)} more this turn.` : "";
+}
+const asked = (ctx, o) => { const d = ctx.doc, why = short(ctx, o); return `<p style="margin-bottom:${why ? 4 : 16}px"><strong class="num">${o.n * C.price(d, o.k)} tokens</strong> of the ${d.tok[o.s]} the ${SIDE[o.s]} has left. They wait on the Map page to be placed.</p>${why ? `<p class="amb" style="margin-bottom:16px">${why}</p>` : ""}`; };
 function detail(ctx, o) {
   const u = ctx.u, d = ctx.doc, key = "x_" + o.id, text = u[key] == null ? o.x : u[key], changed = text.trim() !== o.x && !!text.trim(), nk = "n_" + o.id;
-  const head = `<div class="hd"><h2 class="wrap">${o.t === "cab" ? "Cabinet directive" : "Personal directive"}</h2><button type="button" class="bt sm warnb" data-act="dir.remove" data-id="${o.id}">Delete directive</button></div>`;
-  const who = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">${mark(o.s)}<div><strong class="${cls(o.s)}">${esc(from(o))}</strong><div class="meta">Day ${o.day}, turn ${o.turn}, ${hhmm(o.at)}</div></div></div>`;
+  const head = `<div class="hd"><h2 class="wrap">${KINDS[o.t]}</h2><button type="button" class="bt sm warnb" data-act="dir.remove" data-id="${o.id}">Delete ${o.t === "troops" ? "request" : "directive"}</button></div>`;
+  const who = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">${mark(o.s)}<div><strong class="${cls(o.s)}">${esc(from(o))}</strong><div class="meta">Day ${o.day}, turn ${o.turn}, ${hhmm(o.at)}${o.t === "cab" && sender(ctx, o) ? ", sent by " + esc(sender(ctx, o)) : ""}</div></div></div>`;
+  if (o.st === "new" && (o.t === "troops" || ctx.look())) return head + `<div class="sc"><form class="pad doc" autocomplete="off">${who}<p class="wrap" style="white-space:pre-wrap;margin-bottom:14px">${esc(o.x)}</p>${o.t === "troops" ? asked(ctx, o) : ""}
+<label class="fld"><span>Note to the delegate (optional)</span><input id="${nk}" class="in" data-k="${nk}" maxlength="500" value="${esc(u[nk] || "")}"></label>
+${ctx.look() ? `<p class="mut">Waiting for a chair.</p>` : ""}<div style="display:flex;gap:8px"><button type="button" class="bt ${o.t === "troops" && short(ctx, o) ? "" : "go"}" aria-disabled="${!!(o.t === "troops" && short(ctx, o))}" data-act="dir.rule" data-st="yes">Approve and raise</button><button type="button" class="bt" data-act="dir.rule" data-st="no">Reject</button></div></form></div>`;
   if (o.st === "new") return head + `<div class="sc"><form class="pad doc" autocomplete="off">${who}
 <label class="fld"><span>What it says</span><textarea id="${key}" class="in" rows="6" data-k="${key}" data-live maxlength="${C.ORDER_MAX}">${esc(text)}</textarea></label><p class="hint" style="margin:-8px 0 14px">${changed ? `Changed from the original. <button type="button" class="lnk" data-act="dir.orig" data-id="${o.id}">Restore the original</button>` : "Change the wording to approve it with changes."}</p>
 <label class="fld"><span>Note to the delegate (optional)</span><input id="${nk}" class="in" data-k="${nk}" maxlength="500" value="${esc(u[nk] || "")}"></label>
 <div style="display:flex;gap:8px"><button type="button" class="bt go" data-act="dir.rule" data-st="${changed ? "mod" : "yes"}">${changed ? "Approve with changes" : "Approve"}</button><button type="button" class="bt" data-act="dir.rule" data-st="no">Reject</button></div></form></div>`;
   return head + `<div class="sc"><div class="pad doc">${who}<p style="margin-bottom:14px"><strong class="${o.st === "no" ? "red" : "ok"}">${STATE[o.st]}</strong>${o.note ? `<span class="wrap mut" style="display:block">${esc(o.note)}</span>` : ""}</p>
 <p class="wrap" style="white-space:pre-wrap">${esc(o.mx || o.x)}</p>${o.mx ? `<details style="margin-top:12px"><summary class="mut">Show the original wording</summary><p class="wrap mut" style="white-space:pre-wrap;margin-top:6px">${esc(o.x)}</p></details>` : ""}
-${o.used ? `<div class="res ${o.won ? "won" : ""}" role="status"><strong>${o.won ? "It worked" : "It failed"}</strong><p class="wrap">${esc(o.out)}</p></div>` : `<button type="button" class="bt sm" style="margin-top:16px" data-act="dir.rule" data-st="new">Change the ruling</button>`}</div>${!o.used && o.st !== "no" ? covert(ctx, o) : ""}</div>`;
+${o.used ? `<div class="res ${o.won ? "won" : ""}" role="status"><strong>${o.won ? "It worked" : "It failed"}</strong><p class="wrap">${esc(o.out)}</p></div>` : o.done ? `<p class="mut" style="margin-top:14px">The troops are raised. Place them on the <a href="#map" style="text-decoration:underline">Map</a> page.</p>` : `<button type="button" class="bt sm" style="margin-top:16px" data-act="dir.rule" data-st="new">Change the ruling</button>`}</div>${!o.used && o.st !== "no" && o.t !== "troops" && !ctx.look() ? covert(ctx, o) : ""}</div>`;
 }
 const rightSide = (ctx) => {
   if (ctx.u.add) return adding(ctx);
@@ -121,10 +133,10 @@ export default {
       const o = opened(ctx); if (!o) return; const st = b.dataset.st, u = ctx.u, a = { op: "order.rule", id: o.id, st, note: st === "new" ? "" : u["n_" + o.id] || "" }; if (st === "mod") a.x = u["x_" + o.id];
       const next = st === "no" ? listed(ctx).filter((x) => x.st === "new" && x.id !== o.id)[0] : null;
       const r = await ctx.act(a); if (!r.ok) return;
-      if (st !== "new") { delete u["x_" + o.id]; delete u["n_" + o.id]; toast(STATE[st]); if (next) return show(ctx, next.id); }
+      if (st !== "new") { delete u["x_" + o.id]; delete u["n_" + o.id]; toast(st === "yes" && o.t === "troops" ? "Approved. The troops wait on the Map page." : STATE[st]); if (next) return show(ctx, next.id); }
       ctx.redraw();
     },
-    "dir.remove": async (b, ctx) => { const o = opened(ctx); if (!o || !confirm("Delete the " + (o.t === "cab" ? "cabinet directive from the " + SIDE[o.s] : "directive from " + o.by) + "? Undo is in the top bar.")) return; const r = await ctx.act({ op: "order.remove", id: b.dataset.id }); if (r.ok) toast("Directive deleted"); },
+    "dir.remove": async (b, ctx) => { const o = opened(ctx); if (!o || !confirm("Delete the " + (o.t === "cab" ? "cabinet directive from the " + SIDE[o.s] : (o.t === "troops" ? "troop request" : "directive") + " from " + o.by) + "? Undo is in the top bar.")) return; const r = await ctx.act({ op: "order.remove", id: b.dataset.id }); if (r.ok) toast(KINDS[o.t] + " deleted"); },
     "dir.less": (b, ctx) => { ctx.u.cp = Math.max(0, (ctx.u.cp || 0) - 1); ctx.redraw(); },
     "dir.more": (b, ctx) => { ctx.u.cp = Math.min(3, (ctx.u.cp || 0) + 1); ctx.redraw(); },
     "dir.unit": (b, ctx) => { const L = ctx.u.cu || [], id = b.dataset.id; if (!L.includes(id) && L.length >= C.ACTS.sab.units) { toast("Sabotage hits 3 units at most. Untick one first.", true); return; } ctx.u.cu = L.includes(id) ? L.filter((i) => i !== id) : L.concat(id); ctx.redraw(); },

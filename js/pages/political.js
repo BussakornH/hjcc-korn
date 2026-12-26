@@ -54,7 +54,7 @@ export default {
   update(ctx) {
     const $ = (id) => document.getElementById(id);
     SIDES.forEach((s) => { fill($("pL_" + s), level(ctx, s)); if (!sliding) fill($("pC_" + s), control(ctx, s)); });
-    fill($("pW"), reason(ctx)); fill($("pF"), foot(ctx)); fill($("pP"), past(ctx));
+    if (ctx.look()) $("pW").hidden = $("pF").hidden = true; else { fill($("pW"), reason(ctx)); fill($("pF"), foot(ctx)); } fill($("pP"), past(ctx));
   },
   change: { "pol.set": (f, ctx) => { sliding = false; plan(ctx, f.dataset.slide, +f.value); ctx.redraw(); } },
   click: {
