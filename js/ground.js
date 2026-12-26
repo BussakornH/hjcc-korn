@@ -10,11 +10,23 @@ const CLOSEST = new Int32Array(W * H).fill(-1);
   for (let n = 0; n < todo.length; n++) { const i = todo[n], c = i % W; [c && i - 1, c < W - 1 && i + 1, i >= W && i - W, i < W * (H - 1) && i + W].forEach((j) => { if (j !== false && j !== 0 && CLOSEST[j] < 0) { CLOSEST[j] = CLOSEST[i]; todo.push(j); } }); }
   if (CLOSEST[0] < 0) CLOSEST[0] = CLOSEST[1]; }
 
+/* The outline of what a unit can still reach (area in core.js), for the map. Its own grid: LAND for troops, the whole map for ships. Kept while nothing changes */
+let drawn = null;
+export function reachPath(a, max) {
+  if (drawn && drawn.a === a && drawn.max === max) return drawn.d;
+  const G = a.grid, on = (i) => a.far[i] <= max, px = (c) => (G.lon + (c + 0.5) * L.step - M.lon0) / (M.lon1 - M.lon0) * M.w, py = (r) => (M.lat1 - G.lat + (r + 0.5) * L.step) / (M.lat1 - M.lat0) * M.h;
+  drawn = { a, max, d: trace(G.cols, G.rows, on, 1, px, py) }; return drawn.d;
+}
+/* the land by kind, for the terrain view: hills, mountains and high peaks. The rest is plains */
+let lands = null;
+export const soils = () => lands || (lands = Object.fromEntries(["p", "h", "m", "x"].map((k) => [k, outline((i) => { const [a, b] = C.spotOf(L, i); return C.soilAt(a, b) === k; })])));
+
 /* outlines of the cells that pass the test, as a path of smooth closed curves */
-function outline(test) {
+const outline = (test) => trace(W, H, (i) => test(CLOSEST[i]), 2, x, y);
+function trace(W, H, test, rounds, x, y) {
   let f = new Float32Array(W * H), t = new Float32Array(W * H);
-  for (let i = 0; i < f.length; i++) f[i] = test(CLOSEST[i]) ? 1 : -1;
-  for (let pass = 0; pass < 2; pass++) {
+  for (let i = 0; i < f.length; i++) f[i] = test(i) ? 1 : -1;
+  for (let pass = 0; pass < rounds; pass++) {
     for (let i = 0; i < f.length; i++) { const c = i % W; t[i] = (f[c ? i - 1 : i] + 2 * f[i] + f[c < W - 1 ? i + 1 : i]) / 4; }
     for (let i = 0; i < f.length; i++) f[i] = (t[i >= W ? i - W : i] + 2 * t[i] + t[i < W * (H - 1) ? i + W : i]) / 4;
   }
@@ -55,11 +67,11 @@ export function shapes(d) {
 }
 
 /* what the land is like at a place, or null at sea and outside Korea */
-const ORDER = new Map(C.KOREA.map((i, n) => [i, n])), KIND = RELIEF.kind.replace(/(\d+)([phm])/g, (m, n, c) => c.repeat(+n));
+const ORDER = new Map(C.KOREA.map((i, n) => [i, n]));
 export function landAt(lon, lat) {
   let n = ORDER.get(C.cellAt(lon, lat)), i = n == null ? -1 : C.KOREA[n];
   if (n == null) { for (const [a, b] of [[0.05, 0], [-0.05, 0], [0, 0.05], [0, -0.05]]) { const j = C.cellAt(lon + a, lat + b); if (ORDER.has(j)) { n = ORDER.get(j); i = j; break; } } }
   if (n == null) return null;
-  return { province: PROVINCES[L.cells[i]].name, kind: { p: "Plains", h: "Hills", m: "Mountains" }[KIND[n]], rough: KIND[n] === "m", high: parseInt(RELIEF.high[n], 36) * 100 };
+  return { province: PROVINCES[L.cells[i]].name, kind: { p: "Plains", h: "Hills", m: "Mountains", x: "High peaks" }[C.soilAt(...C.spotOf(L, i))], high: parseInt(RELIEF.high[n], 36) * 100 };
 }
 export const landText = (at) => at.kind + (at.high >= 100 ? ", about " + at.high.toLocaleString("en-US") + "\u00a0m" : "");

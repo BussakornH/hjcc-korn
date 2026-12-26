@@ -3,7 +3,7 @@
    With the brush on, a drag gives ground to a side. */
 import { sym, esc, cls, focusMark, ic, I } from "./ui.js";
 import { PROVINCES, RIVERS, LAKES } from "./geo.js";
-import { shapes, Y38 } from "./ground.js";
+import { shapes, soils, reachPath, Y38 } from "./ground.js";
 const C = window.Core, M = C.MAP, ASPECT = M.h / M.w;
 const lx = (lon) => (lon - M.lon0) / (M.lon1 - M.lon0), ly = (lat) => (M.lat1 - lat) / (M.lat1 - M.lat0);
 /* one degree each, twice as sharp as the big picture and more: loaded only where the map is zoomed in */
@@ -18,7 +18,8 @@ const NAMES = [
 ];
 
 const HOT = "Land units of both sides stand within 20 km, or a city has only enemy land units close by";
-const KEYS = { ground: [["r", "Communist Pact"], ["b", "United Nations"], ["x", "Contested", HOT], ["p", "38th parallel"]], province: [["r", "Communist Pact"], ["b", "United Nations"], ["x", "Contested", "Neither side holds nine tenths of the province"]] };
+const KEYS = { ground: [["r", "Communist Pact"], ["b", "United Nations"], ["x", "Contested", HOT], ["p", "38th parallel"]], province: [["r", "Communist Pact"], ["b", "United Nations"], ["x", "Contested", "Neither side holds nine tenths of the province"]],
+  terrain: [["tp", "Plains", "Units go a quarter further"], ["th", "Hills", "Units go as far as their range says"], ["tm", "Mountains", "Troops go two thirds as far, vehicles and guns half. Special forces are not slowed"], ["tx", "High peaks", "From 1,200 m. Closed to vehicles and guns, and troops go half as far"], ["riv", "Rivers", "Crossing a big river costs 10 km"]] };
 export const keyOf = (by) => KEYS[by].map(([c, t, tip]) => `<span${tip ? ` title="${tip}"` : ""}><i class="${c}"></i>${t}</span>`).join("");
 /* o.watch, the viewer screen: the map shows the whole peninsula and follows the window's size, until somebody zooms or drags */
 export function createMap(host, o) {
@@ -30,11 +31,11 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
 <clipPath id="k-land">${Object.keys(PROVINCES).map((k) => `<use href="#kp-${k}"/>`).join("")}</clipPath>
 </defs><g clip-path="url(#k-land)"><g class="held"><path class="sr tint" fill="var(--red)" fill-rule="evenodd"/><path class="sb tint" fill="var(--blu)" fill-rule="evenodd"/>
 <path class="sh" fill-rule="evenodd"/></g></g>
-<g class="pfill"></g>
+<g class="pfill"></g><g class="soil" clip-path="url(#k-land)"></g>
 <g class="water" fill="none">${Object.values(RIVERS).map((d) => `<path d="${d}"/>`).join("")}${Object.values(LAKES).map((d) => `<path class="lake" d="${d}"/>`).join("")}</g>
 <g class="plines" fill="none"></g>
 <g class="line" clip-path="url(#k-land)" fill="none"><path class="par" d="M0 ${Y38}H${M.w}"/><path class="sr"/></g>
-<circle class="rng" fill="none"/><circle class="rng hits" fill="none"/><g class="br" fill="none" stroke-linecap="round" stroke-linejoin="round"></g><g class="leads" fill="none"></g></svg><div class="names"></div><div class="units"></div></div>
+<circle class="rng" fill="none"/><path class="rng way" fill="none" fill-rule="evenodd"/><circle class="rng hits" fill="none"/><g class="br" fill="none" stroke-linecap="round" stroke-linejoin="round"></g><g class="leads" fill="none"></g></svg><div class="names"></div><div class="units"></div></div>
 <div class="tb ctl"><button type="button" data-z="1" aria-label="Zoom in" title="Zoom in">${ic(I.plus)}</button><button type="button" data-z="-1" aria-label="Zoom out" title="Zoom out">${ic(I.minus)}</button><button type="button" data-z="0" aria-label="Show the whole peninsula" title="Show the whole peninsula">${ic('<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>')}</button></div>
 <div class="mft"><span class="scale"><i class="sbar"></i><span class="skm num"></span></span><span class="key"></span><span class="credit">Map data © OpenStreetMap contributors, Overture Maps</span></div>`;
   const world = host.querySelector(".world"), units = host.querySelector(".units"), q = (s) => host.querySelector(s), all = (s) => [...host.querySelectorAll(s)];
@@ -78,15 +79,17 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   const onMap = (p) => [Math.max(M.lon0, Math.min(M.lon1, p[0])), Math.max(M.lat0, Math.min(M.lat1, p[1]))];
   function drawGround() {
     const d = st.doc; if (!d) return;
-    const g = shapes(d), by = st.by === "province", on = st.ground !== false;
-    q(".held").style.display = on && !by ? "" : "none"; q(".line").style.display = on ? "" : "none";
+    const g = shapes(d), by = st.by === "province", soil = st.by === "terrain", on = st.ground !== false;
+    q(".held").style.display = on && !by && !soil ? "" : "none";
+    q(".soil").style.display = on && soil ? "" : "none"; if (on && soil && !q(".soil").innerHTML) q(".soil").innerHTML = Object.entries(soils()).map(([k, p]) => `<path class="t${k}" fill-rule="evenodd" d="${p}"/>`).join("");
+    q(".line").style.display = on ? "" : "none";
     if (seen !== g) { seen = g; [["sr", g.r], ["sb", g.b], ["sh", g.hot]].forEach(([c, v]) => all("." + c).forEach((p) => p.setAttribute("d", v))); }
     /* provinces: in the ground view only their outlines, in the province view filled for the side that holds nine tenths of them */
     const ks = Object.keys(PROVINCES), paint = { r: "var(--red)", b: "var(--blu)" };
     const lines = st.provinces === false ? "" : ks.map((k) => `<use href="#kp-${k}"/>`).join("");
     const fills = on && by ? ks.map((k) => `<use href="#kp-${k}" class="tint" fill="${paint[g.share[k].s] || "var(--con)"}"/>`).join("") : "";
     [[q(".plines"), lines], [q(".pfill"), fills]].forEach(([el, h]) => { if (el.__h !== h) el.innerHTML = el.__h = h; });
-    q(".water").style.display = st.terrain === false ? "none" : "";
+    q(".water").style.display = st.terrain === false && !soil ? "none" : "";
   }
   /* names: each takes the first free place around its spot; a name with no free place is left out until there is room */
   function drawNames() {
@@ -167,7 +170,11 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     return spots.flatMap((p) => p.in.map((m, i) => { const row = Math.floor(i / p.cols), inRow = Math.min(p.cols, p.in.length - row * p.cols); return { list: m.list, s: p.s, x: p.x + ((i % p.cols) - (inRow - 1) / 2) * BW, y: p.y + (row + 0.5) * BH - p.h / 2, w: p.many ? p.w : BW, h: BH, ax: p.ax, ay: p.ay, px: p.x, py: p.y, first: !i }; }));
   }
   /* how far the one picked unit can still go this turn (dashed), and how far it can hit (solid) */
-  function drawReach() { ring(q(".rng"), st.reach); ring(q(".rng.hits"), st.fire); }
+  function drawReach() {
+    /* ground and water: what the terrain lets it reach. Planes fly over everything, so theirs is a circle */
+    const a = st.reach && st.reach.area, el = q(".rng.way"); el.style.display = a ? "" : "none"; if (a) { const d = reachPath(a, st.reach.km); if (el.__d !== d) el.setAttribute("d", el.__d = d); }
+    ring(q(".rng"), a ? null : st.reach); ring(q(".rng.hits"), st.fire);
+  }
   function ring(el, r) {
     el.style.display = r ? "" : "none"; if (!r) return;
     const [x, y] = pt([r.lon, r.lat]); el.setAttribute("cx", x.toFixed(1)); el.setAttribute("cy", y.toFixed(1)); el.setAttribute("r", Math.max(1, r.km / (19 * 87.5) * M.w).toFixed(1));

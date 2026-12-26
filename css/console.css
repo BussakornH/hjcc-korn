@@ -274,3 +274,8 @@ summary{cursor:pointer}
 /* the delegate's page: three panels, no rail */
 .body.dlg{padding:0 12px 12px;gap:10px}
 #pW[hidden],#pF[hidden],#cP[hidden],#sR[hidden]{display:none}
+/* terrain: what a unit can reach, and the land by kind. Not red, blue or yellow: those mean the sides and what is contested */
+.rng.way{fill:var(--act);fill-opacity:.07}
+.app{--tp:#6FC257;--th:#E3C27A;--tm:#8F5F3F;--tx:#E9E6E1}.app[data-theme=light]{--tp:#5FA84A;--th:#C9A35C;--tm:#80583B;--tx:#4A4550}
+.soil path{fill-opacity:.5}.soil .tp{fill:var(--tp)}.soil .th{fill:var(--th)}.soil .tm{fill:var(--tm)}.soil .tx{fill:var(--tx);fill-opacity:.6}
+.key .tp{background:var(--tp)}.key .th{background:var(--th)}.key .tm{background:var(--tm)}.key .tx{background:var(--tx)}.key .riv{width:18px;height:3px;border-radius:2px;background:#6FB7E9}

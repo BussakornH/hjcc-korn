@@ -21,7 +21,7 @@
     mech: { name: "Mechanized infantry", per: 1000, what: "troops", cost: 6, dom: "land", cls: "armour", mob: 8, note: "Keeps up with tanks." },
     special: { name: "Special forces", per: 200, what: "troops", cost: 8, dom: "land", cls: "troops", mob: 6, note: "Can go behind enemy lines." },
     recon: { name: "Reconnaissance", per: 1000, what: "troops", cost: 4, dom: "land", cls: "troops", mob: 9, note: "Reveals enemy units within 40 km." },
-    tank: { name: "Tanks", per: 100, what: "tanks", cost: 6, dom: "land", cls: "armour", mob: 8, note: "Half speed in mountains." },
+    tank: { name: "Tanks", per: 100, what: "tanks", cost: 6, dom: "land", cls: "armour", mob: 8, note: "Half speed in mountains, and no high peaks." },
     artillery: { name: "Artillery", per: 25, what: "guns", cost: 6, dom: "land", cls: "guns", mob: 3, note: "Fires from behind the line." },
     aa: { name: "Anti-air artillery", per: 20, what: "guns", cost: 4, dom: "land", cls: "guns", mob: 0, note: "Double damage to planes. Cannot move." },
     gun: { name: "Anti-aircraft guns", per: 20, what: "guns", cost: 2, dom: "land", cls: "guns", mob: 0, note: "Cheap cover against planes. Cannot move." },
@@ -111,8 +111,15 @@
   /* The land as a grid, row by row from the north west: s sea, n the land north of Korea, any other letter one of Korea's provinces (names in js/geo.js).
      Made by scripts/map.py. Ground is held, and supply is traced, cell by cell. */
   const LAND = { lon: 123, lat: 43.5, step: 0.05, cols: 160, rows: 208, cells: "1738n1a158n5a155n8a151n9a151n9a150n10a151n10a8n3s138n12a7n3s1n2s135n13a1n1s6n4s135n16a6n3s135n16a6n3s127n2a3n20a3n5s125n28a2n5s125n23a2s3a1n6s124n24a4s1a7s124n23a13s123n21a16s121n23a16s119n1b22a18s112n1b1n3b2n1b21a19s101n17b22a20s102n14b23a21s102n15b21a22s102n16b20a22s77n2c24n15b19a23s74n1c1n5c22n15b17a25s74n7c24n14b15a26s72n9c1b24n14b14a26s72n9c2b23n15b12a27s71n7c6b22n15b12a27s71n7c8b1n1b17n15b13a27s70n10c12b5n3b4n15b15a26s70n10c39b17a24s68n13c39b16a24s67n15c39b14a25s66n17c37b15a25s66n17c37b14a26s64n20c3b3c30b14a26s63n27c30b14a26s62n28c30b14a26s61n27c32b15a25s60n28c31b16a25s55n1c1n31c31b16a25s53n35c31b12a29s53n34c33b8a32s51n34c35b7a33s49n35c37b3a36s45n5d32c39b3a36s43n9d29c42b37s40n12d28c42b38s41n11d28c41b39s37n15d27c40b41s35n17d26c39b43s34n19d25c3e33b46s32n22d23c5e30b48s30n26d1c1d18c6e31b47s30n30d14c9e28b49s28n32d13c10e26b51s27n32d12c11e25b53s27n32d11c11e18b4s1b56s26n1s31d2c1d5c15e17b62s25n1s40d16e16b62s24n1s1d1s39d16e14b64s13n1s2n1s6n1s1d3s32d1e2d12e17b1s1b66s12n10s1n7s28d17e16b69s5n26s4d1s21d18e15b70s4n29s2d1s17d21e16b103s1d3s1d3s11d22e17b106s1d3s2d1s4d1s25e17b106s1d4s1d1s2d2s26e16b117s28e15b117s28e16b117s27e7b1g1b4g120s26e8b7g1s1b117s30e3b6g120s32e2b6g119s35e8g117s25e5f4e13g70s1n41s14e2f11e6f2e16g109s13e4f11e7f17g106s16e3f1e2f5e2f1e7f18g105s17e8f1e11f19g104s11e24f22g103s10e25f24g101s9e25f26g101s8e25f29g97s2e31f31g96s31f33g93s34f34g88s2e2s34f34g92s34f35g89s37f34g89s38f34g87s41f33g86s41f33g86s40f3g3h29g84s36f12h28g82s37f1h1f13h27g87s1f4s25f19h24g89s27f20h25g79s1h7s13f2s12f23h24g78s1h6s14f3s11f24h24g86s2f2s7f4s10f1s24h25g88s2f2s3f5s2f1s3f5s23h27g89s3f1s1f10s1f1s2h1s24h28g86s3f19s24h29g106s1h1s23h30g107s25h28g111s24h26g108s26h26g34s2o70s3h1s24h27g33s2o70s1h3s24h28g108s24h29g108s22h31g103s1h1s24h31g96s1h8s1h1s22h4g2i2g2i22g106s21h1i3g8i21g107s19h15i18g2o107s17h21i2g2o1g5o2g3o101s3j4s13h22i17o99s8j2s11h22i18o100s8j1s2h6j1h23i19o96s2j2s18j23i19o95s24j17i2o3i20o94s25j13i28o95s22j15i28o97s20j12i31o97s20j11i31o98s1j2s18j9i32o99s1j2s18j10i31o98s1j2s18j10i31o98s1j2s20j7i32o101s21j7i30o102s20j7i31o103s19j9i29o103s21j9i27o102s22j8i28o104s6j3l11j8i28o105s4j5l1j4l5j1s6i29o105s2j13l3j1l1j2l1i1l1s30o2s2o99s27l33o100s27l33o99s27l1p33o99s25l7p28o100s24l9p27o101s22l11p26o100s23l11p17o4p4o100s23l15p2o2p7o1p1o9p104s19l23p1o13p101s22l37p100s7l1m16l34p101s2m5l3m2l1m12l34p101s2m4l7m11l35p101s3m2l8m2l2m3l3m1l34p101s25m33p101s26m33p102s26m31p101s2m1s26m18p2s9p98s1m1s3m3s26m14p2s1p3s1p3s3p101s1m4s28m4p1s9p6s1p110s28m3p3s8p4s1p112s1m1s27m2s2p2s3p3s1p4s2p106s2m4s1m1s24m2s1m1s2p1s2p6s8p107s1m4s21m3s4m1s3p1s1p7s1p1s1p1s2p104s2m2s1m4s21m3s4m2s4p8s1p1s2p105s1m3s2m2s1m1s16m1s1m1s1m3s2m1s1m2s1p1s2p11s1p95s1m10s1m5s17m3s4m2s2m2s1m32s2n96s14m3s7m4s2m30s3n91s2m3s15m3s5m5s1m32s3n95s3m2s6m1s4m2s1m1s5m5s1m31s3n94s4m2s6m1s3m3s2m2s1m2s1m36s2n94s5m3s3m3s1m48s3n31s1n62s3m5s2m1s2m2s2m47s2n102s2m1s2m51s2n30s2n124s3n31s2n124s2n32s2n70s2m5s1m46s2n32s2n124s1n33s2n158s2n158s2n158s2n154s3n2s1n151s9n133s2n14s11n133s3n13s11n134s1n14s11n148s12n143s2n3s12n142s18n71s7q59s2n4s17n67s12q57s3n2s19n65s13q58s24n64s14q50s1n1s1n5s24n63s14q52s2n1s4n1s23n63s11q48s1n5s2n1s29n65s1q62s1n3s28n133s27n135s8n5s12n".replace(/(\d+)([a-z])/g, (m, n, c) => c.repeat(+n)) };
-  /* which cells of Korea are mountains (m) and which are not (o), in the order of KOREA. Also printed by scripts/map.py */
-  const ROUGH = "1o2m3o7m2o5m6o3m5o2m1o2m3o7m3o8m4o2m2o7m2o3m4o4m3o1m2o13m2o3m5o13m1o8m1o8m1o8m2o19m1o2m4o24m1o18m2o21m1o21m2o18m1o4m2o24m2o36m1o1m1o36m1o68m1o34m5o1m1o33m1o1m1o34m2o37m1o36m2o81m2o53m3o62m4o63m3o65m3o65m3o64m1o1m2o136m3o68m4o16m1o52m2o72m3o77m3o3m1o5m1o70m1o2m2o69m1o3m2o73m1o1m2o72m2o1m1o1m1o74m2o75m1o3m2o76m2o27m1o51m4o18m1o59m4o1m1o79m1o2m1o19m1o54m7o66m1o8m3o1m2o7m3o21m1o37m2o5m4o1m1o14m1o12m1o3m1o23m1o14m3o3m7o9m1o1m2o8m3o2m1o1m1o26m1o6m1o9m10o3m3o6m1o5m1o3m2o2m2o26m2o6m4o5m7o1m2o1m4o3m1o2m4o4m3o1m4o24m6o4m8o6m2o4m7o5m6o26m5o5m5o5m3o1m1o2m8o4m7o26m4o5m9o2m6o1m15o1m3o25m6o2m16o1m2o1m9o1m4o7m1o19m12o1m5o2m15o5m2o1m1o19m14o1m15o27m5o1m25o10m1o6m1o6m26o25m2o1m3o2m16o9m4o12m2o1m2o2m9o1m6o5m1o2m1o15m12o1m6o4m5o15m4o2m20o1m1o14m14o2m4o2m2o20m1o2m8o2m4o1m1o25m1o1m7o2m6o1m1o2m1o18m9o1m5o1m1o1m2o6m1o14m15o2m2o4m1o16m20o4m1o9m1o9m4o2m19o23m4o3m12o1m9o3m1o19m3o3m6o1m14o1m3o23m2o6m20o1m1o1m1o23m1o8m5o1m19o22m2o8m4o1m17o11m1o19m1o4m1o1m4o1m15o5m1o5m2o5m1o9m1o4m1o7m18o5m3o1m3o18m1o3m2o6m21o1m1o2m8o18m1o13m3o1m27o1m1o11m1o3m1o3m1o10m1o1m5o2m8o9m2o3m4o9m1o3m2o2m1o15m8o5m6o1m1o3m2o1m1o1m2o2m3o5m1o4m1o2m2o12m1o8m4o2m14o2m1o1m1o4m3o2m4o1m1o1m1o2m2o22m6o1m1o2m10o3m13o10m5o1m1o1m2o16m18o1m9o1m7o4m1o4m5o2m3o15m2o3m7o1m7o1m7o3m16o1m3o1m1o2m1o18m4o1m7o3m2o1m1o3m6o2m21o2m2o20m11o1m1o3m1o1m4o1m2o2m3o1m4o6m6o1m2o24m5o4m6o2m5o2m1o4m8o5m6o3m1o14m1o10m1o1m3o4m10o5m1o2m10o1m1o1m9o3m1o7m1o6m1o11m10o3m8o1m4o5m8o11m1o17m7o1m22o1m1o2m9o29m1o1m5o2m1o1m12o1m15o4m2o8m1o21m35o1m1o5m2o8m2o1m1o18m32o3m1o8m3o4m1o14m28o6m1o25m9o1m10o3m1o2m1o2m1o2m1o2m2o4m1o2m2o13m6o1m9o12m1o2m3o1m2o18m14o4m2o2m1o11m1o21m1o1m9o2m4o10m1o26m2o1m10o9m1o27m14o2m1o2m1o2m2o1m1o2m2o1m1o2m1o12m1o6m10o1m3o7m1o1m1o1m3o1m2o1m1o1m1o18m1o2m7o4m1o2m1o4m2o2m1o3m2o3m1o17m1o1m6o2m1o1m2o1m1o5m5o1m4o24m8o1m2o1m1o4m8o1m2o25m16o2m9o12m1o17m14o1m10o5m1o4m2o19m11o1m8o2m1o9m4o17m11o2m7o1m1o1m1o1m1o3m3o21m20o4m2o4m1o22m16o1m5o1m5o28m24o3m4o3m2o2m1o6m1o13m17o1m1o2m9o1m1o2m3o7m1o1m2o1m2o9m18o1m1o2m9o1m1o11m10o8m21o4m2o2m1o1m3o14m5o11m11o1m11o1m8o3m1o14m5o3m1o3m1o3m9o2m4o1m2o2m10o2m1o1m1o5m1o7m3o2m2o3m1o1m2o3m8o1m7o3m1o3m3o2m4o1m1o6m1o3m3o3m7o8m13o2m9o1m2o1m1o8m8o2m6o1m3o5m7o1m3o3m9o2m3o6m14o1m6o3m9o2m2o2m9o2m2o1m1o5m16o1m2o1m2o3m5o2m6o1m10o2m2o5m2o1m4o3m8o2m2o5m6o2m2o1m1o1m12o3m2o1m3o3m4o2m7o2m2o5m5o3m2o1m5o3m3o2m1o1m2o1m1o1m2o5m12o4m2o2m5o2m1o1m7o3m3o2m1o2m2o1m1o1m2o1m1o3m1o1m8o4m1o2m1o3m2o3m8o2m3o1m2o1m5o12m5o4m5o4m18o6m5o5m4o1m6o3m1o2m1o5m22o3m2o2m1o3m10o1m2o11m15o4m3o1m2o7m2o3m4o2m1o11m12o1m3o1m2o1m2o9m1o4m1o6m1o2m2o2m1o2m7o1m4o2m2o3m2o2m2o5m1o1m1o4m2o7m6o2m19o21m5o1m1o4m7o1m20o5m1o13m10o3m6o2m2o1m18o9m1o9m1o2m8o1m3o1m1o3m3o2m17o2m1o2m1o15m6o4m4o4m3o2m12o1m2o4m2o16m4o7m2o7m1o2m11o5m2o18m4o14m1o4m3o2m7o3m4o3m1o7m1o5m4o5m2o6m1o1m1o4m2o3m2o1m5o2m4o17m2o1m2o2m2o10m2o1m1o2m5o3m1o5m1o12m1o2m1o1m5o12m5o1m2o2m5o5m5o6m3o5m2o3m3o2m2o1m1o6m2o1m8o6m1o5m1o1m1o3m1o10m2o3m3o15m8o1m1o6m3o1m3o1m1o9m3o2m7o1m1o1m1o9m7o2m2o6m1o2m2o12m3o2m7o1m3o9m6o2m2o3m5o2m1o12m1o2m2o1m6o2m4o8m5o2m3o2m2o2m2o14m6o2m3o1m1o3m1o9m15o1m1o7m1o8m5o1m1o6m3o2m4o4m2o1m2o1m7o3m1o15m5o1m3o10m3o1m1o2m13o2m2o2m1o11m8o4m3o3m2o2m3o1m6o1m5o3m1o12m1o3m5o2m1o1m5o1m6o1m6o15m2o1m2o2m1o2m2o3m13o1m1o1m1o6m2o3m2o6m1o2m10o1m5o1m1o1m1o3m3o1m2o3m1o3m11o1m1o2m2o1m2o5m3o4m4o4m10o2m1o1m4o4m2o6m3o2m9o2m7o2m1o1m4o6m2o1m8o1m3o2m1o1m2o2m5o5m8o1m2o1m2o4m6o1m6o1m1o1m1o2m5o1m1o1m1o2m8o2m3o2m1o1m2o2m9o1m1o3m3o1m1o1m1o1m3o1m3o2m1o2m2o1m9o1m3o1m1o3m1o1m1o3m14o3m7o6m8o7m8o7m8o4m3o";
+  /* What the ground is like, in the order of KOREA: p plains, h hills, m mountains, x high peaks, mountains from 1,200 m. FORDS: which steps from a cell to
+     the next cross a big river, for every cell that is not sea, as letters: a none, then the sum of 1 east, 2 south, 4 south east and 8 south west.
+     Both made by scripts/terrain.js, from the rivers and heights the map draws. */
+  const TERRAIN = "1h2m3h7m2h5m1h2p3h3m2h1p2h2m1h2m3h7m3h8m4h2m2h7m2h3m4h4m3h1m2h13m2h3m5h13m1h8m1h8m1h8m1h1p19m1h2m2h1p1h24m1h18m2h9m1x11m1h5m2x14m2h18m1h4m2h12m2x2m1x7m2h11x1m1x10m5x1m1x6m1h1m1h11x10m6x9m1h11x5m1x4m6x9m14x2m1x1m8x6m1h5m12x3m1x1m7x5m3h1p1h1m1h4m12x2m10x5m1h1m1h8m21x5m2h12m18x7m1h13m1x1m15x6m2h16m14x1m2x26m15x7m2h30m15x8m3h14m1x1m2x2m4x2m1x11m16x8m1h1p2h15m2x4m2x1m2x3m1x8m18x7m2h1p17m2x2m3x8m2x5m1x2m16x7m3h17m7x3m2x1m5x5m1x2m17x5m3h19m8x1m12x3m15x6m1h1m2h21m7x2m13x3m14x29m9x1m2x1m13x3m13x5m3h21m8x3m2x1m12x3m9x2m2x5m4h16m1h5m4x1m2x2m4x1m10x4m9x3m3x4m2h25m9x1m14x2m3x1m8x3m1x5m3h29m6x2m1x1m19x1m2x4m2x10m3h3m1h5m1h21m6x1m22x1m1x4m3x3m1x7m1h2m2h15m1x8m6x1m24x5m1x8m1h3m1h1p24m33x16m1p1m2h21m1x2m2x2m29x15m2h1m1h1m1h25m1x3m28x17m2h18m4x10m1x1m23x1m2x15m1h3m2h19m1x1m1x14m6x1m15x18m2h20m1x3m1x2m1h4m1x2m1x4m3x1m1x1m14x19m4h18m1h21m6x2m13x2m1x14m2h1p1h1m1h37m1x1m7x1m5x27m1h2m1h19m1h17m14x23m2p5h38m4x1m8x10m1x4m1h8m1h1p1h1m2h7m3h21m1h8m2x2m5x2m1x17m2h5m1h1p2h1m1h14m1h12m1h3m1h7m4x2m4x6m1h14m3h3m2p2h1p2h9m1h1m2h8m3h2m1h1m1h8m1x3m1x5m2x6m1h6m1h9m1h3p6h3m3h6m1h5m1h3m2h2m2h8m1x4m1x6m1x5m2h6m4h5m1h6p1m2h1m4h3m1h2m4h4m2h1p1m4h3m1x3m1x9m1x6m6h4m3h4p1h6m2h4m7h5m1p1h1p3h18m2x6m1h1p3h5m4p1h5m3h1m1h2m1h2p2h2p1h4m7h26m1h1p2h5m1h6p2h2m6h1m1h1p4h1p1h1p6h1m3h15m1x2m2x5m2h3p1h2m1h6p9h1m2h1m6h1p2h1m1h1p2h7m1h10m3x6m1h4p1h3p3h1m5h2m7h1p6h1p5m2h1m1h19m5p1h1p1h4p2h1m8h1p1h1p1h3p27m2h3p1m1h3p1h2p2h2p4h5p5h10m1h6m1h6m4h2p1h3p1h1p4h4p5h1p25m2h1m1h1p1h2m3p2h4p6h1p9m4h12m2h1m2h2m1h7p1h1m4h1p1h5m1h2m1h15m3p3h5p1h1m5h1p4m5h15m1h3p2m4p2h1p3h2p1h1p6h1m1h14m1h4p2h5p2h2m2h1p1h2m1p1h20m1h2m1h4p1h2p2m4h1m1h25m1h1m3p4h2m2h1p3h1m1h2m1h18m2h2p2h3p1m3h1p1h1m1h1m2h6m1h14m1p1h2p1h2p1h1p4h1p1h2m2h4m1h16m1h2p3h7p3h1p3h4m1h9m1h9m2h2p2m3p1h7p2h2p4h23m4h3m1h2p2h2p1h1p1h2p1m3p6h3m1h19m3h3m2h4p1m1h1p3h9p1m3h23m2h6m2h3p3h1p2h6p3h1m1h1m1h23m1h8m1p1h2p1h1m2h1p2h4p10h22m1h1p8m2h2p1m2h2p2h5p6h11m1h19m1h4m1h1m1h3p1m1h2p1h1p1h4p5h5m1h5m2h5m1h9m1h4m1h7m1p1h4p1h5p6h5m3h1m3h18m1h3m2h6m2h1p4h7p7h1m1h2m1h1p1h2p1h1p1h18m1h13m1h1p1h1m3h6p1h1p2h1p10h3p1m1h11m1h3m1h3m1h7m1x2m1h1m4p1h2m2h5p1h9m2h3m2h1p1h9m1h3m2h2m1h15m6h2p5m1h5p1m1h3m2h1m1h1m2h2m3h5m1h4m1h2m2h12m1h8m1p3h2m4h7p3h2m1h1m1h4m1h1p1h2m4h1m1h1m1h2m1h1p22m1h1p4h1m1h2m9p1h3m1h1p1h3p4h2p1h10m1h2p2h1m1h1m2h16m7h3p2h5p1h1m9h1m2h1p4h4m1h4m5h2m3h15m2h3m3h3p1h1m4h3p1m3h2p2h3m8h1p7h1m1h1p1h1m1h2m1h18m1h2p1h1m5h1p1h3m2h1m1h3m6h2m2h1p1h1p14h2p2m2h20m1p3h3p4h1m1h3m1h1m2h1p1h1m2h2m1h2p1m1h2p1h6m6h1m2h24m1h1p3h4m6h2m5h2m1h4m2h1p2h1p2h5m6h3m1p14m1h10m1h1m3h4m4h3p3h5m1h2m2h2p6h1m1h1m6h1p2h3m1h7m1h6m1h11m1h2p4h1p2h3m2h3p3h1m2h1p1h5m5h1p2h11m1h17m2h1p1h2p1h1m3h3p3h2p1h2p1h1p4h1p1h1m1h2m2h2p1h2p2h29m1h1m2h2p1h2m1h1m3h7p2h1m1p1h1p5h2p1h2p2h4m2h8m1h21m1h4p1h1p3h1p2h7p2h1p3h3p2h1p1h1p1h1m1h5m2h8m1p1h1m1h18m1p3h4p1h12p3h1p1h1p3h2p3m1h8m1h1p1h4m1h14m2h2p3h5p1h1p1h1p1h2p6h1p2h6m1h25m2h1p2h3p1h1m4h3p1h1p1h3m1h2m1h2m1h2m1h2m2h4m1h2m2h13m3p3h1m3h5p1h12m1h2m3h1m2h18m1h1p4h8p4m2h2m1h11m1h21m1h1m2h2p1h3p1h2m3h1p10m1h26m2p1m3p5h1p1h9m1h27m3p2h4p1h3p1h2m1h2m1h2m2h1m1h2m2h1m1h2m1h12m1h6m2p1h3p1h2p1h1m3h7m1h1m1h1m3h1m2h1m1h1m1h18m1h2m6p1h4m1p2m1h4m2h2m1h3m2h3m1h17m1h1m1h3p2h2m1h1m2h1m1h5m1h1p3h1m4h24m1h4p3h1m2h1m1h4m1h3p4h1m2h25m1h3p2h3p1h3p3h2m2h2p2h1p2h12m1h17m1h4p3h3p3h1m2h4p4h5m1h4m2h19m1p2h1p3h2p2h1m5h1p2h2m1h9m4h9m1x7m1h4p2h1p3h2m4h1p2h1m1h1m1h1m1h3m2h1p21m2h7p8h1p2h4m1h1p4m1h22m2h10p4h1m2h1p2h1m4h1p28m1h16p4h2p1h3m4h3m2h2m1h6m1h13m3h14p1m1h2m2p7h1m1h2m3h7m1h1m2h1m2h9m1p1h2p4h3p5h1p1h1m1h2m1h1p7h1m1h11m10h8m2p1h1p8h3p4h1p1h4m2h2m1h1m3h14m5h11m9h1p1h1m1h4p4h1p1h1m7h1p3m1h14m5h3m1h3m1h3m2h3p2h1p1h2m1h3p1m2h2m3h1p3h2p1h2m1h1m1h5m1h7m3h2m2h3m1h1m2h3m2h2p1h2p1h1m1h1p5h3m1h3m1h2p2m4h1m1h6m1h3m3h3m1h1p5h8m4p4h1p4h2m5h2p1h1p1m2h1m1h8m3h3p2h2m6h1m3h5m2p3h1p1h1m3h3m3h1p5h2m3h6m2h1p4h1p6h1m6h3m2h1p3h1p2h2m2h2m9h2m2h1m1h5m1h1p14h1m2h1m2h3m2h1p1h1p2m6h1m10h2m2h5m2h1m1h1p2h3m8h2m2h5m2h1p3h2m2h1m1h1m1h1p10h3m2h1m3h3m3h1p2m2h1p4h2m2h5m5h3m2h1m5h3m2p1h2m1h1m2h1m1h1m2h5m3h1p8h4m2h2m3h1p1h2m1h1m2h2p3h3m1h1p1h2m1h2m2h1m1h1m2h1m1h3m1h1m8h4m1h2m1h3m2h3m2h2p2h1p1h2m3h1m2h1m5h12m5h4m5h4m10h3p5h6m5h5m4h1m6h3m1h2m1h5m1h1p8h5p7h3m2h2m1h3m2h1p7h1m2h11m7h5p3h4m3h1m2h7m2h3m1p3h2m1h11m4h1p1h1p2h1p2h1m3h1m2h1m2h9m1h4m1h6m1h2m2h2m1h2m3h3p1h1m1h2p1h2m2h3m2h2m2h5m1h1m1h4m2h7m3p3h2m3h1p2h11p2h21m5h1m1h4m2h3p2h1m3h1p3h12p1h5m1h13m2h1p7h3m1h2p3h2m2h1m4h14p9m1h9m1h2m1h1p3h3p1m1h1p1h1m1h3m3h2m3h11p1h1p1h2m1h2m1h15m4h2p4m1p3h4m3h2m2h10p1m2h4m2h16m4h7m2h7m1h2m2h1p1h7p5m2h18m4h14m1h4m3h2m1h5p1h3m4h3m1h7m1p5m4h5m2h6m1h1m1h4m2h3m1h1p1m1h2p2h2m4h17m2h1m2p2m2h10m2h1m1h2m3p2h3m1h5m1p12m1h2m1h1m5h12m5h1m1h1p2m2p3h5m5h6m3h5m2h3m1h2p2m2h1m1h6m1p1h1m3p1h1p3h6m1h5m1h1m1h3m1h10m2h3m3h15m1h1p1h1p2h2p1m1h6m3h1m3h1m1h9m2h1p2m4h1p2h1m1h1m1h9m1h1p3h2p2m2h6m1h2m1p1h12m3h2m4h1p2h1m1p2h9m4h2p2m2h3m5h2m1p4m1x1m2x4m1h2m2h1m1h2p3h2m3p1h8m1h1p1h1p1h2m3h2m1p1h2m2h14m4h1p1h2m3h1m1h3m1h9m1h1p6h1p2h2p2h1m1h7m1h8m3h1p1h1m1h6m2h1p2m4h4m2h1m2h1m1h2p1h2p1h3m1h15m1p2h2p1m3h10m1h1p1h1m1h2m1h1p7h1p3h2m2h2m1h11m5h1p1h1p4m3h3m1h1p2m3h1m3p3h1m1h1p3h3m1h12m1h3m1h1p3h2m1h1m5h1m2p1h2p1h1m1h1p4h15m2h1m1h1p2m1h2m2h3m2p1h3p1h2p4h1m1h1m1h6m2h3m2h6m1p2m1h1p2h5p1h1m5h1m1h1m1h3m2h1p1m1h1p3m1h3m1h1p1h1p2h4p1h1m1h2m2h1m2h5m3h4m4h4m2h2p1h1p1h2p1h2m1h1m4h4m2h6m3h2m6p3h2m4h1p2h2m1h1m4h6m2h1m2h1p1h2p2h1m3h2m1h1m2h2m1p4h5m4h3p1h1m2h1m2h4m1p5h1m1h3p2h1m1h1m1h2m5h1m1h1m1h2m8p2m2h1p2m1h1m2h2m1p4h1p3h1m1h3m1h1p1h1m1h1m1h1m3h1m1p2h2m1p2m2h1m9h1m3h1m1p3m1h1m1h3m9h1p4h3m4h1p2h6m4h2p2h3m1x3m4h2p2h7m3h2p3h4m2h1p";
+  const FORDS = "1577a1e1c1i1a1e1c1i152a1e1h1b2o1l1h153a1f1i3a1b2o1k1i149a1e1h7a1f1i149a1b1i7a1f1i158a1f1i158a1b1k1i147a1e1h9a1b1k1i143a1f1i10a1b1k1m1c1i138a1f1i11a1b1p1k1i138a1f1i14a1b1k1i131a1e1c1i1a1e1g1o1p16a1f1i128a1e1g1o1p1b2o1p19a1b1k1i125a1f1i26a1f1i124a1e1h25a1b1k123a1f147a1e1h143a1e1g1p139a1e1g1p134a1e1c1m1g1o1k1i1f1i131a1g1o1p1b1p2a1b1o1p515a1e1g1k1i22a1k1i107a1e1c1m1h1a1b1o1k1i20a1f1i106a1f1j1p4a1f1i20a1b1o1k1i100a1e1g1p6a1b1k1i21a1b1k1i98a1f1i8a1b1k1i21a1f1i97a1e1h10a1f1i21a1f1i96a1f1i10a1b2o1k1m1c1i15a1e1p96a1e1h14a1b1p1b3o1k1i3a1e1g1o1k1i2a1e1h97a1f1i20a1b2o1k1g1p2a1b1m2o1p97a1e1g1p24a1f1i106a1e1h21a1e1g1k1i1a1f1i105a1e1h22a1f1i1b2o1p105a1f1i22a1f1i107a1e1g1p23a1f1i104a1e1g1p24a1e1h105a1f1i23a1e1g1p106a1f1i22a1e1h106a1e1g1p23a1f1i102a1e1c1m1g1o1p25a1b1k1i99a1e1g1p1b1p26a1e1g1o1p98a1e1c1j1k1i28a1f1i96a1f1j1o1p29a1b1k1i90a1e1g1p33a1b1k1i84a1e1g2o1p36a1f1i79a1e1g1p39a1e1h77a1e1g1o1p119a1b1k1i116a1e1g2o1p114a1e1g1p36a1e1i9a1f1i66a1e1h37a1e1h10a1b1k1i61a1e1a1f36a1e1g1p5a1e5a1e1h57a1e1g1p37a1e1h7a1f1i2a1e1g1p56a1f1i35a1e1g1o1p8a1f1i2a1b57a1e1a1p34a1e1g1p11a1f1i57a1e1h35a1e1h13a1f1i55a1f1i35a1f1i13a1f1i53a1f1i33a1e1g1p13a1e1h81a1f1i7a1e1g5o1p78a1e1g1p7a1e1h83a1e1h9a1b1k1i75a1e1h8a1e1g1o1p61a1e1h7a1e1g1p50a1e1g1j8a1f1i45a1e1g1l1p9a1f1i32a1e1g2o1p8a1e1g2o1p40a1e1g2o1p42a1b1o1k1i40a1e1h41a1f1i41a1b1k1i38a1f1i40a1b1k1i14a1e1c20a1e1g1p15a1b1k1i20a1b1k1i15a1e1h3a1f1i18a1e1h15a1e1h4a1f1i20a1e1g2o1h15a1e1h5a1f1i20a1e1g1p2a1b6o1k1i8a1b1k1i4a1f1i22a1e1h11a1b2o1k1i6a1f1i4a1f1i22a1e1h15a1b4o1k1i1e1h4a1e1h24a1f1i20a1b1o1p5a1f1i11a1e1c1i11a1b1k1i16a1e1i8a1e1h11a1e1h1b1k1i13a1f1i16a1b1k1i7a1f1i10a1e1h2a1b1k1i5a1g6o1p16a1e1g1p6a1e1g1p11a1b1k1i2a1b1k1i7a1b24a1f1i7a1f1i13a1f1i3a1f1i33a1b1k1i6a1f1i13a1b1o1k1i40a1f1i5a1e1h7a1e1c7a1b1k1i42a1f1i5a1f1i7a1f1i8a1f1i40a1f1i5a1f1i7a1b1o1k1i6a1f1i43a1f1i4a1e1h10a1f1i5a1e1d44a1f1i4a1b1o1k1i7a1e1h6a1b1k1i44a1e1h7a1f1i6a1e1h8a1f1i45a1f1c6a1e1h6a1e1h9a1b1k1i44a1f1i6a1b1o1k1i4a1b1k1i9a1b47a1f1i8a1f1i4a1e1h8a1e1c1i48a1e1h9a1b1k1i2a1e1h8a1e1h1b1o1k38a1f1i10a1f1i1e1g1p8a1e1h44a1b9a1e1g1p1g1p10a1f1i54a1e1h14a1b1k1i52a1e1g1p16a1f1i40a1c1i2a1e1g1p15a1e1c1m1h33a1b1o1k1m1h17a1f1j1p35a1b1p1b1k1i14a1e1h37a1f1i12a1e1g1p36a1b1k1i10a1e1h39a1b1o1k1i4a1e1c1i1a1f1i37a1b1o1k1m1c1m1h1b1o1k1n1i42a1b1p1b1p4a1b2o1k1i53a1b1k1i52a1f1i50a1b1k51a1b1o1k1i54a1b1k1i53a1f1i52a1b1k1i12a1o1k1i36a1b1o1k1i10a1e1h38a1e1h9a1e1g1p10a1f1i29a1b2o1k1i1e1g1k1i1a1e1h12a1b1k1i35a1b1o1p1a1b2o1p12a1e1g1p56a1f1i58a1e1g1p62a1f1i63a1e1h63a1f1i61a1f1i59a1e1c1n1i46a1e1g1k1i1e1g4o1p1b1p26a1e1g1o1k1i15a1f1i1b1o1p31a1e1g2o1p2a1b2o1k1i12a1f1i33a1e1h9a1f1m1c1i10a1b1k1i30a1e1h10a1b1p1f1i11a1f1i28a1e1h13a1f1i11a1b1k1i26a1b1k1i12a1b1k1i11a1f1i27a1b1k1i12a1f1i11a1b1k1i26a1e1g1p11a1e1g1p13a1f1i23a1e1h13a1f1i14a1f1i20a1e1g1p14a1b1i13a1f1i19a1o1p15a1e1g1p13a1b40a1e1h16a1f1i40a1f1i16a1f1i41a1f1i16a1b1k1i40a1b1k1i15a1e1h41a1f1i15a1b1k1i38a1e1h15a1e1g1p40a1f1i2a1e1c1i10a1b1k1i40a1f4a1b1k1i9a1e1h29a1e13a1f1i9a1f1i32a1b1o1k1i10a1b10a1b1k1i31a1c1i1a1f1i22a1f1i29a1e1h2a1f1i22a1b3o1k1m1c1i1e1g1k1i19a1f1i2a1b1k1i25a1b1p1b1o1p1a1b1k1i17a1e1h4a1b1o1k1i30a1b1k1i14a1e1g1p7a1f1i31a1f1i14a1f1i8a1b5o1k1i24a1e1h14a1h15a1b1k1i23a1f1i13a1f1i16a1b1k1i20a1b13a1e1h18a1b1k1i22a1e1g1p19a1e1h16a1e1g1o1p21a1b1k1i12a1b1k1i36a1f1i34a1g2o1p668a";
+  /* How hard the ground is to cross, agreed with the owner on 26 December 2026: what 1 km costs of a unit's range, which the booklets give per turn and which
+     counts here for hills. 0: closed. foot: troops; motor: vehicles and guns; climb: special forces. */
+  const PACE = { foot: { p: 0.8, h: 1, m: 1.5, x: 2 }, motor: { p: 0.8, h: 1, m: 2, x: 0 }, climb: { p: 0.8, h: 1, m: 1, x: 1.25 } }, RIVER_KM = 10, STRAIT = 2;
+  const paceOf = (k) => (KIND[k].cls === "troops" && k !== "recon" ? (k === "special" ? "climb" : "foot") : "motor");
 
   const err = (code) => Object.assign(new Error(code), { status: 400, error: code });
   const denied = () => Object.assign(new Error("forbidden"), { status: 403, error: "forbidden" });
@@ -209,7 +216,8 @@
   /* on 25 June 1950: the Pact north of the 38th parallel, the UN south of it */
   const HOME = new Uint8Array(SIZE); KOREA.forEach((i) => { HOME[i] = mid(i)[1] > 38 ? 1 : 2; });
   const START = pack(HOME);
-  const HILLS = new Uint8Array(SIZE); { let at = 0; ROUGH.replace(/(\d+)([mo])/g, (m, n, c) => { for (let k = +n; k > 0; k--) HILLS[KOREA[at++]] = c === "m" ? 1 : 0; return m; }); }
+  const SOIL = new Array(SIZE).fill(""), FORD = new Uint8Array(SIZE); { let at = 0; TERRAIN.replace(/(\d+)([phmx])/g, (m, n, c) => { for (let k = +n; k > 0; k--) SOIL[KOREA[at++]] = c; return m; }); }
+  { let at = 0; FORDS.replace(/(\d+)([a-p])/g, (m, n, c) => { for (let k = +n; k > 0; k--) { while (LAND.cells[at] === "s") at++; FORD[at++] = c.charCodeAt(0) - 97; } return m; }); }
   /* The Pact's ways in from China and the Soviet Union. Each cell on the border belongs to the closest one, so a sabotage can shut one of them */
   const ROUTES = ["Sinuiju", "Kanggye", "Hyesan", "Chongjin"], BORDER = new Map();
   KOREA.forEach((i) => beside(i, (j) => { if (LAND.cells[j] === "n") BORDER.set(i, ROUTES.reduce((a, n) => (km(cityAt(n), mid(i)) < km(cityAt(a), mid(i)) ? n : a))); }));
@@ -236,27 +244,117 @@
   }
   /* ---------- movement ---------- */
   /* before Deliberation 1 the chairs set the board up, so nothing counts as a move yet */
-  const settingUp = (d) => d.waiting || d.ph === "idp";
+  const SLACK_KM = 3, settingUp = (d) => d.waiting || d.ph === "idp";
   const range = (k) => KIND[k].mob * POINT_KM;
   /* how far a unit can still go this turn, in km over easy ground */
   const reach = (d, u) => (settingUp(d) ? Infinity : Math.max(0, range(u.k) - (u.km || 0)));
   const solid = (p) => dry(p) || CITIES.some((c) => km(p, [c[1], c[2]]) < 25 && !isKorea(cellAt(c[1], c[2])));
-  /* What a straight way costs a unit: its length in km, counted double for tanks where it runs through mountains. wet, dry: how much of it is over water and over land */
-  function trip(k, from, to) {
-    const all = km(from, to), n = Math.max(1, Math.ceil(all / 2)); let cost = 0, wet = 0;
-    for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, p = [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f], c = cellAt(p[0], p[1]); cost += all / n * (k === "tank" && c >= 0 && HILLS[c] ? 2 : 1); if (!solid(p)) wet += all / n; }
-    return { cost: Math.round(cost), wet, dry: all - wet };
+  /* The ground as the units see it, as two grids of the same cells. Land: what 1 km costs in each cell, 0 where nobody can go. A strait one cell wide can be
+     crossed; the land north of Korea counts as hills. Sea: the whole map, 1 where a ship can sail; only water that joins the open sea counts. */
+  const DOWN = LAND.rows, GROUND = {};
+  const strait = (i) => { const x = i % WIDE, y = Math.floor(i / WIDE), ok = (a, b) => { const c = x + a, e = y + b; return c >= 0 && e >= 0 && c < WIDE && e < DOWN && LAND.cells[e * WIDE + c] !== "s"; }; return [[1, 0], [0, 1], [1, 1], [1, -1]].some(([a, b]) => ok(a, b) && ok(-a, -b)); };
+  function groundOf(pace, open) {
+    const key = pace + (open ? "+" : ""); if (GROUND[key]) return GROUND[key];
+    const cost = new Float32Array(SIZE), P = PACE[pace];
+    for (let i = 0; i < SIZE; i++) { const c = LAND.cells[i]; cost[i] = c === "s" ? (strait(i) ? STRAIT : 0) : c === "n" ? 1 : P[SOIL[i]] || (open ? 3 : 0); }
+    return (GROUND[key] = { cols: WIDE, rows: DOWN, lon: LAND.lon, lat: LAND.lat, cost, ford: FORD });
   }
+  let SEA = null;
+  function seaOf() {
+    if (SEA) return SEA;
+    const cols = Math.round((MAP.lon1 - MAP.lon0) / LAND.step), rows = Math.round((MAP.lat1 - MAP.lat0) / LAND.step), cost = new Float32Array(cols * rows), todo = [0];
+    const wet = (i) => { const c = cellAt(MAP.lon0 + (i % cols + 0.5) * LAND.step, MAP.lat1 - (Math.floor(i / cols) + 0.5) * LAND.step); return c < 0 || LAND.cells[c] === "s"; };
+    cost[0] = 1; for (let n = 0; n < todo.length; n++) { const i = todo[n], x = i % cols; [x ? i - 1 : -1, x < cols - 1 ? i + 1 : -1, i - cols, i + cols].forEach((j) => { if (j >= 0 && j < cost.length && !cost[j] && wet(j)) { cost[j] = 1; todo.push(j); } }); }
+    return (SEA = { cols, rows, lon: MAP.lon0, lat: MAP.lat1, cost, ford: null });
+  }
+  const spotOf = (G, i) => [G.lon + (i % G.cols + 0.5) * LAND.step, G.lat - (Math.floor(i / G.cols) + 0.5) * LAND.step];
+  const slotOf = (G, p) => { const x = Math.floor((p[0] - G.lon) / LAND.step), y = Math.floor((G.lat - p[1]) / LAND.step); return x < 0 || y < 0 || x >= G.cols || y >= G.rows ? -1 : y * G.cols + x; };
+  /* does the step from cell a to its neighbour b cross a river */
+  function fords(G, a, b) {
+    if (!G.ford) return 0; if (a > b) { const c = a; a = b; b = c; }
+    const s = b - a; return (G.ford[a] >> (s === 1 ? 0 : s === G.cols ? 1 : s === G.cols + 1 ? 2 : 3)) & 1;
+  }
+  /* the straight way from p to q: its cost, or Infinity where it is closed. The last kilometres at both ends are never closed: a harbour or a beach can lie in a cell of the other kind */
+  const EDGE_KM = 4;
+  function straight(G, p, q, edge) {
+    const all = km(p, q), n = Math.max(1, Math.ceil(all / 2)); let sum = 0, was = -1;
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n, c = slotOf(G, [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]), w = (c < 0 ? 0 : G.cost[c]) || (G.ford && solid([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]) && !SOIL[c] ? 1 : 0);   /* Japan and Vladivostok lie outside the grid */
+      if (!w && Math.min(f, 1 - f) * all > (edge || EDGE_KM)) return Infinity;
+      if (was >= 0 && c >= 0 && c !== was) { const dx = Math.abs(c % G.cols - was % G.cols), dy = Math.abs(Math.floor(c / G.cols) - Math.floor(was / G.cols)); if (dx < 2 && dy < 2 && fords(G, was, c)) sum += RIVER_KM; }
+      if (c >= 0) was = c; sum += all / n * (w || 1);
+    }
+    return sum;
+  }
+  /* The cheapest ways from a point to every cell within max, or, with a goal, only as far as it takes to get there. Steps go to the 8 cells around and, so that
+     ways are not longer than they are, like a knight's in chess. Answers the cost for each cell and the cell before it. */
+  const STEPS = []; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.max(Math.abs(x), Math.abs(y)) === 1 || Math.abs(x * y) === 2) STEPS.push([x, y, Math.hypot(x * LAND.step * 87.5, y * LAND.step * 111)]);
+  function ways(G, from, max, goal, edge) {
+    const N = G.cost.length, far = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), shut = new Uint8Array(N), W = G.cols, heap = [], cost = G.cost;
+    const left = goal ? (i) => km(spotOf(G, i), goal) * (G.ford ? 0.8 : 1) : () => 0;
+    const push = (i, k) => { let n = heap.length; heap.push([k, i]); while (n) { const up = (n - 1) >> 1; if (heap[up][0] <= k) break; heap[n] = heap[up]; n = up; } heap[n] = [k, i]; };
+    const pop = () => { const top = heap[0], end = heap.pop(); if (heap.length) { let n = 0; for (;;) { let c = 2 * n + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= end[0]) break; heap[n] = heap[c]; n = c; } heap[n] = end; } return top[1]; };
+    const go = (i, k, by) => { if (k < far[i] && k <= max) { far[i] = k; prev[i] = by; push(i, k + left(i)); } };
+    const R = Math.ceil((edge || EDGE_KM) / 4) + 1, c = Math.floor((from[0] - G.lon) / LAND.step), r = Math.floor((G.lat - from[1]) / LAND.step);
+    for (let y = Math.max(0, r - R); y <= Math.min(G.rows - 1, r + R); y++) for (let x = Math.max(0, c - R); x <= Math.min(W - 1, c + R); x++) { const i = y * W + x; if (cost[i]) go(i, straight(G, from, spotOf(G, i), edge), -1); }
+    let best = Infinity;
+    while (heap.length) {
+      if (goal && heap[0][0] >= best) break;
+      const i = pop(); if (shut[i]) continue; shut[i] = 1; const x = i % W, y = (i - x) / W, a = cost[i], at = far[i];
+      if (goal) { const p = spotOf(G, i); if (km(p, goal) < (edge || EDGE_KM) + 8) best = Math.min(best, at + straight(G, p, goal, edge)); }
+      for (const [dx, dy, len] of STEPS) {
+        const u = x + dx, v = y + dy; if (u < 0 || v < 0 || u >= W || v >= G.rows) continue; const j = v * W + u, b = cost[j]; if (!b || shut[j]) continue;
+        if (dx * dx + dy * dy < 3) { if (dx && dy && !cost[i + dx] && !cost[i + dy * W]) continue; go(j, at + len * (a + b) / 2 + (fords(G, i, j) ? RIVER_KM : 0), i); continue; }
+        const m = Math.abs(dx) === 2 ? i + dx / 2 : i + dy / 2 * W, o = m + (Math.abs(dx) === 2 ? dy * W : dx); if (!cost[m] || !cost[o]) continue;
+        go(j, at + len * (a + b + cost[m] + cost[o]) / 4 + (fords(G, i, m) !== fords(G, m, j) ? RIVER_KM : 0), i);
+      }
+    }
+    return { far, prev };
+  }
+  const HARBOUR = 15, WAYS = 24, kept = new Map();
+  /* the grid a unit moves on: none for planes. A vehicle that already stands among high peaks can drive out of them */
+  const gridOf = (k, from) => { if (KIND[k].dom === "sea") return seaOf(); const p = paceOf(k), c = cellAt(from[0], from[1]); return groundOf(p, !PACE[p].x && SOIL[c] === "x"); };
+  const edgeOf = (k) => (KIND[k].dom === "sea" ? HARBOUR : EDGE_KM);
+  /* a land unit that was put down in the water starts from the nearest land */
+  const foothold = (k, p) => { if (KIND[k].dom !== "land" || solid(p) || ashore(p, 8, (i) => LAND.cells[i] !== "s") >= 0) return p; const c = ashore(p, LOAD_KM, (i) => LAND.cells[i] !== "s"); return c < 0 ? p : mid(c); };
+  /* every cell a unit can still reach with max km of range left, as { grid, far }: the map draws it. Planes: null, they fly a straight line. The last few are kept */
+  function area(k, from, max) {
+    if (KIND[k].dom === "air") return null; from = foothold(k, from);
+    const key = (KIND[k].dom === "sea" ? "sea" : paceOf(k)) + "|" + from + "|" + max; if (kept.has(key)) return kept.get(key);
+    const G = gridOf(k, from), out = { grid: G, far: ways(G, from, max, null, edgeOf(k)).far }; if (kept.size >= WAYS) kept.delete(kept.keys().next().value); kept.set(key, out); return out;
+  }
+  /* The best way for a unit from one point to another: { cost, via }. cost: what it takes of its range, in km over hills. via: the points it passes when a way
+     around is better than the straight one. No way within max: cost Infinity and why, "water", "peaks" or "range". */
+  function trip(k, from, to, max) {
+    if (max == null) max = Infinity; if (KIND[k].dom === "air") return { cost: Math.round(km(from, to)), via: [] };
+    from = foothold(k, from); const G = gridOf(k, from), edge = edgeOf(k), line = straight(G, from, to, edge); if (G === SEA && line < Infinity) return { cost: Math.round(line), via: [] };
+    const W = ways(G, from, Math.min(max, line), to, edge); let best = line, end = -1;
+    for (let i = 0, R = Math.ceil(edge / 4) + 2, c = Math.floor((to[0] - G.lon) / LAND.step), r = Math.floor((G.lat - to[1]) / LAND.step), y = Math.max(0, r - R); y <= Math.min(G.rows - 1, r + R); y++) for (let x = Math.max(0, c - R); x <= Math.min(G.cols - 1, c + R); x++) { i = y * G.cols + x; if (W.far[i] === Infinity) continue; const t = W.far[i] + straight(G, spotOf(G, i), to, edge); if (t < best - 0.5) { best = t; end = i; } }
+    if (best < Infinity) { const via = []; for (let i = end; i >= 0; i = W.prev[i]) via.unshift(spotOf(G, i)); return { cost: Math.round(best), via }; }
+    if (G === SEA) return { cost: Infinity, via: [], why: "range" };
+    const a = isleOf(from), b = isleOf(to); return { cost: Infinity, via: [], why: a !== b ? "water" : !PACE[paceOf(k)].x && valleyOf(from) !== valleyOf(to) ? "peaks" : "range" };
+  }
+  /* which piece of land a point lies on, and which piece vehicles can get around on */
+  const PARTS = {};
+  function partOf(p, pace) {
+    const G = groundOf(pace), L = PARTS[pace] || (PARTS[pace] = (() => { const out = new Int32Array(SIZE); let n = 0; for (let i = 0; i < SIZE; i++) if (G.cost[i] && !out[i]) { n++; const todo = [i]; out[i] = n; for (let q = 0; q < todo.length; q++) beside(todo[q], (j) => { if (G.cost[j] && !out[j]) { out[j] = n; todo.push(j); } }); } return out; })());
+    const c = ashore(p, 8, (i) => L[i] > 0); return c < 0 ? 0 : L[c];
+  }
+  const isleOf = (p) => partOf(p, "foot"), valleyOf = (p) => partOf(p, "motor");
+  /* high peaks are closed to vehicles and guns: they can only be carried there, by helicopter */
+  const peaks = (k, p) => KIND[k].dom === "land" && !PACE[paceOf(k)].x && SOIL[cellAt(p[0], p[1])] === "x";
+  /* what the ground is at a point: p, h, m or x, or nothing at sea and outside Korea */
+  const soilAt = (lon, lat) => SOIL[cellAt(lon, lat)] || "";
   const cargo = (d, id) => d.units.filter((u) => u.on === id);
   function claim(d, moves) {
     const was = unpack(d.ground), g = was.slice(), keep = { r: new Set(), b: new Set() };
     Object.keys(CITY).forEach((n) => around(cityAt(n), CORE_KM, (i) => keep[d.held[n]].add(i)));
-    moves.forEach(({ s, at, from }) => {
+    moves.forEach(({ s, at, from, via }) => {
       const me = NUM[s], foes = standing(d, other(s), isLand).map((u) => [u.lon, u.lat]);
       const theirs = (p) => { const i = ashore(p, 8, isKorea); return i >= 0 && was[i] !== me; }, spots = new Set(); if (from) foes.forEach((f) => around(f, SPOT_KM, (i) => spots.add(i)));
       const take = (p, r, by) => around(p, r, (i, k) => { if (g[i] && g[i] !== me && !keep[other(s)].has(i) && !(by && spots.has(i)) && !foes.some((f) => km(f, mid(i)) < k)) g[i] = me; });
-      const far = from ? km(from, at) : Infinity;
-      if (far <= MARCH_KM && ashore(from, 8, (i) => LAND.cells[i] !== "s") >= 0) for (let k = 3; k < far; k += 3) { const p = [from[0] + (at[0] - from[0]) * k / far, from[1] + (at[1] - from[1]) * k / far]; if (theirs(p)) take(p, TRAIL_KM, true); }
+      const way = from ? [from, ...(via || []), at] : [], far = from ? way.reduce((t, p, i) => (i ? t + km(way[i - 1], p) : 0), 0) : Infinity;
+      if (far <= MARCH_KM && ashore(from, 8, (i) => LAND.cells[i] !== "s") >= 0) for (let i = 1, k = 3; i < way.length; i++) { const a = way[i - 1], b = way[i], l = km(a, b); for (; k < l; k += 3) { const p = [a[0] + (b[0] - a[0]) * k / l, a[1] + (b[1] - a[1]) * k / l]; if (theirs(p)) take(p, TRAIL_KM, true); } k -= l; }
       if (theirs(at)) take(at, HOLD_KM);
     });
     d.ground = pack(g);
@@ -539,18 +637,20 @@
       const to = us.map((u) => (lead && placed(u) ? [inside(u.lon + lead[0], MAP.lon0, MAP.lon1), inside(u.lat + lead[1], MAP.lat0, MAP.lat1)] : spots.shift()));
       /* a group keeps its shape, but nobody ends up in the wrong element for it: troops go to the nearest land, ships to the nearest water */
       us.forEach((u, i) => {
+        if (!u.on && peaks(u.k, to[i]) && !(ctx.admin && a.force)) { const c = i && !peaks(u.k, [lon, lat]) ? ashore(to[i], 60, (j) => LAND.cells[j] !== "s" && SOIL[j] !== "x") : -1; if (c < 0) throw err("peaks"); to[i] = mid(c).map((v) => Math.round(v * 1000) / 1000); }
         const sea = KIND[u.k].dom === "sea", wrong = sea ? inland(to[i]) : isLand(u) && i > 0 && dry([lon, lat]) && placed(u) && dry([u.lon, u.lat]) && !dry(to[i]); if (!wrong) return;
         const c = ashore(to[i], 150, (j) => (LAND.cells[j] === "s") === sea); if (c >= 0) to[i] = mid(c).map((v) => Math.round(v * 1000) / 1000);
       });
-      /* how far everyone has to go. Getting off what carries a unit is free up to LOAD_KM. Only an administrator who says so can go further than the rules allow */
+      /* how far everyone has to go, by the best way for the ground. Getting off what carries a unit is free up to LOAD_KM. Only an administrator who says so
+         can go further than the rules allow. SLACK_KM: a cell is 5 km, so the edge of what the map draws is not exact */
+      const via = us.map(() => []);
       if (!settingUp(d) && !(ctx.admin && a.force)) us.forEach((u, i) => {
-        if (!placed(u)) return; const t = trip(u.k, [u.lon, u.lat], to[i]), cost = u.on && isLand(u) ? Math.max(0, t.cost - LOAD_KM) : t.cost;
-        if (isLand(u) && (!solid(to[i]) || (!u.on && t.wet > LOAD_KM))) throw err("water");
-        if (KIND[u.k].dom === "sea" && t.dry > NEAR_KM) throw err("around");   /* round the coast in steps, not across the country */
-        if (cost > reach(d, u) + 1) throw err("range");
-        if (cost) u.km = Math.min(range(u.k), (u.km || 0) + cost);
+        if (!placed(u)) return; const from = [u.lon, u.lat], left = reach(d, u), off = u.on && isLand(u); if (isLand(u) && !solid(to[i])) throw err("water");
+        const t = off ? { cost: Math.max(0, Math.round(km(from, to[i])) - LOAD_KM), via: [] } : trip(u.k, from, to[i], left + SLACK_KM);
+        if (t.cost > left + SLACK_KM) throw err(t.why || "range");
+        via[i] = t.via; if (t.cost) u.km = Math.min(range(u.k), (u.km || 0) + t.cost);
       });
-      const moves = us.map((u, i) => ({ u, s: u.s, at: to[i], from: placed(u) && !u.on ? [u.lon, u.lat] : null })).filter((m) => isLand(m.u));
+      const moves = us.map((u, i) => ({ u, s: u.s, at: to[i], from: placed(u) && !u.on ? [u.lon, u.lat] : null, via: via[i] })).filter((m) => isLand(m.u));
       us.forEach((u, i) => { u.lon = to[i][0]; u.lat = to[i][1]; delete u.on; });
       const taken = us.flatMap((u) => cargo(d, u.id).map((c) => { c.lon = u.lon; c.lat = u.lat; return c; }));
       claim(d, moves.filter((m, i) => moves.findIndex((q) => q.s === m.s && String(q.at) === String(m.at) && String(q.from) === String(m.from)) === i));
@@ -1079,6 +1179,6 @@
 
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
     CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, losses, viewerOf, valid, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, lineOf, WEAK, SPENT, LAST, POWER, POWER_MAX,
-    CLS, CLS_NAME, HITS, multOf, FIRE, fireOf, inRange, price, mend, limitOf, range, reach, trip, settingUp, cargo, solid, POINT_KM, LOAD_KM, NEAR_KM, LOW, LOW_LIMIT, LOW_DICE, ACTS, EVERY, CONSCRIPT_METER, RESEARCH_MAX, SUMMIT_MAX, SUMMIT_SEATS,
+    CLS, CLS_NAME, HITS, multOf, FIRE, fireOf, inRange, price, mend, limitOf, range, reach, trip, area, spotOf, soilAt, PACE, paceOf, RIVER_KM, settingUp, cargo, solid, POINT_KM, LOAD_KM, NEAR_KM, LOW, LOW_LIMIT, LOW_DICE, ACTS, EVERY, CONSCRIPT_METER, RESEARCH_MAX, SUMMIT_MAX, SUMMIT_SEATS,
     ORDER_MAX, ROUTES, supplyOf, sideName, orderName, offUntil, usedUp, applyFor, delegateOf, personOf };
 });
