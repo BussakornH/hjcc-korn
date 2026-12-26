@@ -4,7 +4,7 @@ import { esc, ic, I, sym, cls, fill, toast, plural, num, errText } from "../ui.j
 import { createMap, keyOf } from "../map.js";
 import { shapes, landAt, landText } from "../ground.js";
 import { PROVINCES } from "../geo.js";
-import { strength, troops, spot, place, cutNote, hpBar } from "../parts.js";
+import { strength, troops, spot, place, cutNote, hpBar, toPlace, cargoNote } from "../parts.js";
 const C = window.Core;
 let map = null, now = null;
 
@@ -30,13 +30,13 @@ function line(d, x, on) {
 }
 /* units not on the map yet: tick them and click the map, or drag them onto it. Several of one type have one row for all of them, and one each */
 function waiting(ctx) {
-  const off = ctx.doc.units.filter((x) => x.lon == null), held = new Set(ctx.u.placing === "hold" ? ctx.u.hold : []), open = ctx.u.each || {};
+  const off = ctx.doc.units.filter(toPlace), load = (x) => cargoNote(ctx.doc, x).slice(2).replace(/^c/, "C"), held = new Set(ctx.u.placing === "hold" ? ctx.u.hold : []), open = ctx.u.each || {};
   const card = (ids, s, k, title, note, c) => `<button type="button" class="row grab ${c || ""}" draggable="true" role="checkbox" data-act="map.hold" data-ids="${esc(ids.join(" "))}" aria-checked="${ids.every((i) => held.has(i))}">${box(ids.every((i) => held.has(i)))}${sym(s, k, 24)}<span class="t"><span class="wrap" style="display:block">${esc(title)}</span>${note ? `<span class="meta" style="display:block">${esc(note)}</span>` : ""}</span></button>`;
   const side = (s) => {
     const mine = off.filter((x) => x.s === s); if (!mine.length) return "";
     return `<h3 class="sub">${esc(C.SIDES[s].name)}</h3>` + [...new Set(mine.map((x) => x.k))].map((k) => {
       const g = mine.filter((x) => x.k === k), kind = C.KIND[k].name, one = s + k, show = open[one] == null ? g.length < 5 : open[one];
-      return g.length < 2 ? card([g[0].id], s, k, g[0].name, g[0].name.startsWith(kind) ? "" : kind) : card(g.map((x) => x.id), s, k, "All " + g.length + " " + kind.toLowerCase(), "They line up where you drop them") + (g.length < 5 ? "" : `<button type="button" class="row lnk" data-act="map.each" data-g="${one}" aria-expanded="${show}">${show ? "Hide the single units" : "Place them one by one"}</button>`) + (show ? g.map((x) => card([x.id], s, k, x.name, "", "kid")).join("") : "");
+      return g.length < 2 ? card([g[0].id], s, k, g[0].name, [g[0].name.startsWith(kind) ? "" : kind, load(g[0])].filter(Boolean).join(". ")) : card(g.map((x) => x.id), s, k, "All " + g.length + " " + kind.toLowerCase(), "They line up where you drop them") + (g.length < 5 ? "" : `<button type="button" class="row lnk" data-act="map.each" data-g="${one}" aria-expanded="${show}">${show ? "Hide the single units" : "Place them one by one"}</button>`) + (show ? g.map((x) => card([x.id], s, k, x.name, load(x), "kid")).join("") : "");
     }).join("");
   };
   return `<div class="sc">${off.length ? `<p class="pad hint" style="border-bottom:1px solid var(--ln)">Click the units you want, then click the map. Or drag them there.</p>${side("r")}${side("b")}` : `<p class="empty">Nothing waiting. New units from the <a href="#forces" style="text-decoration:underline">Forces</a> page land here.</p>`}</div>`;
@@ -148,7 +148,7 @@ function mapState(ctx) {
 const TOOLS = [["select", "Select units", "Click units on the map one by one to select them", '<path d="M3.5 3.5h13v13h-13zM6.5 10l2.5 2.5 4.5-5"/>'], ["paint", "Paint ground", "Correct by hand who holds the ground", I.pen]];
 const LAYERS = [["ground", "Who holds the ground"], ["provinces", "Provinces"], ["terrain", "Rivers, peaks and names"], ["cities", "Cities"], ["units", "Units"]];
 function bar(ctx) {
-  const u = ctx.u, d = ctx.doc, on = (k) => u[k] !== false, by = u.by || "ground", tool = u.tool || "", off = d.units.filter((x) => x.lon == null).length, hidden = LAYERS.filter(([k]) => !on(k)).length;
+  const u = ctx.u, d = ctx.doc, on = (k) => u[k] !== false, by = u.by || "ground", tool = u.tool || "", off = d.units.filter(toPlace).length, hidden = LAYERS.filter(([k]) => !on(k)).length;
   const panel = (k, t, n) => `<button type="button" class="bt sm tg" data-act="map.tab" data-t="${k}" aria-pressed="${u.tab === k}">${t}${n ? `<b class="num">${n}</b>` : ""}</button>`;
   return `${TOOLS.map(([k, t, tip, i]) => `<button type="button" class="bt sm tg" data-act="map.tool" data-k="${k}" aria-pressed="${tool === k}" aria-label="${t}" title="${tip}">${ic(i, 18)}<span class="tx">${t}</span></button>`).join("")}
 <div style="position:relative" id="lay"><button type="button" class="bt sm tg" data-act="map.menu" aria-expanded="${!!u.menu}" title="Choose what the map shows">${ic('<path d="M10 3 17 7l-7 4-7-4zM3 11l7 4 7-4"/>', 18)}<span class="tx">Layers</span>${hidden ? `<span class="meta">${hidden} off</span>` : ""}</button>${u.menu ? `<div class="pop lay">${LAYERS.map(([k, t]) => `<label><input type="checkbox" data-change="map.layer" data-l="${k}"${on(k) ? " checked" : ""}>${t}</label>`).join("")}<div class="mut" id="byL" style="margin:10px 0 6px">Colour the ground by</div><div class="seg" role="group" aria-labelledby="byL">${[["ground", "Front"], ["province", "Province"], ["terrain", "Terrain"]].map(([k, t]) => `<button type="button" data-act="map.by" data-b="${k}" aria-pressed="${by === k}">${t}</button>`).join("")}</div></div>` : ""}</div>
@@ -194,7 +194,7 @@ export default {
     });
   },
   update(ctx) {
-    const u = ctx.u, d = ctx.doc, off = d.units.filter((x) => x.lon == null).length;
+    const u = ctx.u, d = ctx.doc, off = d.units.filter(toPlace).length;
     /* an undo can take units off the map again, and combat can destroy them: both drop out of the selection */
     if (u.open && !d.units.some((x) => x.id === u.open && x.lon != null)) u.open = null;
     u.picks = u.open ? [u.open] : (u.picks || []).filter((i) => d.units.some((x) => x.id === i && x.lon != null));
