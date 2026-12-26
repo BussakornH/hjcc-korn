@@ -5,11 +5,14 @@ import mapPage from "./pages/map.js";
 import forcesPage from "./pages/forces.js";
 import combatPage from "./pages/combat.js";
 import politicalPage from "./pages/political.js";
+import directivesPage from "./pages/directives.js";
+import peoplePage from "./pages/characters.js";
+import summitsPage from "./pages/summits.js";
 import adminPage from "./pages/admin.js";
 
 const C = window.Core, $ = (id) => document.getElementById(id), root = $("app"), flip = theme(root);
-const PAGES = { map: mapPage, forces: forcesPage, combat: combatPage, political: politicalPage, admin: adminPage };
-const NAV = [["map", "Map", "map"], ["forces", "Forces", "frc"], ["combat", "Combat", "cbt"], ["political", "Political", "pol"], ["admin", "Admin", "adm"]];
+const PAGES = { map: mapPage, forces: forcesPage, combat: combatPage, political: politicalPage, directives: directivesPage, characters: peoplePage, summits: summitsPage, admin: adminPage };
+const NAV = [["map", "Map", "map"], ["forces", "Forces", "frc"], ["combat", "Combat", "cbt"], ["political", "Political", "pol"], ["directives", "Directives", "dir"], ["characters", "Characters", "chr"], ["summits", "Summits", "smt"], ["admin", "Admin", "adm"]];
 const ctx = { doc: null, me: null, ui: {}, skew: 0, page: null, name: "" };
 ctx.now = () => Date.now() + ctx.skew;
 ctx.left = () => (ctx.doc ? C.remaining(ctx.doc, ctx.now()) : 0);
@@ -22,7 +25,7 @@ async function send(a, after) {
   const r = await call("POST", "/api/state", a); if (after) after();
   if (r.status === 200 && r.json.doc) { hush(); take(r.json); return { ok: true, made: r.json.made }; }
   if (r.status !== 401) toast(errText(r.json.error), true);
-  if (["phase", "undo-moved", "unit", "applied", "line-up", "meter-moved", "decided"].includes(r.json.error)) pull();   /* someone else was first: show what they did */
+  if (["phase", "undo-moved", "unit", "applied", "line-up", "meter-moved", "decided", "gone", "order-used", "over"].includes(r.json.error)) pull();   /* someone else was first: show what they did */
   return { ok: false, error: r.json.error };
 }
 /* Who fights is shown at once and sent in order, one change after the other: on a slow line a tick must not come late, nor swallow the click that
@@ -82,19 +85,20 @@ function drawTrack(l) {
   const hide = Math.max(0, past.length - Math.max(1, Math.floor((innerWidth - 480) / 175)));   /* a long day keeps only the latest ones that fit */
   const time = (h, i) => hhmm(h.at) + " to " + hhmm(today[i + 1].at) + ", " + plural(Math.round((today[i + 1].at - h.at) / 60000), "minute");
   fill($("track"), `${hide ? `<span title="${past.slice(0, hide).map((h, i) => name(h) + ", " + time(h, i)).join("&#10;")}">${hide} earlier</span>` : ""}${past.map((h, i) => (i < hide ? "" : `<span title="${time(h, i)}">${name(h)} <span class="num">${hhmm(h.at)}</span></span>`)).join("")}
+${d.summits.filter((m) => m.st === "yes").map((m) => { const s = Math.round(m.len * 60 - (ctx.now() - m.at) / 1000); return `<a href="#summits" class="${s < 0 ? "amb" : ""}" title="${esc(m.who.map((w) => w.name).join(", "))}">Summit <span class="num">${clock(s)}</span></a>`; }).join("")}
 <div class="on"><strong>${name(d)}</strong>${d.waiting ? "" : `<span class="num">${hhmm(d.hist[d.hist.length - 1].at)}</span>`}<div class="bar" aria-hidden="true"><i id="gone"></i></div><span class="num">${d.waiting ? "Not started" : d.paused ? "Paused" : (l < 0 ? "Time was up at " : "Ends ") + hhmm(d.at + d.len * 1000)}</span></div>`);
   const g = $("gone"); g.style.width = Math.max(0, Math.min(100, 100 - l / d.len * 100)) + "%"; g.style.background = "var(--" + (d.paused || d.waiting ? "ed" : l < 0 ? "amb" : "ink") + ")";
 }
 function drawRail() {
-  const d = ctx.doc, waiting = d.units.filter((u) => u.lon == null).length, ask = d.check.length;
+  const d = ctx.doc, waiting = d.units.filter((u) => u.lon == null).length, ask = d.check.length, fresh = d.orders.filter((o) => o.st === "new").length, asked = d.summits.filter((m) => m.st === "new").length;
   fill($("rail"), NAV.filter((n) => n[0] !== "admin" || ctx.admin()).map(([k, t, i]) => {
-    const badge = k === "map" && ask ? `<b title="Decisions waiting">${ask}<span class="vh"> decisions waiting</span></b>` : k === "map" && waiting ? `<b title="Units to place">${waiting}<span class="vh"> units to place</span></b>` : "";
+    const badge = k === "map" && ask ? `<b title="Decisions waiting">${ask}<span class="vh"> decisions waiting</span></b>` : k === "map" && waiting ? `<b title="Units to place">${waiting}<span class="vh"> units to place</span></b>` : k === "directives" && fresh ? `<b title="Directives waiting">${fresh}<span class="vh"> directives waiting</span></b>` : k === "summits" && asked ? `<b title="Summits asked for">${asked}<span class="vh"> summits asked for</span></b>` : "";
     return `<a href="#${k}"${ctx.name === k ? ' aria-current="page"' : ""}>${ic(I[i])}${t}${badge}</a>`;
   }).join(""));
 }
 function drawBanner() {
-  const d = ctx.doc, low = d ? ["r", "b"].filter((s) => d.meter[s] < C.COLLAPSE) : [];
-  fill($("banner"), (missed > 1 ? `<div class="banner lostc" role="alert">${ic(I.warn)}No connection to the server. What you see may be old, and changes are not saved. Trying again.</div>` : "") + low.map((s) => `<div class="banner" role="alert">${ic(I.warn)}${esc(C.SIDES[s].long)} is below 15%. Its government may collapse, and the other side wins.</div>`).join(""));
+  const d = ctx.doc, end = d && d.over, low = d && !end ? ["r", "b"].filter((s) => d.meter[s] < C.COLLAPSE) : [];
+  fill($("banner"), (missed > 1 ? `<div class="banner lostc" role="alert">${ic(I.warn)}No connection to the server. What you see may be old, and changes are not saved. Trying again.</div>` : "") + (end ? `<div class="banner" role="alert">${ic(I.warn)}The ${esc(C.SIDES[end.s].long)} wins. The government of the ${esc(C.SIDES[C.other(end.s)].long)} collapsed on day ${end.day}.<button type="button" class="bt sm" data-act="top.goon">Take it back</button></div>` : "") + low.map((s) => `<div class="banner" role="alert">${ic(I.warn)}${esc(C.SIDES[s].long)} is below 15%. Its government can collapse, and the other side wins.<button type="button" class="bt sm" data-act="top.fall" data-s="${s}">Declare the collapse</button></div>`).join(""));
 }
 
 /* ---------- pop-ups from the top bar ---------- */
@@ -129,6 +133,8 @@ const TOP = {
     if (r.ok) toast(label.replace(/^Start /, "") + " started" + ((to === "dp" && ctx.doc.turn > 1) || to === "day" ? ". Tokens refilled." : to === "rp" && ctx.doc.check.length ? ". " + plural(ctx.doc.check.length, "decision") + " waiting on the Map page." : "."));
   },
   async undo(b) { const x = C.lastUndo(ctx.doc); if (!x) return; const r = await ctx.act({ op: "undo", k: x.k }); if (r.ok) toast("Undid: " + (x.x.length > 110 ? x.x.slice(0, 110).replace(/\s+\S*$/, "") + "…" : x.x)); },
+  async fall(b) { const s = b.dataset.s; if (confirm("End the game? The government of the " + C.SIDES[s].long + " collapses, and the " + C.SIDES[C.other(s)].long + " wins. The clock stops.")) await ctx.act({ op: "game.end", s }); },
+  async goon() { const r = await ctx.act({ op: "game.on" }); if (r.ok) toast("The game goes on. The clock is still paused."); },
   theme() { flip(); drawTop(); if (ctx.page && ctx.page.theme) ctx.page.theme(ctx); },
   out() { signOut(); }
 };

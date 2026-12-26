@@ -9,18 +9,19 @@ export const I = {
   warn: '<path d="M10 3 18 17H2zM10 8v4.5M10 14.5v.2"/>', sun: '<circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.5 4.5l1 1M14.5 14.5l1 1M4.5 15.5l1-1M14.5 5.5l1-1"/>',
   out: '<path d="M8 3H3v14h5M8 10h9M13.5 6l4 4-4 4"/>', pause: '<path d="M7 4v12M13 4v12"/>', play: '<path d="M6 4l10 6-10 6z"/>', next: '<path d="m8 4 6 6-6 6"/>', prev: '<path d="M12 4 6 10l6 6"/>',
   pol: '<path d="M3 13.5a7 7 0 0 1 14 0M10 13.5 13.5 9M3 17h14"/>',
+  dir: '<path d="M4 2.5h8.5L16 6v11.5H4zM12 3v3.5h3.5M7 10h6M7 13.5h6"/>', chr: '<circle cx="10" cy="6.5" r="3.5"/><path d="M3 17.5c0-4 3-6 7-6s7 2 7 6"/>', smt: '<path d="M2.5 11h15M4.5 11v6M15.5 11v6"/><circle cx="6" cy="5.5" r="2.5"/><circle cx="14" cy="5.5" r="2.5"/>',
   pen: '<path d="M13 3.5 16.5 7 7 16.5H3.5V13z"/>'
 };
 /* Unit symbols after NATO's: the frame shows the side and where it fights (diamond or rectangle on land, round at sea, an arch in the air), the mark what it is */
 export function sym(side, kind, h = 28) {
   const red = side === "r", fill = red ? "#FF8A7E" : "#7FC9FF";
-  const dom = { fighter: "a", bomber: "a", cas: "a", capital: "s", light: "s", landing: "s", sub: "u" }[kind] || "l";
+  const dom = kind === "sub" ? "u" : { sea: "s", air: "a" }[(window.Core.KIND[kind] || {}).dom] || "l";
   const fr = (red ? { l: "M20 1 37 17 20 33 3 17z", s: "M20 1 37 17 20 33 3 17z", a: "M6 29V16L20 2l14 14v13", u: "M6 5v13l14 14 14-14V5" } : { l: "M3 6h34v22H3z", s: "M20 2.5a14.5 14.5 0 1 0 .01 0z", a: "M5 29V17a15 14 0 0 1 30 0v12", u: "M5 5v12a15 14 0 0 0 30 0V5" })[dom];
   const x = red ? "M11.5 9 28.5 25M28.5 9 11.5 25" : "M3 6 37 28M37 6 3 28";
   const t = (s, z = 14) => `<text x="20" y="22" text-anchor="middle" font-family="B612,Verdana,sans-serif" font-weight="700" font-size="${z}" fill="#0A0D0B" stroke="none">${s}</text>`;
   const g = { infantry: `<path d="${x}"/>`, militia: '<path d="M12 23 28 11"/>', special: t("SF", 13), tank: '<ellipse cx="20" cy="17" rx="9" ry="5"/>', artillery: '<circle cx="20" cy="17" r="4" fill="#0A0D0B"/>',
-    aa: red ? '<path d="M11 23a9 9 0 0 1 18 0M20 14v-5"/>' : '<path d="M7 28a13 13 0 0 1 26 0M20 15V9"/>', capital: t("C"), light: t("L"), landing: '<path d="M12 15h16l-3 6H15zM20 15v-5"/>',
-    sub: '<path d="M11 18c0-3 4-4 9-4s9 1 9 4-4 4-9 4-9-1-9-4zM19 14v-4h3v4"/>', fighter: t("F"), bomber: t("B"), cas: t("A") }[kind] || "";
+    aa: red ? '<path d="M11 23a9 9 0 0 1 18 0M20 14v-5"/>' : '<path d="M7 28a13 13 0 0 1 26 0M20 15V9"/>', gun: t("G"), mech: `<path d="${x}"/><ellipse cx="20" cy="17" rx="9" ry="5"/>`, recon: t("R"), carrier: t("CV", 12), battleship: t("BS", 12), capital: t("CR", 12), light: t("DE", 12), frigate: t("FR", 12), gunboat: t("GB", 12), landing: '<path d="M12 15h16l-3 6H15zM20 15v-5"/>',
+    sub: '<path d="M11 18c0-3 4-4 9-4s9 1 9 4-4 4-9 4-9-1-9-4zM19 14v-4h3v4"/>', fighter: t("F"), bomber: t("B"), cas: t("A"), airlift: t("T"), heli: t("H"), jammer: t("E") }[kind] || "";
   return `<svg aria-hidden="true" width="${Math.round(h * 40 / 34)}" height="${h}" viewBox="0 0 40 34"><path d="${fr}" fill="${fill}" stroke="#0A0D0B" stroke-width="2"/><g fill="none" stroke="#0A0D0B" stroke-width="2">${g}</g></svg>`;
 }
 export const flag = (s, size = 22) => s === "r"
@@ -85,8 +86,19 @@ export function focusMark(el) {
 }
 /* what an error code from the server means, in words */
 export const ERR = {
-  tokens: "Not enough tokens for that.", limit: "Only 10 units can be raised in one turn.", conscription: "Conscription raises 20 to 40 units at once.", militia: "Only militia can be trained into infantry.", unplaced: "Put the unit on the map first.", waiting: "The clock has not started yet.", name: "Give the unit a name.", kind: "Pick a type.",
-  empty: "Nothing to do yet: add something first.", immobile: "Anti-aircraft units cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.", dry: "Ships stay on the water. Pick a spot at sea or in a port.",
+  tokens: "Not enough tokens for that.", limit: "Only 10 units can be raised in one turn.", "limit-low": "With its political meter under 50%, this side can only raise 5 units in one turn.", conscription: "Conscription raises 20 to 40 units at once.",
+  "conscript-kind": "Conscription only raises militia and infantry.", "conscript-half": "At most half of a conscription can be infantry. Add militia, or take infantry out.", "conscript-once": "This side already used its one conscription this game.", cabinet: "The whole cabinet has to approve a conscription. Tick the box once they have.",
+  research: "A side can put 30 tokens into research in one turn at most.", healthy: "That unit is already at full strength.", "no-supply": "Supply cannot reach that unit while it is cut off. Open a way back first.",
+  range: "That is further than the unit can still go this turn.", water: "Troops cannot cross that much water. Load them on landing craft or a transport.", around: "Ships cannot cross the land. Move it around the coast in steps.",
+  "no-hold": "That unit cannot get on board there.", full: "There is no room left on board.", "load-far": "Only units within 30 km can get on board.", aboard: "Units on board cannot fight. Unload them first.", shore: "There is no land within 30 km to unload on. Move closer to the shore.",
+  planes: "A side cannot bring more planes than it has ground units and ships in the battle. Untick planes, or tick more units.",
+  "press-limit": "This side already gave its 3 press releases this Deliberation.", "prop-limit": "This side already used propaganda this Deliberation.", "spy-limit": "This side already used espionage twice this Deliberation.", "sab-limit": "This side already used sabotage this Deliberation.", "kill-limit": "This side already tried an assassination today.",
+  "order-text": "Write what the directive says first.", "order-by": "Say which delegate it is from.", "order-side": "A cabinet directive comes from the Pact or the UN.", "order-change": "Change the wording first, or approve it as it is.", "order-used": "This directive was already carried out.", "order-open": "Approve the directive first.", "order-cabinet": "Espionage needs a cabinet directive, from the whole faction.",
+  "spy-city": "Pick the city to spy around.", "spy-order": "Pick a directive the other side handed in this turn.", "sab-units": "Pick 1 to 3 enemy units on the map.", "sab-apart": "The units to sabotage have to be within 40 km of each other.", "sab-port": "Pick a port or supply route the other side uses.", "kill-who": "Pick one character who is not on this side. Add them on the Characters page first.", goal: "Pick what the action should do.",
+  "person-name": "Give the character a name.", "person-off": "This character’s abilities are switched off after the assassination.", "person-used": "This character already used their active ability.", "no-ability": "Write down the active ability first.",
+  "summit-who": "A summit needs at least 2 delegates.", "summit-seats": "At most 2 delegates from one faction can join a summit.", "full-list": "The list is full. Delete old entries first.", gone: "Someone deleted that meanwhile.",
+  over: "The game is over. Take the collapse back first to go on.", stable: "A government can only collapse below 15%.", militia: "Only militia can be trained into infantry.", unplaced: "Put the unit on the map first.", waiting: "The clock has not started yet.", name: "Give the unit a name.", kind: "Pick a type.",
+  empty: "Nothing to do yet: add something first.", immobile: "Anti-air cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.", dry: "Ships stay on the water. Pick a spot at sea or in a port.",
   phase: "The phase changed meanwhile. Look at the top bar and try again.", "too-soon": "The phase only just changed. Click again if you meant it.", unit: "That unit is gone.",
   nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
   busy: "Too many changes at once. Try again.", server: "The server had a problem. Try again in a moment.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", stroke: "Drag over the map to paint.", theirs: "That ground is already theirs.", pocket: "Nobody would hold that patch. Put one of that side’s land units there first, or start the stroke on ground it already holds.", "meter-moved": "The meter moved while you were looking. Check the new numbers and press again.", "line-up": "Another chair changed who fights. Look at the new estimate and press again.", applied: "Someone already applied that damage. Look at the new estimate and go again if you meant it.", "one-side": "Tick at least one unit on each side first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",

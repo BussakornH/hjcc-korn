@@ -1,49 +1,61 @@
 /* Forces page. Pattern: list / index in two views: one side by type, where units are added and kept, and both sides next to each other
    as cards, with a tray under them that shows who fights on Combat. */
 import { esc, ic, I, cls, fill, toast, sym, num, plural } from "../ui.js";
-import { stepper, strength, troops, hpBar, spot, cutNote } from "../parts.js";
+import { stepper, strength, troops, hpBar, spot, place, cutNote } from "../parts.js";
 const C = window.Core;
 const ARMS = [["land", "Army"], ["sea", "Navy"], ["air", "Air force"]];
 const total = (us, f) => us.reduce((t, u) => t + f(u), 0);
 const MODES = { buy: "With tokens", conscription: "Conscription", ability: "Character ability", setup: "Set-up" };
 const MODE_NOTE = {
   buy: "Costs tokens and counts toward the 10 units a side can raise each turn.",
-  conscription: "Free, 20 to 40 units at once, once the entire cabinet agrees. Does not count toward the 10. List each type, then raise them together.",
+  conscription: "Free, 20 to 40 militia and infantry at once, at most half of it infantry. Once per side in the whole game, only with the approval of the entire cabinet, and it costs 10% on the political meter. List each type, then raise them together.",
   ability: "Free, and does not count toward the 10. Use it when a character ability raises units.",
   setup: "Free. For the starting positions before the game, or to fix a mistake. Goes in the log."
 };
 
 /* what the add form would send, and why it cannot be sent yet */
 function form(ctx) {
-  const u = ctx.u, d = ctx.doc, side = u.side || "r", mode = u.mode || "buy", k = u.kind || "infantry";
+  const u = ctx.u, d = ctx.doc, side = u.side || "r", mode = u.mode || "buy", can = mode === "conscription" ? ["militia", "infantry"] : Object.keys(C.KIND), k = can.includes(u.kind) ? u.kind : "infantry", limit = C.limitOf(d, side);
   const typed = u.count == null ? "1" : String(u.count).trim(), count = /^\d{1,3}$/.test(typed) ? Number(typed) : 0;
-  const cost = mode === "buy" ? count * C.KIND[k].cost : 0;
+  const cost = mode === "buy" ? count * C.price(d, k) : 0;
   let problem = "";
   const draft = ((u.draft || {})[side] || []), drafted = draft.reduce((t, l) => t + l.count, 0), bad = !(count >= 1 && count <= 100);
   if (bad) problem = "Type a number from 1 to 100 in How many.";
   else if (mode === "buy" && cost > d.tok[side]) problem = "That is " + (cost - d.tok[side]) + " tokens more than this side has. Add fewer, or pick a cheaper type.";
-  else if (mode === "buy" && d.raised[side] + count > C.UNIT_LIMIT) problem = "Only 10 units can be raised a turn, and " + d.raised[side] + " are already raised. Add fewer, or use conscription or a character ability.";
+  else if (mode === "buy" && d.raised[side] + count > limit) problem = "Only " + limit + " units can be raised a turn" + (limit < C.UNIT_LIMIT ? " while the political meter is under " + C.LOW + "%" : "") + ", and " + d.raised[side] + " are already raised. Add fewer, or use conscription or a character ability.";
+  else if (mode === "conscription" && d.drafted[side]) problem = "This side already used its one conscription this game.";
   else if (mode === "conscription" && drafted + count > C.CONSCRIPT_MAX) problem = "That takes the draft past 40 units. Add fewer, or take a line out.";
   const label = mode === "conscription" ? "Add to the draft" : (count > 1 ? "Add " + count + " units" : "Add unit") + (cost && !problem ? " for " + cost + " tokens" : "");
   /* a half-typed number is not called wrong until the field has been left, or the button pressed */
-  return { side, mode, k, typed, count, cost, problem, show: !!problem && (!bad || !!u.touched), label, draft, drafted };
+  return { side, mode, can, k, typed, count, cost, problem, show: !!problem && (!bad || !!u.touched), label, draft, drafted };
 }
 /* the conscription being put together: one line per type, raised as one once it holds 20 to 40 */
-function draftBox(f) {
+function draftProblem(f, u) {
+  const inf = f.draft.reduce((t, l) => t + (l.k === "infantry" ? l.count : 0), 0);
+  if (f.drafted < C.CONSCRIPT_MIN) return C.CONSCRIPT_MIN - f.drafted + " more needed";
+  if (inf * 2 > f.drafted) return "At most half can be infantry: add " + (inf * 2 - f.drafted) + " militia";
+  return u.agreed ? "" : "Tick the cabinet’s approval first";
+}
+function draftBox(f, u) {
   if (!f.draft.length) return "";
-  const short = C.CONSCRIPT_MIN - f.drafted;
+  const stop = draftProblem(f, u);
   return `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">${f.draft.map((l, i) => `<button type="button" class="bt sm" data-act="frc.undraft" data-i="${i}" aria-label="Take out ${l.count} ${esc(C.KIND[l.k].name.toLowerCase())}${l.name ? ", " + esc(l.name) : ""}">${l.count} ${esc(C.KIND[l.k].name.toLowerCase())}${l.name ? ", " + esc(l.name) : ""} ×</button>`).join("")}
-<button type="button" class="bt ${short > 0 ? "" : "go"}" data-act="frc.conscript">Raise ${plural(f.drafted, "unit")}</button>${short > 0 ? `<span class="meta">${short} more needed</span>` : ""}</div>`;
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="agreed" data-k="agreed" data-live style="width:18px;height:18px;margin:0;accent-color:var(--ink)"${u.agreed ? " checked" : ""}>The entire cabinet approved</label>
+<button type="button" class="bt ${stop ? "" : "go"}" data-act="frc.conscript">Raise ${plural(f.drafted, "unit")}</button>${stop ? `<span class="meta">${stop}</span>` : ""}</div>`;
 }
 function addBar(ctx, f) {
   const fld = (label, html, style) => `<label class="fld" style="margin:0;${style}"><span>${label}</span>${html}</label>`;
   return `<div style="display:flex;align-items:center;gap:16px;margin-bottom:12px"><h2 style="font-size:16px">Add ${esc(C.SIDES[f.side].name)} units</h2><div class="seg" role="group" aria-label="How they are raised" style="margin-left:auto">${Object.keys(MODES).map((m) => `<button type="button" aria-pressed="${f.mode === m}" data-act="frc.mode" data-m="${m}">${MODES[m]}</button>`).join("")}</div></div><form id="addForm" autocomplete="off" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
 ${fld("Name", `<input id="uName" class="in" data-k="name" data-live maxlength="${C.NAME_MAX}" value="${esc(ctx.u.name || "")}" placeholder="e.g. 1st Guards">`, "flex:1 1 180px")}
-${fld("Type", `<select id="uKind" class="in" data-k="kind" data-live>${Object.keys(C.KIND).map((k) => `<option value="${k}"${k === f.k ? " selected" : ""}>${esc(C.KIND[k].name)}${f.mode === "buy" ? ", " + C.KIND[k].cost + " tokens" : ""}</option>`).join("")}</select>`, "width:210px")}
+${fld("Type", `<select id="uKind" class="in" data-k="kind" data-live>${ARMS.map(([dom, title]) => [title, f.can.filter((k) => C.KIND[k].dom === dom)]).filter((g) => g[1].length).map(([title, ks]) => `<optgroup label="${title}">${ks.map((k) => `<option value="${k}"${k === f.k ? " selected" : ""}>${esc(C.KIND[k].name)}${f.mode === "buy" ? ", " + C.price(ctx.doc, k) + " tokens" : ""}</option>`).join("")}</optgroup>`).join("")}</select>`, "width:270px")}
 ${fld("How many", `<input id="uCount" class="in num" data-k="count" data-live inputmode="numeric" maxlength="3" value="${esc(ctx.u.count == null ? "1" : ctx.u.count)}">`, "width:90px")}
-<button type="submit" class="bt ${f.problem ? "" : "go"}" style="min-height:40px" data-act="frc.commit">${esc(f.label)}</button></form>${f.mode === "conscription" ? draftBox(f) : ""}
-${f.show ? `<p role="alert" class="red" style="margin-top:8px">${esc(f.problem)}</p>` : `<p class="meta" style="margin-top:8px">${esc(MODE_NOTE[f.mode])} One unit of ${esc(C.KIND[f.k].name.toLowerCase())} is ${num(C.KIND[f.k].per)} ${C.KIND[f.k].what}. ${esc(C.KIND[f.k].note || "")} Leave the name blank and it is numbered for you.</p>`}`;
+<button type="submit" class="bt ${f.problem ? "" : "go"}" style="min-height:40px" data-act="frc.commit">${esc(f.label)}</button></form>${f.mode === "conscription" ? draftBox(f, ctx.u) : ""}
+${f.show ? `<p role="alert" class="red" style="margin-top:8px">${esc(f.problem)}</p>` : `<p class="meta" style="margin-top:8px">${esc(MODE_NOTE[f.mode])} One unit of ${esc(C.KIND[f.k].name.toLowerCase())} is ${num(C.KIND[f.k].per)} ${C.KIND[f.k].what}, and ${moves(f.k)}. ${esc(C.KIND[f.k].note || "")} Leave the name blank and it is numbered for you.</p>`}`;
 }
+const moves = (k) => (C.range(k) ? "moves " + num(C.range(k)) + " km a turn" : "cannot move");
+/* what a type's attack is worth against each class of target */
+const TIMES = { 0: "0", 0.5: "½", 1: "1", 1.5: "1½", 2: "2" };
+const versus = (k) => (C.POWER[k][0] ? `Attack is multiplied by ${C.CLS.map((c) => `<b class="num" style="color:var(--ink)">${TIMES[C.multOf(k, c)]}</b> against ${C.CLS_NAME[c]}`).join(", ")}.` : "It has no attack of its own.");
 /* one square per unit, filled as far as its strength goes; destroyed ones are crossed out */
 const squares = (d, us, dead) => `<span class="sqs">${us.map((x) => `<i style="--p:${Math.round(C.percent(d, x))}%" title="${esc(x.name)}, strength ${strength(d, x)}"></i>`).join("")}${dead.map((x) => `<i class="x" title="${esc(x.name)}, destroyed"></i>`).join("")}</span>`;
 const sums = (d, us) => ({ hp: total(us, (x) => C.hpOf(d, x)), full: total(us, (x) => C.power(d, x.k).hp), atk: total(us, (x) => C.attackOf(d, x)), off: us.filter((x) => x.lon == null).length });
@@ -51,15 +63,15 @@ const share = (a, b) => (b ? Math.round(a / b * 100) : 0);
 /* one unit in the opened type, and the line under it with everything else that can be done to it */
 function unitLine(ctx, x) {
   const d = ctx.doc, u = ctx.u, open = u.ed === x.id, full = C.power(d, x.k).hp, act = C.attackOf(d, x);
-  return `<div class="ur c${x.s}"><strong class="wrap">${esc(x.name)}</strong><span class="meta wrap ${x.lon == null ? "amb" : ""}">${esc(spot(x))}${cutNote(x)}</span><div style="display:flex;align-items:center;gap:8px">${stepper(C.hpOf(d, x), "frc.less", "frc.more", `data-id="${esc(x.id)}"`, x.name + " strength")}<span class="meta num">of ${full}</span></div><span class="num" title="Attack">${act ? "Attack " + act : "Too weak"}</span><div style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="bt sm" data-act="frc.show" data-id="${esc(x.id)}" aria-label="${x.lon == null ? "Place" : "Show"} ${esc(x.name)} on the map">${x.lon == null ? "Place" : "Show"}</button><button type="button" class="bt sm" data-act="frc.ed" data-id="${esc(x.id)}" aria-expanded="${open}" aria-label="${open ? "Done changing" : "Change"} ${esc(x.name)}">${open ? "Done" : "Change"}</button></div></div>${open ? `<div class="ure"><label class="fld" style="margin:0;flex:1 1 200px"><span>Name</span><input id="rn" class="in" style="min-height:36px" data-k="rn" form="renForm" maxlength="${C.NAME_MAX}" value="${esc(u.rn == null ? x.name : u.rn)}"></label><button type="submit" form="renForm" class="bt sm" style="min-height:36px" data-act="frc.rensave" data-id="${esc(x.id)}">Save name</button>${x.k === "militia" ? `<button type="button" class="bt sm" style="min-height:36px" data-act="frc.train" data-id="${esc(x.id)}">Train into infantry, ${C.TRAIN_COST} tokens</button>` : ""}<button type="button" class="bt sm" style="min-height:36px" data-act="frc.kill" data-id="${esc(x.id)}">Mark destroyed</button><button type="button" class="bt sm warnb" style="min-height:36px" data-act="frc.remove" data-id="${esc(x.id)}">Remove</button></div>` : ""}`;
+  return `<div class="ur c${x.s}"><strong class="wrap">${esc(x.name)}</strong><span class="meta wrap ${x.lon == null ? "amb" : ""}">${esc(place(d, x))}${cutNote(x)}</span><div style="display:flex;align-items:center;gap:8px">${stepper(C.hpOf(d, x), "frc.less", "frc.more", `data-id="${esc(x.id)}"`, x.name + " strength")}<span class="meta num">of ${full}</span></div><span class="num" title="Attack">${act ? "Attack " + act : "Too weak"}</span><div style="display:flex;gap:6px;justify-content:flex-end"><button type="button" class="bt sm" data-act="frc.show" data-id="${esc(x.id)}" aria-label="${x.lon == null ? "Place" : "Show"} ${esc(x.name)} on the map">${x.lon == null ? "Place" : "Show"}</button><button type="button" class="bt sm" data-act="frc.ed" data-id="${esc(x.id)}" aria-expanded="${open}" aria-label="${open ? "Done changing" : "Change"} ${esc(x.name)}">${open ? "Done" : "Change"}</button></div></div>${open ? `<div class="ure"><label class="fld" style="margin:0;flex:1 1 200px"><span>Name</span><input id="rn" class="in" style="min-height:36px" data-k="rn" form="renForm" maxlength="${C.NAME_MAX}" value="${esc(u.rn == null ? x.name : u.rn)}"></label><button type="submit" form="renForm" class="bt sm" style="min-height:36px" data-act="frc.rensave" data-id="${esc(x.id)}">Save name</button>${C.mend(d, x) ? `<button type="button" class="bt sm" style="min-height:36px" data-act="frc.supply" data-id="${esc(x.id)}">Resupply to full, ${plural(C.mend(d, x), "token")}</button>` : ""}${x.k === "militia" ? `<button type="button" class="bt sm" style="min-height:36px" data-act="frc.train" data-id="${esc(x.id)}">Train into infantry, ${C.TRAIN_COST} tokens</button>` : ""}<button type="button" class="bt sm" style="min-height:36px" data-act="frc.kill" data-id="${esc(x.id)}">Mark destroyed</button><button type="button" class="bt sm warnb" style="min-height:36px" data-act="frc.remove" data-id="${esc(x.id)}">Remove</button></div>` : ""}`;
 }
 /* one type: how many are left, how strong, where, and a way to add more. Opens to its units and the numbers of the type */
 function kindRow(ctx, f, k, us, dead, q) {
   const d = ctx.doc, u = ctx.u, open = !!q || !!(u.open || {})[f.side + k], S = sums(d, us), P = C.power(d, k), p = share(S.hp, S.full), key = u.num === k;
   return `<div class="kind"><button type="button" data-act="frc.open" data-w="${k}" aria-expanded="${open}"><span class="chev">${ic(I.next, 14)}</span>${sym(f.side, k, 26)}<strong>${esc(C.KIND[k].name)}</strong><span><b class="num" style="font-size:18px">${us.length}</b> <span class="meta">of ${us.length + dead.length} left</span></span><span class="c${f.side}">${squares(d, us, dead)}</span><span style="display:grid;grid-template-columns:1fr 40px;gap:8px;align-items:center">${hpBar(f.side, p)}<span class="num">${us.length ? p + "%" : ""}</span></span><span class="num">${num(S.hp)} of ${num(S.full)}<span class="meta" style="display:block">Attack ${num(S.atk)}</span></span><span class="meta">${us.length - S.off} on the map${S.off ? `<strong class="amb" style="display:block;font-weight:400">${S.off} to place</strong>` : ""}</span></button><button type="button" class="bt sm" data-act="frc.addk" data-w="${k}" aria-label="Add ${esc(C.KIND[k].name.toLowerCase())}">${ic(I.plus, 14)}Add</button></div>
 ${open ? `<div class="each">${us.map((x) => unitLine(ctx, x)).join("")}<form autocomplete="off" class="ure" style="border-bottom:0">${key
-    ? `<label class="fld" style="margin:0;width:110px"><span>Attack</span><input id="pAtk" class="in num" style="min-height:36px" data-k="pa" inputmode="numeric" maxlength="3" value="${esc(u.pa == null ? P.atk : u.pa)}"></label><label class="fld" style="margin:0;width:110px"><span>Strength</span><input id="pHp" class="in num" style="min-height:36px" data-k="ph" inputmode="numeric" maxlength="3" value="${esc(u.ph == null ? P.hp : u.ph)}"></label><button type="submit" class="bt sm" style="min-height:36px" data-act="frc.numsave" data-w="${k}">Save for both sides</button><button type="button" class="bt sm" style="min-height:36px" data-act="frc.num" data-w="">Cancel</button><p class="hint" style="flex-basis:100%">Units already out keep their share of the new strength.</p>`
-    : `<span class="meta" style="align-self:center">One full unit: ${num(C.KIND[k].per)} ${C.KIND[k].what}, attack ${P.atk}, strength ${P.hp}, ${C.KIND[k].cost} tokens.</span><button type="button" class="bt sm" data-act="frc.num" data-w="${k}">Change these numbers</button>`}</form></div>` : ""}`;
+    ? `<label class="fld" style="margin:0;width:110px"><span>Attack</span><input id="pAtk" class="in num" style="min-height:36px" data-k="pa" inputmode="numeric" maxlength="3" value="${esc(u.pa == null ? P.atk : u.pa)}"></label><label class="fld" style="margin:0;width:110px"><span>Strength</span><input id="pHp" class="in num" style="min-height:36px" data-k="ph" inputmode="numeric" maxlength="3" value="${esc(u.ph == null ? P.hp : u.ph)}"></label><label class="fld" style="margin:0;width:110px"><span>Tokens</span><input id="pCost" class="in num" style="min-height:36px" data-k="pc" inputmode="numeric" maxlength="3" value="${esc(u.pc == null ? C.price(d, k) : u.pc)}"></label><button type="submit" class="bt sm" style="min-height:36px" data-act="frc.numsave" data-w="${k}">Save for both sides</button><button type="button" class="bt sm" style="min-height:36px" data-act="frc.num" data-w="">Cancel</button><p class="hint" style="flex-basis:100%">Units already out keep their share of the new strength.</p>`
+    : `<span class="meta" style="align-self:center">One full unit: ${num(C.KIND[k].per)} ${C.KIND[k].what}, attack ${P.atk}, strength ${P.hp}, ${C.price(d, k)} tokens, ${moves(k)}.</span><button type="button" class="bt sm" data-act="frc.num" data-w="${k}">Change these numbers</button><p class="hint" style="flex-basis:100%">${versus(k)}</p>`}</form></div>` : ""}`;
 }
 function list(ctx, f) {
   const d = ctx.doc, all = d.units.filter((x) => x.s === f.side), dead = d.lost.filter((x) => x.s === f.side), q = (ctx.u.q || "").trim().toLowerCase();
@@ -93,7 +105,7 @@ function putIn(ctx, id, zone) {
 }
 function card(ctx, x, t) {
   const d = ctx.doc, isIn = t.ids.includes(x.id), atk = C.attackOf(d, x);
-  return `<article class="card c${x.s}${isIn ? " in" : ""}" draggable="${x.lon != null}" data-uid="${esc(x.id)}"><div style="display:flex;align-items:center;gap:10px">${sym(x.s, x.k, 26)}<span style="min-width:0;flex:1"><strong class="wrap" style="display:block">${esc(x.name)}</strong><span class="meta">${esc(C.KIND[x.k].name)}</span></span></div>${hpBar(x.s, C.percent(d, x))}<div class="num" style="display:flex;justify-content:space-between;gap:8px"><span><span class="meta">Strength</span> <b>${C.hpOf(d, x)}</b><span class="meta"> of ${C.power(d, x.k).hp}</span></span><span><span class="meta">Attack</span> <b>${atk}</b></span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px"><span class="meta wrap ${x.lon == null ? "amb" : ""}">${esc(spot(x))}${cutNote(x)}</span>${x.lon == null ? `<button type="button" class="bt sm" data-act="frc.show" data-id="${esc(x.id)}">Place</button>` : `<button type="button" class="bt sm pickb" aria-pressed="${isIn}" data-rep data-act="frc.pick" data-id="${esc(x.id)}" aria-label="${isIn ? "Take " + esc(x.name) + " out" : (t.ids.length && x.s !== t.att ? "Defend" : "Attack") + " with " + esc(x.name)}">${isIn ? "Take out" : t.ids.length && x.s !== t.att ? "Defend" : "Attack"}</button>`}</div></article>`;
+  return `<article class="card c${x.s}${isIn ? " in" : ""}" draggable="${x.lon != null}" data-uid="${esc(x.id)}"><div style="display:flex;align-items:center;gap:10px">${sym(x.s, x.k, 26)}<span style="min-width:0;flex:1"><strong class="wrap" style="display:block">${esc(x.name)}</strong><span class="meta">${esc(C.KIND[x.k].name)}</span></span></div>${hpBar(x.s, C.percent(d, x))}<div class="num" style="display:flex;justify-content:space-between;gap:8px"><span><span class="meta">Strength</span> <b>${C.hpOf(d, x)}</b><span class="meta"> of ${C.power(d, x.k).hp}</span></span><span><span class="meta">Attack</span> <b>${atk}</b></span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px"><span class="meta wrap ${x.lon == null ? "amb" : ""}">${esc(place(d, x))}${cutNote(x)}</span>${x.lon == null ? `<button type="button" class="bt sm" data-act="frc.show" data-id="${esc(x.id)}">Place</button>` : `<button type="button" class="bt sm pickb" aria-pressed="${isIn}" data-rep data-act="frc.pick" data-id="${esc(x.id)}" aria-label="${isIn ? "Take " + esc(x.name) + " out" : (t.ids.length && x.s !== t.att ? "Defend" : "Attack") + " with " + esc(x.name)}">${isIn ? "Take out" : t.ids.length && x.s !== t.att ? "Defend" : "Attack"}</button>`}</div></article>`;
 }
 function halves(ctx) {
   const d = ctx.doc, t = tray(ctx), q = (ctx.u.q || "").trim().toLowerCase(), arm = ctx.u.arm || "", kinds = Object.keys(C.KIND);
@@ -109,16 +121,16 @@ function trayBox(ctx, t) {
   return `<section class="tray" aria-label="Who fights">${zone("att", t.att)}${zone("def", C.other(t.att))}<div style="display:grid;gap:8px;align-content:start">${f ? `<div><strong class="big num">${f.main.done}</strong> <span>estimated damage</span><div class="meta">${kills ? plural(kills, "defender") + " destroyed" : "No defender destroyed"}, ${f.back.done} struck back</div></div>` : `<p class="hint" style="min-height:44px">Put at least one unit on each half to see the estimate.</p>`}<div style="display:flex;gap:8px"><a class="bt gr ${f ? "go" : ""}" href="#combat">Go to Combat</a><button type="button" class="bt" data-act="frc.swap">Swap</button></div></div></section>`;
 }
 function panel(ctx, f) {
-  const u = ctx.u, d = ctx.doc, s = f.side, spent = d.spent[s], tok = d.tok[s], rd = u.rd || 0;
+  const u = ctx.u, d = ctx.doc, s = f.side, spent = d.spent[s], tok = d.tok[s], room = C.RESEARCH_MAX - d.labs[s], rd = Math.min(u.rd || 0, room), low = d.meter[s] < C.LOW;
   return `<div class="hd"><h2>This side</h2><span class="${cls(s)}" style="font-weight:700">${esc(C.SIDES[s].name)}</span></div><div class="sc">
 <div class="pad"><div style="display:flex;justify-content:space-between;align-items:baseline"><span>Tokens left</span><strong class="num" style="font-size:32px;line-height:1.1">${tok}</strong></div>
 <div class="bar" role="img" aria-label="${spent} tokens spent, ${tok} left" style="height:16px;margin:10px 0 6px"><i style="width:${Math.min(100, spent / (spent + tok || 1) * 100)}%;background:var(--ed)"></i></div>
 <div class="meta num" style="display:flex;justify-content:space-between"><span>${spent} spent</span><span>${d.inc[s]} a turn</span></div>
-<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:20px"><span>Units raised this turn</span><strong class="num" style="font-size:20px">${d.raised[s]} of 10</strong></div></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:20px"><span>Units raised this turn</span><strong class="num" style="font-size:20px">${d.raised[s]} of ${C.limitOf(d, s)}</strong></div>${low ? `<p class="meta amb" style="margin-top:4px">Political meter under ${C.LOW}%: ${C.LOW_LIMIT} units a turn instead of ${C.UNIT_LIMIT}.</p>` : ""}${d.fine[s] ? `<p class="meta amb" style="margin-top:4px">Sabotage: ${d.fine[s]} fewer tokens at the next Deliberation.</p>` : ""}</div>
 <h3 class="sub" style="border-top:1px solid var(--ln)">Research</h3>
 <div class="pad"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>Tokens to spend</span>${stepper(rd, "frc.rdless", "frc.rdmore", "", "Tokens on research, in threes")}</div>
-<p class="meta" style="margin:6px 0 10px">${rd ? "Adds " + plural(Math.floor(rd / 3), "token") + " to every later Deliberation." : "Every 3 tokens spent adds 1 token to every later Deliberation."}</p>
-<button type="button" class="bt" style="width:100%" data-act="frc.research">${rd ? "Spend " + rd + " on research" : "Set an amount first"}</button></div></div>
+<p class="meta" style="margin:6px 0 10px">${rd ? "Adds " + plural(Math.floor(rd / 3), "token") + " to every later Deliberation." : "Every 3 tokens spent adds 1 token to every later Deliberation."} ${room ? `${room} of ${C.RESEARCH_MAX} left this turn.` : `All ${C.RESEARCH_MAX} for this turn are spent.`}</p>
+<button type="button" class="bt" style="width:100%" data-act="frc.research">${rd ? "Spend " + rd + " on research" : room ? "Set an amount first" : "Research again next turn"}</button></div></div>
 ${u.done && d.undo[0] && d.undo[0].k === u.doneK ? `<div class="ft" role="status" style="justify-content:space-between;align-items:center;gap:8px"><span class="ok wrap">${esc(u.done)}</span><button type="button" class="bt sm" style="flex:none" data-act="frc.undo">Undo</button></div>` : ""}`;
 }
 /* after a change: say what happened, with an Undo that means exactly that change */
@@ -181,10 +193,10 @@ ${both ? "" : `<div class="seg" role="group" aria-label="Side">${["r", "b"].map(
     "frc.undraft": (b, ctx) => { ctx.u.draft[ctx.u.side || "r"].splice(+b.dataset.i, 1); ctx.redraw(); },
     "frc.conscript": async (b, ctx) => {
       const f = form(ctx), items = f.draft.slice();
-      if (f.drafted < C.CONSCRIPT_MIN) { toast("Add " + (C.CONSCRIPT_MIN - f.drafted) + " more units to the draft first.", true); return; }
+      const stop = draftProblem(f, ctx.u); if (stop) { toast(stop + ".", true); return; }
       ctx.u.draft[f.side] = []; ctx.u.done = ""; ctx.redraw();
-      const r = await ctx.act({ op: "raise", s: f.side, mode: "conscription", items });
-      if (r.ok) done(ctx); else { ctx.u.draft[f.side] = items; ctx.redraw(); }
+      const r = await ctx.act({ op: "raise", s: f.side, mode: "conscription", items, agreed: true });
+      if (r.ok) { ctx.u.agreed = false; done(ctx); } else { ctx.u.draft[f.side] = items; ctx.redraw(); }
     },
     "frc.view": (b, ctx) => { ctx.u.view = b.dataset.w; ctx.redraw(); },
     "frc.arm": (b, ctx) => { ctx.u.arm = b.dataset.w; ctx.redraw(); },
@@ -194,11 +206,11 @@ ${both ? "" : `<div class="seg" role="group" aria-label="Side">${["r", "b"].map(
     "frc.less": (b, ctx) => ctx.act({ op: "unit.hp", id: b.dataset.id, d: -10 }),
     "frc.more": (b, ctx) => ctx.act({ op: "unit.hp", id: b.dataset.id, d: 10 }),
     "frc.ed": (b, ctx) => { if (ctx.u.ed === b.dataset.id) return closeEdit(ctx, b.dataset.id); Object.assign(ctx.u, { ed: b.dataset.id, rn: null }); ctx.redraw(); const f = document.getElementById("rn"); if (f) { f.focus(); f.select(); f.closest(".ure").scrollIntoView({ block: "nearest" }); } },
-    "frc.num": (b, ctx) => { Object.assign(ctx.u, { num: b.dataset.w || null, pa: null, ph: null }); ctx.redraw(); if (b.dataset.w) focusOn("pAtk"); },
+    "frc.num": (b, ctx) => { Object.assign(ctx.u, { num: b.dataset.w || null, pa: null, ph: null, pc: null }); ctx.redraw(); if (b.dataset.w) focusOn("pAtk"); },
     "frc.numsave": async (b, ctx) => {
-      const k = b.dataset.w, P = C.power(ctx.doc, k), whole = (v, was) => (v == null ? was : /^\d{1,3}$/.test(String(v).trim()) ? Number(v) : NaN), atk = whole(ctx.u.pa, P.atk), hp = whole(ctx.u.ph, P.hp);
-      if (!(atk >= 0) || !(hp >= 1)) { toast("Attack goes from 0 to 999 and strength from 1 to 999.", true); return; }
-      const r = await ctx.act({ op: "power.set", k, atk, hp }); if (r.ok) { Object.assign(ctx.u, { num: null, pa: null, ph: null }); ctx.redraw(); }
+      const k = b.dataset.w, P = C.power(ctx.doc, k), whole = (v, was) => (v == null ? was : /^\d{1,3}$/.test(String(v).trim()) ? Number(v) : NaN), atk = whole(ctx.u.pa, P.atk), hp = whole(ctx.u.ph, P.hp), cost = whole(ctx.u.pc, C.price(ctx.doc, k));
+      if (!(atk >= 0) || !(hp >= 1) || !(cost >= 0)) { toast("Attack and tokens go from 0 to 999, and strength from 1 to 999.", true); return; }
+      const r = await ctx.act({ op: "power.set", k, atk, hp, cost }); if (r.ok) { Object.assign(ctx.u, { num: null, pa: null, ph: null, pc: null }); ctx.redraw(); }
     },
     "frc.kill": async (b, ctx) => {
       const x = ctx.doc.units.find((v) => v.id === b.dataset.id); if (!x || !confirm("Mark " + x.name + " as destroyed? It leaves the map and goes on the Destroyed list.")) return;
@@ -225,10 +237,11 @@ ${both ? "" : `<div class="seg" role="group" aria-label="Side">${["r", "b"].map(
       const r = await ctx.act({ op: "unit.remove", id: x.id }); if (r.ok) done(ctx);
     },
     "frc.train": async (b, ctx) => { const r = await ctx.act({ op: "unit.train", id: b.dataset.id }); if (r.ok) done(ctx); },
+    "frc.supply": async (b, ctx) => { const r = await ctx.act({ op: "unit.supply", id: b.dataset.id }); if (r.ok) done(ctx); },
     "frc.rdless": (b, ctx) => { ctx.u.rd = Math.max(0, (ctx.u.rd || 0) - 3); ctx.redraw(); },
-    "frc.rdmore": (b, ctx) => { ctx.u.rd = Math.min(600, (ctx.u.rd || 0) + 3); ctx.redraw(); },
+    "frc.rdmore": (b, ctx) => { ctx.u.rd = Math.min(C.RESEARCH_MAX - ctx.doc.labs[ctx.u.side || "r"], (ctx.u.rd || 0) + 3); ctx.redraw(); },
     "frc.research": async (b, ctx) => {
-      const n = ctx.u.rd || 0;
+      const n = Math.min(ctx.u.rd || 0, C.RESEARCH_MAX - ctx.doc.labs[ctx.u.side || "r"]);
       if (!n) { toast("Set how many tokens to spend first.", true); return; }
       ctx.u.rd = 0;
       const r = await ctx.act({ op: "research", s: ctx.u.side || "r", n }); if (r.ok) done(ctx); else { ctx.u.rd = n; ctx.redraw(); }
