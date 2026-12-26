@@ -4,7 +4,7 @@ import { esc, ic, I, sym, cls, fill, toast, plural, num, errText } from "../ui.j
 import { createMap, keyOf } from "../map.js";
 import { shapes, landAt, landText } from "../ground.js";
 import { PROVINCES } from "../geo.js";
-import { strength, troops, spot, place, cutNote, hpBar, toPlace, cargoNote } from "../parts.js";
+import { strength, troops, spot, place, cutNote, hpBar, toPlace, cargoNote, sizeNote } from "../parts.js";
 const C = window.Core;
 let map = null, now = null;
 
@@ -78,12 +78,12 @@ const still = (d, x) => C.reach(d, x), moveText = (d, x) => (!C.range(x.k) ? "Ca
 /* how far one full turn takes it over each kind of ground, for the panel of one unit */
 const perTurn = (k) => { const K = C.KIND[k], P = C.PACE[C.paceOf(k)], r = C.range(k), far = (c) => num(Math.round(r / P[c] / 5) * 5); return !r ? "" : K.dom === "air" ? "" : K.dom === "sea" ? "Water only, around the coast" : `Plains ${far("p")} km, hills ${far("h")} km, mountains ${far("m")} km, high peaks ${P.x ? far("x") + " km" : "closed"}. A big river costs ${C.RIVER_KM} km.`; };
 /* who can get on: the same side, the right kind, close enough, and carrying nobody */
-const boarders = (d, c) => { const h = C.KIND[c.k].hold; return d.units.filter((v) => v.s === c.s && v.id !== c.id && v.lon != null && !v.on && C.KIND[v.k].dom === h.dom && C.KIND[v.k].mob && !(h.no || []).includes(v.k) && !C.cargo(d, v.id).length && C.km([v.lon, v.lat], [c.lon, c.lat]) <= C.LOAD_KM); };
+const boarders = (d, c) => d.units.filter((v) => v.s === c.s && v.id !== c.id && v.lon != null && !v.on && C.sizeIn(c.k, v.k) && !C.cargo(d, v.id).length && C.km([v.lon, v.lat], [c.lon, c.lat]) <= C.LOAD_KM);
 function holdBox(ctx, x) {
   const d = ctx.doc, h = C.KIND[x.k].hold; if (!h) return "";
-  const on = C.cargo(d, x.id), by = boarders(d, x), what = h.dom === "land" ? "land unit" : "plane", room = h.n - on.length;
-  return `<div class="sub" style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:14px">On board, ${on.length} of ${h.n}</h2>${on.length ? `<button type="button" class="lnk" data-act="map.unload" data-id="${esc(x.id)}">Unload all</button>` : ""}</div>${on.map((v) => line(d, v)).join("")}
-${room && by.length ? by.map((v) => `<button type="button" class="row low" data-act="map.load" data-id="${esc(x.id)}" data-u="${esc(v.id)}">${sym(v.s, v.k, 20)}<span class="t cutt">Load ${esc(v.name)}</span><span class="meta num">${Math.round(C.km([v.lon, v.lat], [x.lon, x.lat]))} km</span></button>`).join("") : `<p class="pad hint" style="border-bottom:1px solid var(--ln)">${room ? `Bring a ${what} within ${C.LOAD_KM} km to load it.` : "Full. Unload to make room."}</p>`}`;
+  const on = C.cargo(d, x.id), beside = boarders(d, x), used = C.spaceUsed(d, x), room = h.n - used, by = beside.filter((v) => C.sizeIn(x.k, v.k) <= room), what = h.dom === "land" ? "land unit" : "plane";
+  return `<div class="sub" style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:14px">On board, ${used} of ${h.n} spaces</h2>${on.length ? `<button type="button" class="lnk" data-act="map.unload" data-id="${esc(x.id)}">Unload all</button>` : ""}</div>${on.map((v) => line(d, v)).join("")}
+${by.length ? by.map((v) => `<button type="button" class="row low" data-act="map.load" data-id="${esc(x.id)}" data-u="${esc(v.id)}">${sym(v.s, v.k, 20)}<span class="t cutt">Load ${esc(v.name)}</span><span class="meta num">${[sizeNote(x.k, v.k), Math.round(C.km([v.lon, v.lat], [x.lon, x.lat])) + " km"].filter(Boolean).join(", ")}</span></button>`).join("") : `<p class="pad hint" style="border-bottom:1px solid var(--ln)">${room <= 0 ? "Full. Unload to make room." : beside.length ? `${plural(room, "space")} free, too few for the ${what}s close by. Unload to make room.` : `${plural(room, "space")} free. Bring a ${what} within ${C.LOAD_KM} km to load it.`}</p>`}`;
 }
 /* tracing supply takes a few milliseconds, so it is done once for each version of the game */
 let traced = { doc: null };
