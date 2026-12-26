@@ -543,13 +543,11 @@
       if (u.k === "jammer") return null; if (!armed(u.k) && !KIND[u.k].flak) return { t: "none" }; if (!share(d, u)) return { t: "weak" }; if (!can.length) return { t: armed(u.k) ? "match" : "none" };
       const q = can.reduce((b, x) => (gap(u, x) < gap(u, b) ? x : b)); return can.some((x) => gap(u, x) <= reachOf(d, u, x)) ? null : { t: "far", gap: Math.ceil(gap(u, q)), far: reachOf(d, u, q) };
     };
-    /* out: ticked, but it can neither hit anybody from there nor be hit; it does not count for the limit on planes either */
-    const out = (u) => !fired.has(u.id) && !(u.s === c.att ? D : A).some((q) => facing(d, u, q)), inIt = (us) => us.filter((u) => !out(u));
+    /* out: ticked, but it can neither hit anybody from there nor be hit */
+    const out = (u) => !fired.has(u.id) && !(u.s === c.att ? D : A).some((q) => facing(d, u, q));
     const line = (u) => ({ id: u.id, out: out(u), s: u.s, k: u.k, name: u.name, atk: atk.get(u.id), flak: flak.get(u.id), was: was.get(u.id), now: hp.get(u.id), full: power(d, u.k).hp, why: why(u), with: went.get(u.id) || null });
-    return { main, back, sunk, A: A.map(line), D: D.map(line), extra: { [c.att]: spare(inIt(A)), [other(c.att)]: spare(inIt(D)) } };
+    return { main, back, sunk, A: A.map(line), D: D.map(line) };
   }
-  /* A side cannot bring more planes than it has ground units and ships in the battle: how many are too many */
-  const spare = (us) => { const p = us.filter((u) => KIND[u.k].dom === "air").length; return Math.max(0, p - (us.length - p)); };
   /* destroyed units leave the map but stay on the list, so they can be counted and brought back. What a transport has on board is lost with it. Returns those */
   function bury(d, us) {
     const down = us.flatMap((u) => cargo(d, u.id)).filter((u) => !us.includes(u)); us = us.concat(down);
@@ -848,7 +846,7 @@
        n: which estimate the chair saw, so two clicks do not apply it twice */
     "combat.hit"(d, a, ctx) {
       const c = d.combat; if (a.n != null && a.n !== c.n + 1) throw err("applied");
-      const f = fight(d); if (!f) throw err("one-side"); if (f.extra.r || f.extra.b) throw err("planes"); if (f.A.concat(f.D).every((l) => l.out)) throw err("apart");
+      const f = fight(d); if (!f) throw err("one-side"); if (f.A.concat(f.D).every((l) => l.out)) throw err("apart");
       /* the line-up the chair was looking at: when another chair ticked or healed somebody meanwhile, nothing is applied unseen */
       if (a.seen !== undefined && a.seen !== lineOf(d)) throw err("line-up");
       const names = (us) => us.slice(0, 4).map((u) => u.name).join(", ") + (us.length > 4 ? " and " + (us.length - 4) + " more" : "");

@@ -609,9 +609,10 @@ test("artillery and anti-air stay behind troops and tanks, except from planes an
   assert.equal(C.fight(arena([["r", "artillery"], ["b", "artillery"], ["b", "infantry"]])).D[0].now, 0, "guns reach guns");
   assert.equal(left(C.fight(arena([["r", "bomber"], ["r", "militia"], ["b", "gun"], ["b", "infantry"]]))).gun, 0, "and so do planes"); assert.equal(left(C.fight(arena([["r", "tank"], ["b", "aa"]]))).aa, 0, "alone they are open");
 });
-test("a side cannot bring more planes than it has ground units and ships", () => {
-  let d = arena([["r", "fighter"], ["r", "bomber"], ["r", "infantry"], ["b", "infantry"]]); assert.deepEqual(C.fight(d).extra, { r: 1, b: 0 }); bad(d, { op: "combat.hit" }, "planes");
-  d = run(d, { op: "combat.set", drop: d.units[0].id }); assert.deepEqual(C.fight(d).extra, { r: 0, b: 0 }); run(d, { op: "combat.hit" });
+test("planes need nobody next to them: a bomber alone strikes three militia, and they cannot hit it back", () => {
+  const d = arena([["r", "bomber"], ["b", "militia"], ["b", "militia"], ["b", "militia"]]), f = C.fight(d); assert.ok(f.main.done > 0); assert.equal(f.back.done, 0);
+  const n = run(d, { op: "combat.hit" }); assert.equal(n.combat.n, 1); assert.equal(C.hpOf(n, n.units[0]), C.POWER.bomber[1]); assert.ok(n.units.slice(1).some((u) => u.hp != null) || n.lost.length);
+  run(arena([["b", "fighter"], ["b", "bomber"], ["b", "cas"], ["r", "infantry"]], "b"), { op: "combat.hit" });
 });
 test("capital ships have 2 anti-air built in and light ships 1, and electronic warfare halves it", () => {
   const f = C.fight(arena([["r", "bomber"], ["r", "militia"], ["b", "capital"]])), g = C.fight(arena([["r", "bomber"], ["r", "militia"], ["b", "light"]])), shot = (x) => x.back.hits.filter((h) => h.built).map((h) => [h.atk, h.mult]);
@@ -821,9 +822,9 @@ test("range: every type has one, and a unit only hits what is inside it", () => 
   f = C.fight(apart([["r", "artillery", 0], ["b", "infantry", 35]])); assert.ok(f.main.done > 0, "the guns reach it"); assert.deepEqual([f.back.done, f.back.far, f.D[0].out], [0, [f.D[0].id], false], "and it cannot shoot back");
   const d = apart([["r", "infantry", 0], ["b", "infantry", 25]]); f = C.fight(d); assert.deepEqual([f.main.done, f.back.done, f.A[0].out, f.D[0].out], [0, 0, true, true]); bad(d, { op: "combat.hit" }, "apart");
 });
-test("range: a unit too far away takes no part, and does not raise the limit on planes", () => {
+test("range: a unit too far away takes no part", () => {
   const f = C.fight(apart([["r", "infantry", 0], ["r", "bomber", 0], ["r", "bomber", 1], ["r", "militia", -150], ["b", "infantry", 10]]));
-  assert.deepEqual(f.A.map((l) => l.out), [false, false, false, true]); assert.equal(f.extra.r, 1); assert.deepEqual(f.main.far, [f.A[3].id]);
+  assert.deepEqual(f.A.map((l) => l.out), [false, false, false, true]); assert.deepEqual(f.main.far, [f.A[3].id]);
 });
 test("range: a plane that attacks can be hit back by whatever covers its target", () => {
   let f = C.fight(apart([["r", "bomber", 0], ["r", "militia", 60], ["b", "infantry", 80], ["b", "aa", 95]]));
