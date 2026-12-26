@@ -1,7 +1,7 @@
 /* The delegate's page. Pattern: form. Their character on the left, what they can send and their side's booklet in the middle, what became of it on the right.
    The server sends only what this delegate may see, and works out who they are from their account (applyFor and delegateOf in core.js). */
 import { call, meForSure, signOut, home } from "./api.js";
-import { esc, ic, I, flag, clock, hhmm, theme, themeLabel, toast, hush, fill, errText, cls, plural } from "./ui.js";
+import { esc, ic, I, flag, emblem, crest, clock, hhmm, theme, themeLabel, toast, hush, fill, errText, cls, plural } from "./ui.js";
 import { stepper, hpBar, oneFull } from "./parts.js";
 const C = window.Core, $ = (id) => document.getElementById(id), root = $("app"), flip = theme(root);
 const SIDE = { r: "Communist Pact", b: "UN Joint Task Force", n: "Neutral" }, STATE = { new: "Waiting", yes: "Approved", mod: "Approved with changes", no: "Rejected" };
@@ -62,11 +62,11 @@ function types() {
   return `<table class="tbl"><thead><tr><th scope="col">Type</th><th scope="col" class="n">Attack</th><th scope="col" class="n">Defence</th><th scope="col" class="n">Km a turn</th><th scope="col" class="n">Tokens</th></tr></thead>${ARMS.map(([a, t]) => `<tbody><tr><th scope="rowgroup" colspan="5" style="font-weight:700;padding-top:16px">${t}</th></tr>${Object.keys(K).filter((k) => K[k].dom === a).map(row).join("")}</tbody>`).join("")}</table>`;
 }
 function forces() {
-  return `<p class="pad hint" style="padding-bottom:0">A side has at most ${C.SF_MAX} special forces on the map, specialized ones included. To specialize one or to use its ability, say so in a directive. Each ability works once.</p><ul>${d.side.sf.map((e) => `<li class="pad" style="border-bottom:1px solid var(--ln)"><div style="display:flex;justify-content:space-between;gap:12px"><h3 style="font-size:15px">${esc(e.name)} <span class="meta" style="font-weight:400">${esc(e.of)}</span></h3><strong class="num" style="white-space:nowrap">${plural(e.cost, "token")}</strong></div><p class="wrap" style="margin:4px 0 6px">${esc(e.text)}</p><p class="meta wrap">“${esc(e.says)}.” ${esc(e.story)}</p></li>`).join("")}</ul>`;
+  return `<p class="pad hint" style="padding-bottom:0">A side has at most ${C.SF_MAX} special forces on the map, specialized ones included. To specialize one or to use its ability, say so in a directive. Each ability works once.</p><ul>${d.side.sf.map((e) => `<li class="pad" style="border-bottom:1px solid var(--ln);display:flex;gap:16px">${e.logo ? `<span class="sfc">${crest(d.me.s, e, 72)}</span>` : ""}<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:12px"><h3 style="font-size:15px">${esc(e.name)} <span class="meta" style="font-weight:400">${esc(e.of)}</span></h3><strong class="num" style="white-space:nowrap">${plural(e.cost, "token")}</strong></div><p class="wrap" style="margin:4px 0 6px">${esc(e.text)}</p><p class="meta wrap">“${esc(e.says)}.” ${esc(e.story)}</p></div></li>`).join("")}</ul>`;
 }
 function mine() {
-  const s = d.side, sf = (q) => { const e = q.sf && s.sf.find((x) => x.id === q.sf); return e ? `, ${e.name}${q.used ? ", ability used" : ""}` : ""; };
-  const row = (q, end) => `<li class="row low"><span class="t"><span class="wrap">${esc(q.name)}</span> <span class="meta">${esc(C.KIND[q.k].name + sf(q))}</span></span>${end}</li>`;
+  const s = d.side, of = (q) => q.sf && s.sf.find((x) => x.id === q.sf), sf = (q) => { const e = of(q); return e ? `, ${e.name}${q.used ? ", ability used" : ""}` : ""; };
+  const row = (q, end) => `<li class="row low">${(of(q) || {}).logo ? emblem(d.me.s, of(q), 28) : ""}<span class="t"><span class="wrap">${esc(q.name)}</span> <span class="meta">${esc(C.KIND[q.k].name + sf(q))}</span></span>${end}</li>`;
   const groups = STATES.map(([k, t, note]) => { const us = s.units.filter((q) => q.st === k); return us.length ? `<section><h3 class="sub ${k === "low" ? "amb" : ""}">${t}, ${us.length}</h3><p class="hint" style="padding:0 16px 6px">${note}</p><ul>${us.map((q) => row(q, `<span style="width:120px;display:grid;grid-template-columns:1fr 40px;gap:8px;align-items:center">${hpBar(d.me.s, q.p)}<span class="meta num" style="text-align:right">${q.p}%</span></span>`)).join("")}</ul></section>` : ""; }).join("");
   return groups + (s.dead.length ? `<section><h3 class="sub">Destroyed, ${s.dead.length}</h3><ul>${s.dead.map((q) => row(q, `<span class="meta num">${q.turn ? "Turn " + q.turn : ""}</span>`)).join("")}</ul></section>` : "") || `<p class="empty">Your side has no units yet. Ask for some under Troops.</p>`;
 }

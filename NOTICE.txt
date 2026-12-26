@@ -4,3 +4,13 @@ img/map-dark.jpg and img/map-light.jpg, the war map:
 
 photos/01.jpg to photos/30.jpg: public domain photographs, almost all by the US Army, Navy, Marine Corps and Air Force, through Wikimedia Commons.
 The source page of each is listed in js/photos.js.
+
+img/sf/, the emblems of the special forces, through Wikimedia Commons unless it says otherwise, made smaller. They identify the units in a simulation, and no unit or agency has endorsed it:
+- usasoc.webp: "U.S. Army Special Operations Command SSI (1989-2015).svg", U.S. Army Institute of Heraldry, redrawn by McSush (public domain);
+- marsoc.webp: "MARSOC LOGO.svg", United States Marine Corps, uploaded by FOX 52 (public domain);
+- cia.webp: "CIA Directorate of Operations Logo.svg", Central Intelligence Agency, vector graphic by Erik G. (public domain). The Special Activities Center belongs to that directorate;
+- vdv.webp: "USSR Airborne troops emblem1 1991.jpg", photo by Kalabaha1969 (public domain), background removed;
+- svr.webp: "Emblem of the Foreign Intelligence Service of Russia.svg" (public domain). Zaslon is a unit of that service and has no public emblem of its own;
+- pva.webp: "中国人民志愿军胸章.svg" by Georgezh9617, CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0), the chest badge of the Chinese People's Volunteer Army. The smaller copy here has the same licence;
+- zunit.webp: the badge of Z Special Unit, drawn for this site after a photo of a veterans' badge;
+- ussr.webp and rok.webp: "Flag of the Soviet Union.svg" and "Flag of South Korea (1949–1984).svg" (public domain); dprk.webp: the flag of North Korea, drawn for this site.

@@ -1,13 +1,17 @@
 /* Special forces, on the Map and Forces pages: the pop-up that gives a unit one of its side's specializations, and the one that uses its ability.
    What each does comes from the booklets, which the server sends with the game (ctx.book); the rules are sf.make and sf.use in core.js.
    ctx.u.sf: id (the unit), step (make, use, or bomb: the last question before a blast), t (specialization picked), ids (targets), city, at (where the bomb goes off), err */
-import { esc, ic, I, sym, fill, toast, plural, errText } from "./ui.js";
+import { esc, ic, I, sym, emblem, crest, fill, toast, plural, errText } from "./ui.js";
 import { place } from "./parts.js";
 const C = window.Core;
 
 export const entryOf = (ctx, x) => (x.sf && ctx.book ? ctx.book[x.s].find((e) => e.id === x.sf.t) : null);
 /* "Special forces, Blue Beret" */
 export const kindOf = (ctx, x) => { const e = entryOf(ctx, x); return C.KIND[x.k].name + (e ? ", " + e.name : ""); };
+/* its picture in a list: the emblem of its specialization, in as much room as a symbol takes so that the names stay in line, or the symbol of its type. portrait: the big one */
+export const logoOf = (ctx, x) => { const e = entryOf(ctx, x); return e && e.logo ? e : null; };
+export const mark = (ctx, x, h) => { const e = logoOf(ctx, x); return e ? `<span class="sfs" style="width:${Math.round(h * 40 / 34)}px;height:${h}px">${emblem(x.s, e, e.logo.r > 1.3 ? h : h + 3)}</span>` : sym(x.s, x.k, h); };
+export const portrait = (ctx, x) => { const e = logoOf(ctx, x); return e ? crest(x.s, e, 72) : sym(x.s, x.k, 40); };
 /* why the ability cannot be used now, or nothing */
 const blocked = (d, x, e) => (C.settingUp(d) ? "Abilities open with Deliberation 1." : C.off(d, x) ? `It can do nothing through turn ${x.out}.` : !e.at && x.lon == null ? "Put it on the map first." : "");
 /* the buttons of one unit, with what its specialization does. small: for a line on Forces */
@@ -32,7 +36,7 @@ const head = (title, sub) => `<div class="hd"><div style="min-width:0"><h2 id="s
 const foot = (note, err, go) => `<div class="ft">${err ? `<p role="alert" class="red" style="flex:1">${esc(err)}</p>` : `<span class="meta num" style="flex:1">${note}</span>`}<button type="button" class="bt" data-act="sf.close" data-cancel>Cancel</button>${go}</div>`;
 function makeBox({ S, d, x, list }) {
   const pick = list.find((e) => e.id === S.t);
-  return `${head("Specialize " + esc(x.name), "For good. A unit takes one, and uses its ability once.")}<div class="sc" role="radiogroup" aria-label="Specialization">${list.map((e, i) => `<button type="button" role="radio" class="row" tabindex="${pick ? (S.t === e.id ? 0 : -1) : i ? -1 : 0}" data-rep data-act="sf.pick" data-t="${esc(e.id)}" aria-checked="${S.t === e.id}" style="align-items:flex-start;padding:10px 8px"><span class="box" style="margin-top:2px">${S.t === e.id ? ic(I.yes, 14, 2.5) : ""}</span><span class="t"><strong style="display:block">${esc(e.name)} <span class="meta" style="font-weight:400">${esc(e.of)}</span></strong><span class="wrap" style="display:block">${esc(e.text)}</span><span class="meta wrap" style="display:block">“${esc(e.says)}”</span></span><span class="num" style="white-space:nowrap">${plural(e.cost, "token")}</span></button>`).join("")}</div>
+  return `${head("Specialize " + esc(x.name), "For good. A unit takes one, and uses its ability once.")}<div class="sc" role="radiogroup" aria-label="Specialization">${list.map((e, i) => `<button type="button" role="radio" class="row" tabindex="${pick ? (S.t === e.id ? 0 : -1) : i ? -1 : 0}" data-rep data-act="sf.pick" data-t="${esc(e.id)}" aria-checked="${S.t === e.id}" style="align-items:flex-start;padding:10px 8px"><span class="box" style="margin-top:2px">${S.t === e.id ? ic(I.yes, 14, 2.5) : ""}</span><span class="sfc">${e.logo ? crest(x.s, e, 56) : ""}</span><span class="t"><strong style="display:block">${esc(e.name)} <span class="meta" style="font-weight:400">${esc(e.of)}</span></strong><span class="wrap" style="display:block">${esc(e.text)}</span><span class="meta wrap" style="display:block">“${esc(e.says)}”</span></span><span class="num" style="white-space:nowrap">${plural(e.cost, "token")}</span></button>`).join("")}</div>
 ${foot(`${d.tok[x.s]} tokens left${pick && pick.cost <= d.tok[x.s] ? `, ${d.tok[x.s] - pick.cost} after this` : ""}`, S.err, `<button type="button" class="bt ${pick ? "go" : ""}" data-act="sf.go">${pick ? `Specialize for ${plural(pick.cost, "token")}` : "Specialize"}</button>`)}`;
 }
 /* what the main button of an ability says, and what the line next to it warns about */
@@ -47,19 +51,19 @@ function deed({ d, x, e, us, ids, city }) {
   if (e.act === "jam") { const f = city ? C.flakOf(d, x.s, C.CITIES.find((c) => c[0] === city).slice(1, 3), e.km).length : 0; return [`Switch off ${plural(f, "unit")}`, `Through turn ${C.roundEnd(d)}`]; }
   return [`Destroy ${many(e.pick === "ship" ? "ship" : "unit")}`, [e.dies ? x.name + " is lost too" : "", also.slice(2)].filter(Boolean).map(esc).join(", ")];
 }
-function useBox(q) {
+function useBox(ctx, q) {
   const { S, d, x, e, all, ids, cities, city } = q, [go, note] = deed(q), kill = e.act === "kill" || e.act === "steal", find = (S.find || "").trim().toLowerCase(), fit = all.filter((v) => ids.includes(v.id) || !find || (v.name + " " + C.KIND[v.k].name + " " + place(d, v)).toLowerCase().includes(find));
   const hit = e.act === "jam" && city ? C.flakOf(d, x.s, C.CITIES.find((c) => c[0] === city).slice(1, 3), e.km) : null;
   return `${head(esc(e.name) + ": " + esc(x.name), esc(e.text))}<div class="sc">
 ${e.at === "city" ? `<div class="pad" style="padding-bottom:0"><label class="fld" style="margin:0"><span>City it appears in, held by the ${esc(C.SIDES[C.other(x.s)].name)}</span><select id="sfCity" class="in" data-change="sf.city">${cities.map((n) => `<option${n === city ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label></div>` : ""}
-${hit ? `<h3 class="sub">Anti-air within ${e.km} km</h3>${hit.length ? hit.map((v) => `<div class="row low">${sym(v.s, v.k, 24)}<span class="t wrap">${esc(v.name)}</span><span class="meta">${esc(place(d, v))}</span></div>`).join("") : `<p class="pad hint">None there. Pick another city, or wait: the ability works once.</p>`}` : ""}
-${e.pick ? `<div class="ldh"><h3 id="sfL">${PEOPLE[e.pick]}, ${ids.length} of ${e.n}${e.min === 0 ? " at most" : ""}</h3>${all.length > 8 ? `<input id="sfFind" class="in" type="search" autocomplete="off" aria-label="Find a unit" placeholder="Name, type or place" value="${esc(S.find || "")}" style="width:220px;min-height:36px">` : ""}</div><div role="group" aria-labelledby="sfL">${fit.map((v) => `<button type="button" role="checkbox" class="row low" data-rep data-act="sf.tick" data-u="${esc(v.id)}" aria-checked="${ids.includes(v.id)}"><span class="box">${ids.includes(v.id) ? ic(I.yes, 14, 2.5) : ""}</span>${sym(v.s, v.k, 24)}<span class="t wrap">${esc(v.name)}</span><span class="meta">${esc(place(d, v))}</span></button>`).join("") || `<p class="pad hint">${all.length ? "No unit matches that search." : e.km && !e.at ? `Nobody within ${e.km} km.` : e.min === 0 ? "No tank units to take along. It can drop alone." : "Nobody to pick right now."}</p>`}</div>` : ""}</div>
+${hit ? `<h3 class="sub">Anti-air within ${e.km} km</h3>${hit.length ? hit.map((v) => `<div class="row low">${mark(ctx, v, 24)}<span class="t wrap">${esc(v.name)}</span><span class="meta">${esc(place(d, v))}</span></div>`).join("") : `<p class="pad hint">None there. Pick another city, or wait: the ability works once.</p>`}` : ""}
+${e.pick ? `<div class="ldh"><h3 id="sfL">${PEOPLE[e.pick]}, ${ids.length} of ${e.n}${e.min === 0 ? " at most" : ""}</h3>${all.length > 8 ? `<input id="sfFind" class="in" type="search" autocomplete="off" aria-label="Find a unit" placeholder="Name, type or place" value="${esc(S.find || "")}" style="width:220px;min-height:36px">` : ""}</div><div role="group" aria-labelledby="sfL">${fit.map((v) => `<button type="button" role="checkbox" class="row low" data-rep data-act="sf.tick" data-u="${esc(v.id)}" aria-checked="${ids.includes(v.id)}"><span class="box">${ids.includes(v.id) ? ic(I.yes, 14, 2.5) : ""}</span>${mark(ctx, v, 24)}<span class="t wrap">${esc(v.name)}</span><span class="meta">${esc(place(d, v))}</span></button>`).join("") || `<p class="pad hint">${all.length ? "No unit matches that search." : e.km && !e.at ? `Nobody within ${e.km} km.` : e.min === 0 ? "No tank units to take along. It can drop alone." : "Nobody to pick right now."}</p>`}</div>` : ""}</div>
 ${foot(note, S.err, `<button type="button" class="bt ${kill && ids.length ? "warnb" : lacks(q) ? "" : "go"}" data-act="sf.go">${go}</button>`)}`;
 }
 /* the last question before a bomb: everybody who dies, on both sides */
-function bombBox({ S, d, x, e }) {
+function bombBox(ctx, { S, d, x, e }) {
   const dead = C.blastOf(d, S.at, e.km).filter((v) => v.id !== x.id), own = dead.filter((v) => v.s === x.s).length;
-  return `${head(`Destroy all ground units within ${e.km} km?`, esc(C.where(S.at[0], S.at[1])))}<div class="sc">${own ? `<p class="pad amb" style="padding-bottom:0"><strong>${plural(own, "unit")} of its own side ${own === 1 ? "is" : "are"} inside the blast.</strong></p>` : ""}${["r", "b"].map((s) => { const us = dead.filter((v) => v.s === s).concat(x.s === s ? [x] : []); return us.length ? `<h3 class="sub">${esc(C.SIDES[s].name)}, ${plural(us.length, "unit")}</h3>${us.map((v) => `<div class="row low">${sym(v.s, v.k, 24)}<span class="t wrap">${esc(v.name)}</span><span class="meta">${v === x ? "carries the bomb" : esc(place(d, v))}</span></div>`).join("")}` : ""; }).join("")}</div>
+  return `${head(`Destroy all ground units within ${e.km} km?`, esc(C.where(S.at[0], S.at[1])))}<div class="sc">${own ? `<p class="pad amb" style="padding-bottom:0"><strong>${plural(own, "unit")} of its own side ${own === 1 ? "is" : "are"} inside the blast.</strong></p>` : ""}${["r", "b"].map((s) => { const us = dead.filter((v) => v.s === s).concat(x.s === s ? [x] : []); return us.length ? `<h3 class="sub">${esc(C.SIDES[s].name)}, ${plural(us.length, "unit")}</h3>${us.map((v) => `<div class="row low">${mark(ctx, v, 24)}<span class="t wrap">${esc(v.name)}</span><span class="meta">${v === x ? "carries the bomb" : esc(place(d, v))}</span></div>`).join("")}` : ""; }).join("")}</div>
 <div class="ft">${S.err ? `<p role="alert" class="red" style="flex:1">${esc(S.err)}</p>` : `<button type="button" class="bt" style="margin-right:auto" data-act="sf.again">Pick another place</button>`}<button type="button" class="bt" data-act="sf.close" data-cancel>Cancel</button><button type="button" class="bt warnb" data-act="sf.go">Destroy ${plural(dead.length + 1, "unit")}</button></div>`;
 }
 /* what is still missing before the ability can be used, or nothing */
@@ -87,7 +91,7 @@ export function mount(ctx) {
 export function draw(ctx) {
   const el = document.getElementById("sfD"); if (!el) return; const q = ctx.u.sf ? now(ctx) : null;
   if (!q) { ctx.u.sf = null; if (el.open) el.close(); return; }
-  fill(el, q.S.step === "make" ? makeBox(q) : q.S.step === "bomb" ? bombBox(q) : useBox(q));
+  fill(el, q.S.step === "make" ? makeBox(q) : q.S.step === "bomb" ? bombBox(ctx, q) : useBox(ctx, q));
   if (!el.open) { el.showModal(); const f = el.querySelector(q.S.step === "bomb" ? "[data-cancel]" : '[role="radio"],[role="checkbox"],select,[data-act="sf.go"]'); if (f) f.focus(); }
 }
 const tell = (ctx, text) => { ctx.u.sf.err = text; ctx.redraw(); };
