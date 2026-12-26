@@ -3,7 +3,7 @@
    losses. Troops and the phase are never on it: the server does not send them. */
 import { token, signOut } from "./api.js";
 import { ic, I, theme, themeLabel, esc, flag, num, plural } from "./ui.js";
-import { createMap } from "./map.js";
+import { createMap, keyOf } from "./map.js";
 const $ = (id) => document.getElementById(id), app = $("app"), flip = theme(app), C = window.Core;
 let data = null, skew = 0, map = null;
 
@@ -35,9 +35,8 @@ function draw() {
   const d = data, p = C.provinces(d), hot = Object.keys(d.siege), fought = Object.values(p).filter((x) => !x.s).length;
   app.classList.toggle("geared", ["r", "b"].some((s) => GEAR.some(([k]) => d.losses[s][k]))); ["r", "b"].forEach(side);
   $("say").textContent = `${plural(fought, "province")} contested.` + (hot.length ? " Contested cities: " + hot.join(", ") + "." : "");
-  map.update({ doc: d, list: [], units: false, key: KEY });
+  map.update({ doc: d, list: [], units: false, key: keyOf("ground") });
 }
-const KEY = `<span><i class="r"></i>Communist Pact</span><span><i class="b"></i>United Nations</span><span title="Land units of both sides stand within 20 km, or a city has only enemy land units close by"><i class="x"></i>Contested</span><span><i class="p"></i>38th parallel</span>`;
 /* the time of day in the three places, by the server's clock, so a laptop set wrong still shows it right. With the day: Washington is often still on the day before */
 const at = (zone, o) => new Intl.DateTimeFormat("en-GB", Object.assign({ timeZone: zone }, o));
 const ZONES = [["Bangkok", "Asia/Bangkok"], ["Korea", "Asia/Seoul"], ["Washington, D.C.", "America/New_York"]].map(([name, z]) => ({ name, time: at(z, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), day: at(z, { weekday: "short", day: "numeric", month: "short" }) }));

@@ -18,7 +18,7 @@ const NAMES = [
 ];
 
 const HOT = "Land units of both sides stand within 20 km, or a city has only enemy land units close by";
-const KEYS = { ground: [["f", "Pact ground"], ["f b", "UN ground"], ["h", "Pact advance"], ["h b", "UN advance"], ["x", "Contested", HOT]], province: [["f", "Held by the Pact"], ["f b", "Held by the UN"], ["x", "Contested", "Neither side holds nine tenths of the province"]] };
+const KEYS = { ground: [["r", "Communist Pact"], ["b", "United Nations"], ["x", "Contested", HOT], ["p", "38th parallel"]], province: [["r", "Communist Pact"], ["b", "United Nations"], ["x", "Contested", "Neither side holds nine tenths of the province"]] };
 export const keyOf = (by) => KEYS[by].map(([c, t, tip]) => `<span${tip ? ` title="${tip}"` : ""}><i class="${c}"></i>${t}</span>`).join("");
 /* o.watch, the viewer screen: the map shows the whole peninsula and follows the window's size, until somebody zooms or drags */
 export function createMap(host, o) {
@@ -28,17 +28,12 @@ export function createMap(host, o) {
 <svg class="ov" aria-hidden="true" viewBox="0 0 ${M.w} ${M.h}" style="position:absolute;inset:0;width:100%;height:100%"><defs>
 ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCES[k].d}"/>`).join("")}
 <clipPath id="k-land">${Object.keys(PROVINCES).map((k) => `<use href="#kp-${k}"/>`).join("")}</clipPath>
-<clipPath id="k-n"><path d="M0 0H${M.w}V${Y38}H0Z"/></clipPath><clipPath id="k-s"><path d="M0 ${Y38}H${M.w}V${M.h}H0Z"/></clipPath>
-<clipPath id="k-calm"><path class="sx" clip-rule="evenodd"/></clipPath><clipPath id="k-r"><path class="sr" clip-rule="evenodd"/></clipPath><clipPath id="k-b"><path class="sb" clip-rule="evenodd"/></clipPath>
-<pattern id="k-hr" class="pat" data-turn="45" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M3.5 0V7" stroke="var(--red)" stroke-width="1.5"/></pattern>
-<pattern id="k-hb" class="pat" data-turn="-45" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M3.5 0V7" stroke="var(--blu)" stroke-width="1.5"/></pattern>
-<pattern id="k-hx" class="pat" data-turn="45" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M2.5 0V10" stroke="var(--red)" stroke-width="2.2"/><path d="M7.5 0V10" stroke="var(--blu)" stroke-width="2.2"/></pattern>
 </defs><g clip-path="url(#k-land)"><g class="held"><path class="sr tint" fill="var(--red)" fill-rule="evenodd"/><path class="sb tint" fill="var(--blu)" fill-rule="evenodd"/>
-<g clip-path="url(#k-calm)"><g clip-path="url(#k-s)"><path class="sr" fill="url(#k-hr)" fill-rule="evenodd"/></g><g clip-path="url(#k-n)"><path class="sb" fill="url(#k-hb)" fill-rule="evenodd"/></g></g><path class="sh" fill="url(#k-hx)" fill-rule="evenodd"/></g></g>
+<path class="sh" fill-rule="evenodd"/></g></g>
 <g class="pfill"></g>
 <g class="water" fill="none">${Object.values(RIVERS).map((d) => `<path d="${d}"/>`).join("")}${Object.values(LAKES).map((d) => `<path class="lake" d="${d}"/>`).join("")}</g>
 <g class="plines" fill="none"></g>
-<g class="line" clip-path="url(#k-land)" fill="none"><path class="par" d="M0 ${Y38}H${M.w}"/><g clip-path="url(#k-r)"><path class="sr" stroke="var(--red)"/></g><g clip-path="url(#k-b)"><path class="sr" stroke="var(--blu)"/></g></g>
+<g class="line" clip-path="url(#k-land)" fill="none"><path class="par" d="M0 ${Y38}H${M.w}"/><path class="sr"/></g>
 <circle class="rng" fill="none"/><circle class="rng hits" fill="none"/><g class="br" fill="none" stroke-linecap="round" stroke-linejoin="round"></g><g class="leads" fill="none"></g></svg><div class="names"></div><div class="units"></div></div>
 <div class="tb ctl"><button type="button" data-z="1" aria-label="Zoom in" title="Zoom in">${ic(I.plus)}</button><button type="button" data-z="-1" aria-label="Zoom out" title="Zoom out">${ic(I.minus)}</button><button type="button" data-z="0" aria-label="Show the whole peninsula" title="Show the whole peninsula">${ic('<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>')}</button></div>
 <div class="mft"><span class="scale"><i class="sbar"></i><span class="skm num"></span></span><span class="key"></span><span class="credit">Map data © OpenStreetMap contributors, Overture Maps</span></div>`;
@@ -65,7 +60,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     world.style.left = Math.round(hw / 2 - lx(view.cx) * W) + "px"; world.style.top = Math.round(PAD.t + hh / 2 - ly(view.cy) * H) + "px";
     const px = W / ((M.lon1 - M.lon0) * 87.5), km = [100, 50, 20, 10].find((n) => n * px <= 130) || 5;   /* the scale stays short: 50, 20, 10 km as the map gets bigger */
     q(".sbar").style.width = Math.round(km * px) + "px"; q(".skm").textContent = km + " km";
-    drawScale(); drawFine(); if (o.watch) drawNames();
+    drawFine(); if (o.watch) drawNames();
     /* markers and names keep clear of each other on the screen, so they are laid out again at every zoom */
     if (host.__w !== W) { host.__w = W; if (!drag || !drag.un) drawUnits(); }
   }
@@ -81,21 +76,15 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   const toLL = (x, y) => { const r = world.getBoundingClientRect(); return [M.lon0 + (x - r.left) / r.width * (M.lon1 - M.lon0), M.lat1 - (y - r.top) / r.height * (M.lat1 - M.lat0)]; };
   const pt = (p) => [lx(p[0]) * M.w, ly(p[1]) * M.h];
   const onMap = (p) => [Math.max(M.lon0, Math.min(M.lon1, p[0])), Math.max(M.lat0, Math.min(M.lat1, p[1]))];
-  /* lines and stripes keep their size on the screen at every zoom */
-  function drawScale() {
-    const wide = !!o.watch && view.w < 1300; world.classList.toggle("wide", wide);
-    const k = (M.w / (view.w || M.w) * (wide ? 0.6 : 1)).toFixed(3); if (host.__k === k) return; host.__k = k;
-    all(".pat").forEach((p) => p.setAttribute("patternTransform", `rotate(${p.dataset.turn}) scale(${k})`));
-  }
   function drawGround() {
     const d = st.doc; if (!d) return;
     const g = shapes(d), by = st.by === "province", on = st.ground !== false;
     q(".held").style.display = on && !by ? "" : "none"; q(".line").style.display = on ? "" : "none";
-    if (seen !== g) { seen = g; [["sr", g.r], ["sb", g.b], ["sh", g.hot], ["sx", `M0 0H${M.w}V${M.h}H0Z` + g.hot]].forEach(([c, v]) => all("." + c).forEach((p) => p.setAttribute("d", v))); }
-    /* provinces: outlined in the colour of the side that holds nine tenths of them, the contested ones last so their outline is on top */
-    const ks = Object.keys(PROVINCES).sort((a, b) => (g.share[a].s ? 0 : 1) - (g.share[b].s ? 0 : 1)), ink = (s) => (s === "r" ? "var(--red)" : s === "b" ? "var(--blu)" : "var(--ink)");
-    const lines = st.provinces === false ? "" : ks.map((k) => `<use href="#kp-${k}" stroke="${ink(g.share[k].s)}"/>`).join("");
-    const fills = on && by ? ks.map((k) => `<use href="#kp-${k}" ${g.share[k].s ? `class="tint" fill="${ink(g.share[k].s)}"` : `fill="url(#k-hx)"`}/>`).join("") : "";
+    if (seen !== g) { seen = g; [["sr", g.r], ["sb", g.b], ["sh", g.hot]].forEach(([c, v]) => all("." + c).forEach((p) => p.setAttribute("d", v))); }
+    /* provinces: in the ground view only their outlines, in the province view filled for the side that holds nine tenths of them */
+    const ks = Object.keys(PROVINCES), paint = { r: "var(--red)", b: "var(--blu)" };
+    const lines = st.provinces === false ? "" : ks.map((k) => `<use href="#kp-${k}"/>`).join("");
+    const fills = on && by ? ks.map((k) => `<use href="#kp-${k}" class="tint" fill="${paint[g.share[k].s] || "var(--con)"}"/>`).join("") : "";
     [[q(".plines"), lines], [q(".pfill"), fills]].forEach(([el, h]) => { if (el.__h !== h) el.innerHTML = el.__h = h; });
     q(".water").style.display = st.terrain === false ? "none" : "";
   }
@@ -118,7 +107,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     const towns = st.cities === false ? [] : C.CITIES.filter((c) => c[3] || W > 2600);
     towns.forEach((c) => { const [x, y] = at(c[1], c[2]); taken.push([x - 6, y - 6, x + 6, y + 6]); });   /* no name lies on a city's mark */
     towns.forEach((c) => {
-      const s = d.held[c[0]], hot = d.siege[c[0]], [x, y] = at(c[1], c[2]), t = c[0] + (hot ? ", contested" : ""), w = long(t, o.watch ? 13.5 : 12), k = w / 2 + (o.watch ? 12 : 9);
+      const s = d.held[c[0]], hot = d.siege[c[0]], [x, y] = at(c[1], c[2]), t = c[0] + (hot ? ", contested" : ""), w = long(t, 13.5), k = w / 2 + 12;
       put("city" + (s ? " own " + cls(s) : "") + (hot ? " hot" : ""), esc(t), x, y, w, 15, [[k, 0], [-k, 0], [0, 16], [0, -16], [k, 12], [k, -12], [-k, 12], [-k, -12]], !!hot, `<i class="dot${s ? " own " + cls(s) : ""}${hot ? " hot" : ""}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"></i>`);
     });
     const around = [0, -20, 20, -40, 40, -60, 60].flatMap((y) => [[0, y], [-44, y], [44, y]]), some = [[0, 0], [0, -14], [0, 14], [0, -28], [0, 28]];
@@ -127,7 +116,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
       const P = PROVINCES[k], p = share[k], [x, y] = at(...P.at), say = st.by === "province" && !p.s ? `Pact ${p.r}%, UN ${p.b}%` : "";
       put("prov " + cls(p.s), esc(P.name) + (say ? `<small>${say}</small>` : ""), x, y, Math.max(long(P.name, 13), long(say, 12)), say ? 32 : 17, around);
     });
-    if (st.terrain !== false) NAMES.filter((n) => W >= n[4]).forEach((n) => { const [x, y] = at(n[2], n[3]); put(n[0], esc(n[1]), x, y, long(n[1], n[0] === "range" ? 13.5 : 12) + (n[0] === "peak" ? 12 : 0), 15, some); });
+    if (st.terrain !== false) NAMES.filter((n) => W >= n[4]).forEach((n) => { const [x, y] = at(n[2], n[3]); put(n[0], esc(n[1]), x, y, long(n[1], n[0] === "range" ? 14 : 13) + (n[0] === "peak" ? 12 : 0), 15, some); });
     const h = out.join(""), el = q(".names"); if (el.__h !== h) el.innerHTML = el.__h = h;
   }
   /* the sharp tiles, once the big picture would be stretched */

@@ -62,11 +62,11 @@ function ground(ctx) {
   const side = (s) => { const mine = Object.keys(C.CITY).filter((n) => d.held[n] === s); return `<h3 class="sub">${esc(C.SIDES[s].name)}, ${mine.length === 1 ? "1 city" : mine.length + " cities"}</h3>${mine.map(city).join("")}`; };
   const prov = (k) => { const p = share[k]; return `<button type="button" class="row low" data-act="map.prov" data-p="${k}"><span class="t"><span style="display:flex;justify-content:space-between;gap:8px"><span>${esc(PROVINCES[k].name)}</span><span class="meta ${cls(p.s)}">${p.s ? SHORT[p.s] : "Contested"}</span></span><span class="share" role="img" aria-label="Pact ${p.r} percent, UN ${p.b} percent" title="Pact ${p.r}%, UN ${p.b}%"><i style="width:${p.r}%"></i></span></span></button>`; };
   const order = Object.keys(PROVINCES).sort((a, b) => (share[a].s ? 1 : 0) - (share[b].s ? 1 : 0));
-  return `<div class="sc">${d.check.length ? `<h3 class="sub">Waiting for you</h3>${d.check.map((i) => question(d, i)).join("")}` : ""}${shut.length ? `<h3 class="sub">Closed by sabotage</h3>${shut.map((c) => `<p class="row low"><span class="t">${esc(c.n)}</span><span class="meta">no ${SHORT[c.s]} supply ${c.turn === d.turn ? "this turn" : "in turn " + c.turn}</span></p>`).join("")}` : ""}<h3 class="sub">Provinces</h3>${order.map(prov).join("")}${side("r")}${side("b")}<p class="pad hint">A unit that enters enemy ground takes 20 km around it and a strip along its way. Striped ground is contested: land units of both sides stand within 20 km, or a city has only enemy land units close by. Cities change hands by decision, after two Reactions in a row.</p></div>`;
+  return `<div class="sc">${d.check.length ? `<h3 class="sub">Waiting for you</h3>${d.check.map((i) => question(d, i)).join("")}` : ""}${shut.length ? `<h3 class="sub">Closed by sabotage</h3>${shut.map((c) => `<p class="row low"><span class="t">${esc(c.n)}</span><span class="meta">no ${SHORT[c.s]} supply ${c.turn === d.turn ? "this turn" : "in turn " + c.turn}</span></p>`).join("")}` : ""}<h3 class="sub">Provinces</h3>${order.map(prov).join("")}${side("r")}${side("b")}<p class="pad hint">A unit that enters enemy ground takes 20 km around it and a strip along its way. Yellow ground is contested: land units of both sides stand within 20 km, or a city has only enemy land units close by. Cities change hands by decision, after two Reactions in a row.</p></div>`;
 }
 const right = (ctx) => {
   const t = ctx.u.tab; if (!t) return "";
-  return `<div class="hd"><h2>${t === "ground" ? "Who holds the ground" : "Units to place"}</h2><button type="button" class="bt sq" style="border-color:transparent" data-act="map.tab" data-t="${t}" data-x="1" aria-label="Close this panel" title="Close">${ic(I.no)}</button></div>${t === "ground" ? ground(ctx) : waiting(ctx)}`;
+  return `<div class="hd"><h2>${t === "ground" ? "Who holds the ground" : "Units to place"}</h2><button type="button" class="bt sq" data-act="map.tab" data-t="${t}" data-x="1" aria-label="Close this panel" title="Close">${ic(I.no)}</button></div>${t === "ground" ? ground(ctx) : waiting(ctx)}`;
 };
 /* Moves. Beyond what the rules allow only an administrator can go, and is asked first */
 const LIMITS = ["range", "water", "around", "load-far"];
@@ -116,7 +116,7 @@ function foot(ctx, us) {
 <p class="meta num">${both ? `${of("r")} Pact and ${of("b")} UN. ` : ""}Strength ${num(sum(C.hpOf))}, attack ${num(sum(C.attackOf))}${slow < Infinity && !why ? `. ${one ? "It" : "The slowest"} can still go ${num(slow)} km` : ""}</p>${why ? `<p class="hint">${why}</p>` : ""}
 <div class="cols2">${why ? "" : `<button type="button" class="bt ${going ? "go" : ""}" data-act="map.move" aria-pressed="${going}">${going ? "Click the map" : one ? "Move" : "Move them"}</button>`}${cost ? `<button type="button" class="bt" data-act="map.supply" title="Back to full strength, for half the price of what was lost">Resupply, ${plural(cost, "token")}</button>` : ""}${one ? `<button type="button" class="bt" data-act="map.open" data-id="${esc(us[0].id)}">Details</button>` : ""}${fightBtn}</div></div>`;
 }
-const backBtn = `<button type="button" class="bt sq" style="border-color:transparent" aria-label="Back to all units" title="Back to all units" data-act="map.open" data-id="">${ic(I.back)}</button>`;
+const backBtn = `<button type="button" class="bt sq" aria-label="Back to all units" title="Back to all units" data-act="map.open" data-id="">${ic(I.back)}</button>`;
 /* the panel of one unit */
 function one(ctx, x) {
   const d = ctx.doc, u = ctx.u, K = C.KIND[x.k];

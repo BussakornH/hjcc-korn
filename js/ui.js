@@ -1,6 +1,6 @@
 /* Small helpers shared by every page: escaping, icons, unit symbols, numbers and times, the theme. */
 export const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-export const ic = (d, s = 20, w = 1.75) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="square" stroke-linejoin="miter">${d}</svg>`;
+export const ic = (d, s = 20, w = 1.75) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 export const I = {
   map: '<path d="M2.5 5 7.5 3l5 2 5-2v12l-5 2-5-2-5 2zM7.5 3v12M12.5 5v12"/>',
   frc: '<path d="M2.5 5h15v10h-15zM2.5 5l15 10M17.5 5l-15 10"/>', cbt: '<circle cx="10" cy="10" r="6"/><path d="M10 1.5v5M10 13.5v5M1.5 10h5M13.5 10h5"/>',
@@ -18,11 +18,11 @@ export function sym(side, kind, h = 28) {
   const dom = kind === "sub" ? "u" : { sea: "s", air: "a" }[(window.Core.KIND[kind] || {}).dom] || "l";
   const fr = (red ? { l: "M20 1 37 17 20 33 3 17z", s: "M20 1 37 17 20 33 3 17z", a: "M6 29V16L20 2l14 14v13", u: "M6 5v13l14 14 14-14V5" } : { l: "M3 6h34v22H3z", s: "M20 2.5a14.5 14.5 0 1 0 .01 0z", a: "M5 29V17a15 14 0 0 1 30 0v12", u: "M5 5v12a15 14 0 0 0 30 0V5" })[dom];
   const x = red ? "M11.5 9 28.5 25M28.5 9 11.5 25" : "M3 6 37 28M37 6 3 28";
-  const t = (s, z = 14) => `<text x="20" y="22" text-anchor="middle" font-family="B612,Verdana,sans-serif" font-weight="700" font-size="${z}" fill="#0A0D0B" stroke="none">${s}</text>`;
+  const t = (s, z = 14) => `<text x="20" y="22" text-anchor="middle" font-family="Inter,-apple-system,'Segoe UI',sans-serif" font-weight="700" font-size="${z}" fill="#0A0D0B" stroke="none">${s}</text>`;
   const g = { infantry: `<path d="${x}"/>`, militia: '<path d="M12 23 28 11"/>', special: t("SF", 13), tank: '<ellipse cx="20" cy="17" rx="9" ry="5"/>', artillery: '<circle cx="20" cy="17" r="4" fill="#0A0D0B"/>',
     aa: red ? '<path d="M11 23a9 9 0 0 1 18 0M20 14v-5"/>' : '<path d="M7 28a13 13 0 0 1 26 0M20 15V9"/>', gun: t("G"), mech: `<path d="${x}"/><ellipse cx="20" cy="17" rx="9" ry="5"/>`, recon: t("R"), carrier: t("CV", 12), battleship: t("BS", 12), capital: t("CR", 12), light: t("DE", 12), frigate: t("FR", 12), gunboat: t("GB", 12), landing: '<path d="M12 15h16l-3 6H15zM20 15v-5"/>',
     sub: '<path d="M11 18c0-3 4-4 9-4s9 1 9 4-4 4-9 4-9-1-9-4zM19 14v-4h3v4"/>', fighter: t("F"), bomber: t("B"), cas: t("A"), airlift: t("T"), heli: t("H"), jammer: t("E") }[kind] || "";
-  return `<svg aria-hidden="true" width="${Math.round(h * 40 / 34)}" height="${h}" viewBox="0 0 40 34"><path d="${fr}" fill="${fill}" stroke="#0A0D0B" stroke-width="2"/><g fill="none" stroke="#0A0D0B" stroke-width="2">${g}</g></svg>`;
+  return `<svg aria-hidden="true" width="${Math.round(h * 40 / 34)}" height="${h}" viewBox="0 0 40 34"><path d="${fr}" fill="${fill}" stroke="#0A0D0B" stroke-width="2" stroke-linejoin="round"/><g fill="none" stroke="#0A0D0B" stroke-width="2">${g}</g></svg>`;
 }
 export const flag = (s, size = 22) => s === "r"
   ? `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 22 22"><path d="M11 1 21 11 11 21 1 11z" fill="var(--red)"/></svg>`

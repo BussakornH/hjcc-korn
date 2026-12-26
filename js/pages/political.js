@@ -1,4 +1,4 @@
-/* Political page. Pattern: form. The chairs change the two political meters here, with the reason; the gauges are the ones on the viewer screen,
+/* Political page. Pattern: form. The chairs change the two political meters here, with the reason; the sliders are the ones on the viewer screen,
    which follows within a few seconds. Nothing changes until the button is pressed, so a slider can be tried first. Past changes are on the right. */
 import { esc, cls, fill, toast, hhmm } from "../ui.js";
 import { gauge } from "../parts.js";
@@ -13,7 +13,7 @@ const moved = (ctx) => SIDES.filter((s) => target(ctx, s) !== ctx.doc.meter[s]);
 
 function level(ctx, s) {
   const m = ctx.doc.meter[s], to = target(ctx, s), by = to - m, name = C.SIDES[s].name;
-  const words = `<div class="pw"><h2>${esc(C.SIDES[s].long)}</h2><strong class="num big ${cls(s)}">${to}%</strong><p class="mut">${by ? `${by > 0 ? "Up" : "Down"} ${Math.abs(by)} from ${m}%` : "On the viewer screen now"}</p>${to < C.COLLAPSE ? `<p class="amb"><strong>Below ${C.COLLAPSE}%: the government may collapse.</strong></p>` : to < C.LOW ? `<p class="amb">Under ${C.LOW}%: ${C.LOW_LIMIT} units a turn, and personal directives roll ${C.LOW_DICE} lower.</p>` : ""}</div>`;
+  const words = `<div class="pw"><h2>${esc(C.SIDES[s].long)}</h2><strong class="num big ${cls(s)}">${to}%</strong><p class="mut">${by ? `${by > 0 ? "Up" : "Down"} ${Math.abs(by)} from ${m}%` : "On the viewer screen now"}</p>${to < C.COLLAPSE ? `<p class="amb"><strong>Below ${C.COLLAPSE}%: the government may collapse.</strong></p>` : to < C.LOW ? `<p class="amb">Under ${C.LOW}%: ${C.LOW_LIMIT} units a turn, and personal directives roll ${C.LOW_DICE} lower.</p>` : `<p class="at">Can collapse below ${C.COLLAPSE}%</p>`}</div>`;
   const g = gauge(s, name, m, to); return s === "r" ? words + g : g + words;
 }
 function control(ctx, s) {
@@ -40,7 +40,7 @@ function overt(ctx) {
 }
 function past(ctx) {
   const xs = ctx.doc.log.filter((l) => /political meter/i.test(l.x) && !l.un && !/^Undid/.test(l.x)).slice(0, 60);
-  return overt(ctx) + `<div class="hd"><h2>Past changes</h2><span class="mut num">${xs.length || ""}</span></div><div class="sc">${xs.length ? xs.map((l) => `<div class="pastm" style="border-left-color:var(--${l.s === "r" ? "red" : l.s === "b" ? "blu" : "ed"})"><span class="meta num">${hhmm(l.t)}${l.by ? ", " + esc(l.by) : ""}</span><p class="wrap">${esc(l.x)}</p></div>`).join("") : `<p class="empty">No changes yet. Both sides started at ${C.METER_START}%.</p>`}</div>`;
+  return overt(ctx) + `<div class="hd"><h2>Past changes</h2><span class="mut num">${xs.length || ""}</span></div><div class="sc">${xs.length ? xs.map((l) => `<div class="pastm" style="--c:var(--${l.s === "r" ? "red" : l.s === "b" ? "blu" : "ed"})"><span class="meta num">${hhmm(l.t)}${l.by ? ", " + esc(l.by) : ""}</span><p class="wrap">${esc(l.x)}</p></div>`).join("") : `<p class="empty">No changes yet. Both sides started at ${C.METER_START}%.</p>`}</div>`;
 }
 export default {
   title: "Political meter",
