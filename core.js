@@ -1181,7 +1181,7 @@
     if (!p) return Object.assign(at, { me: null });
     const s = p.s, o = { me: { name: p.name, s, by: p.by, passive: p.passive, active: p.active, win: p.win, each: p.each, off: offUntil(d, p), used: usedUp(d, p) }, side: null };
     if (s !== "n") o.side = { meter: d.meter[s], tok: d.tok[s], inc: d.inc[s], left: Math.max(0, limitOf(d, s) - d.raised[s]), labs: d.labs[s], price: Object.fromEntries(Object.keys(KIND).map((k) => [k, price(d, k)])),
-      power: Object.fromEntries(Object.keys(KIND).map((k) => [k, [power(d, k).atk, power(d, k).hp]])), sf: ((book && book[s]) || []).map((e) => ({ id: e.id, name: e.name, of: e.of, says: e.says, story: e.story, text: e.text, cost: e.cost })),
+      power: Object.fromEntries(Object.keys(KIND).map((k) => [k, [power(d, k).atk, power(d, k).hp]])), sf: ((book && book[s]) || []).map((e) => ({ id: e.id, name: e.name, of: e.of, says: e.says, story: e.story, text: e.text, cost: e.cost, logo: e.logo })),
       units: d.units.filter((q) => q.s === s).map((q) => Object.assign({ k: q.k, name: q.name, st: stateOf(d, q), p: Math.max(1, Math.round(percent(d, q))) }, q.sf ? { sf: q.sf.t, used: !!q.sf.used } : {})), dead: d.lost.filter((q) => q.s === s).map((q) => ({ k: q.k, name: q.name, turn: q.turn })) };
     o.orders = d.orders.filter((q) => q.who === p.id || (q.t === "cab" && q.s === s)).slice(0, 200).map((q) => ({ id: q.id, t: q.t, x: q.x, mx: q.mx || null, st: q.st, note: q.note, day: q.day, turn: q.turn, at: q.at, mine: q.who === p.id, used: !!q.used }));
     return Object.assign(at, o);

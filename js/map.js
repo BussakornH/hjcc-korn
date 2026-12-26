@@ -1,7 +1,7 @@
 /* The war map: a relief picture of Korea, with who holds the ground, provinces, rivers, cities and units on top.
    Drag the map to pan, scroll to zoom, drag a unit to move it, click a unit to pick it (the page decides whether that opens it or adds it to a selection).
    With the brush on, a drag gives ground to a side. */
-import { sym, esc, cls, focusMark, ic, I } from "./ui.js";
+import { sym, emblem, plateOf, under, esc, cls, focusMark, ic, I } from "./ui.js";
 import { PROVINCES, RIVERS, LAKES } from "./geo.js";
 import { shapes, soils, reachPath, Y38 } from "./ground.js";
 const C = window.Core, M = C.MAP, ASPECT = M.h / M.w;
@@ -111,7 +111,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     towns.forEach((c) => { const [x, y] = at(c[1], c[2]); taken.push([x - 6, y - 6, x + 6, y + 6]); });   /* no name lies on a city's mark */
     towns.forEach((c) => {
       const s = d.held[c[0]], hot = d.siege[c[0]], [x, y] = at(c[1], c[2]), t = c[0] + (hot ? ", contested" : ""), w = long(t, 13.5), k = w / 2 + 12;
-      put("city" + (s ? " own " + cls(s) : "") + (hot ? " hot" : ""), esc(t), x, y, w, 15, [[k, 0], [-k, 0], [0, 16], [0, -16], [k, 12], [k, -12], [-k, 12], [-k, -12]], !!hot, `<i class="dot${s ? " own " + cls(s) : ""}${hot ? " hot" : ""}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"></i>`);
+      put("city" + (s ? " own " + cls(s) : "") + (hot ? " hot" : ""), esc(t), x, y, w, 15, [[k, 0], [-k, 0], [0, 16], [0, -16], [k, 12], [k, -12], [-k, 12], [-k, -12], ...(hot ? [[0, 30], [0, -30], [-k - 26, 0], [k + 26, 0], [-k - 14, 20], [k + 14, 20]] : [])], !!hot, `<i class="dot${s ? " own " + cls(s) : ""}${hot ? " hot" : ""}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"></i>`);
     });
     const around = [0, -20, 20, -40, 40, -60, 60].flatMap((y) => [[0, y], [-44, y], [44, y]]), some = [[0, 0], [0, -14], [0, 14], [0, -28], [0, 28]];
     /* on the viewer screen the front comes first: province names wait until somebody zooms in */
@@ -144,19 +144,23 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   const MANY = 8;
   /* markers are a little smaller while the whole peninsula is in view */
   const size = () => Math.round(Math.max(21, Math.min(28, 21 + (view.w - 2000) / 300)));
+  /* specialized special forces wear their emblem, bigger than a symbol so that it can be told what it is. They never share a marker or a block.
+     room: how much space one takes, with the name under a flag */
+  const logo = (u) => (st.logo ? st.logo(u) : null), high = () => Math.round(size() * 1.65);
+  const roomOf = (u, e) => { const [w, h] = plateOf(e, high()), t = under(e); return [Math.max(w, t ? t.length * 6.6 + 14 : 0) + 5, h + 8 + (hurt(u) ? 8 : 0) + (t ? 17 : 0)]; }, hurt = (u) => !!st.doc && C.percent(st.doc, u) < 100;
   function arrange() {
     const W = view.w, H = W * ASPECT, z = size(), BW = Math.round(z * 1.18) + 3, BH = z + 6, picks = st.picks || new Set(), own = picks.size <= MANY, crowds = [], spots = [];
     if (st.units === false) return [];
     (st.list || []).filter((u) => u.lon != null).forEach((u, nr) => {
-      const ax = lx(u.lon) * W, ay = ly(u.lat) * H, c = own && picks.has(u.id) ? null : crowds.find((g) => !g.one && g.s === u.s && g.k === u.k && Math.hypot(g.ax - ax, g.ay - ay) < 24);
-      if (c) c.list.push({ u, ax, ay, nr }); else crowds.push({ s: u.s, k: u.k, ax, ay, one: own && picks.has(u.id), list: [{ u, ax, ay, nr }] });
+      const ax = lx(u.lon) * W, ay = ly(u.lat) * H, alone = (own && picks.has(u.id)) || !!logo(u), c = alone ? null : crowds.find((g) => !g.one && g.s === u.s && g.k === u.k && Math.hypot(g.ax - ax, g.ay - ay) < 24);
+      if (c) c.list.push({ u, ax, ay, nr }); else crowds.push({ s: u.s, k: u.k, ax, ay, one: alone, list: [{ u, ax, ay, nr }] });
     });
     crowds.forEach((g) => {
       if (g.list.length > MANY) { const n = g.list.length, x = g.list.reduce((t, v) => t + v.ax, 0) / n, y = g.list.reduce((t, v) => t + v.ay, 0) / n; spots.push({ s: g.s, x, y, ax: x, ay: y, many: 1, in: [{ list: g.list.map((v) => v.u) }] }); return; }
-      g.list.forEach(({ u, ax, ay, nr }) => { const p = spots.find((q) => !q.many && q.s === u.s && Math.hypot(q.ax - ax, q.ay - ay) < 6), one = { list: [u], nr }; if (p) p.in.push(one); else spots.push({ s: u.s, x: ax, y: ay, ax, ay, in: [one] }); });
+      g.list.forEach(({ u, ax, ay, nr }) => { const e = logo(u), p = !e && spots.find((q) => !q.many && !q.e && q.s === u.s && Math.hypot(q.ax - ax, q.ay - ay) < 6), one = { list: [u], nr }; if (p) p.in.push(one); else spots.push({ s: u.s, x: ax, y: ay, ax, ay, e, cell: e ? roomOf(u, e) : null, in: [one] }); });
     });
     /* units on one spot stand in a block, always in the same order; whole blocks are then pushed apart until none overlap */
-    spots.forEach((p) => { p.in.sort((a, b) => a.nr - b.nr); const n = p.in.length; p.cols = Math.ceil(Math.sqrt(n)); p.w = p.cols * BW + (p.many ? 28 : 0); p.h = Math.ceil(n / p.cols) * BH; });
+    spots.forEach((p) => { p.in.sort((a, b) => a.nr - b.nr); const n = p.in.length; p.cell = p.cell || [BW, BH]; p.cols = Math.ceil(Math.sqrt(n)); p.w = p.cols * p.cell[0] + (p.many ? 28 : 0); p.h = Math.ceil(n / p.cols) * p.cell[1]; });
     for (let turn = 0, hit = true; hit && turn < 60; turn++) {
       hit = false;
       for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) {
@@ -167,7 +171,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
         else { const up = Math.abs(dy) < 1 && a.s !== b.s ? (a.s === "r" ? 1 : -1) : dy < 0 ? -1 : 1, m = up * oy / 2; a.y -= m; b.y += m; }
       }
     }
-    return spots.flatMap((p) => p.in.map((m, i) => { const row = Math.floor(i / p.cols), inRow = Math.min(p.cols, p.in.length - row * p.cols); return { list: m.list, s: p.s, x: p.x + ((i % p.cols) - (inRow - 1) / 2) * BW, y: p.y + (row + 0.5) * BH - p.h / 2, w: p.many ? p.w : BW, h: BH, ax: p.ax, ay: p.ay, px: p.x, py: p.y, first: !i }; }));
+    return spots.flatMap((p) => p.in.map((m, i) => { const row = Math.floor(i / p.cols), inRow = Math.min(p.cols, p.in.length - row * p.cols); return { list: m.list, s: p.s, x: p.x + ((i % p.cols) - (inRow - 1) / 2) * p.cell[0], y: p.y + (row + 0.5) * p.cell[1] - p.h / 2, w: p.many ? p.w : p.cell[0], h: p.cell[1], ax: p.ax, ay: p.ay, px: p.x, py: p.y, first: !i }; }));
   }
   /* how far the one picked unit can still go this turn (dashed), and how far it can hit (solid) */
   function drawReach() {
@@ -185,10 +189,11 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     nodes = arrange();
     q(".leads").innerHTML = nodes.filter((n) => n.first && Math.hypot(n.px - n.ax, n.py - n.ay) > 26).map((n) => `<path d="M${(n.px * k).toFixed(1)} ${(n.py * k).toFixed(1)}L${(n.ax * k).toFixed(1)} ${(n.ay * k).toFixed(1)}"/><circle cx="${(n.ax * k).toFixed(1)}" cy="${(n.ay * k).toFixed(1)}" r="${(3 * k).toFixed(2)}"/>`).join("");
     const h = nodes.map((g) => {
-      const u = g.list[0], n = g.list.length, ids = g.list.map((x) => x.id), on = ids.every((i) => picks.has(i)), what = C.SIDES[u.s].name + " " + C.KIND[u.k].name.toLowerCase();
+      const u = g.list[0], n = g.list.length, ids = g.list.map((x) => x.id), on = ids.every((i) => picks.has(i)), e = logo(u), what = C.SIDES[u.s].name + " " + C.KIND[u.k].name.toLowerCase() + (e ? ", " + e.name + " of " + e.of : "");
       const left = st.doc ? g.list.reduce((t, x) => t + C.percent(st.doc, x), 0) / n : 100, cut = Math.max(0, ...g.list.map((x) => x.cut || 0)), load = g.list.reduce((t, x) => t + ((st.aboard || {})[x.id] || 0), 0), all = (f) => !!st.doc && g.list.every((x) => f(x)), tag = cut ? "Cut " + cut : all((x) => C.off(st.doc, x) || C.hushed(st.doc, x)) ? "Off" : all(C.ghost) ? "Hidden" : all((x) => x.up) ? "Surfaced" : "";
       const title = (n === 1 ? u.name + ", " + what : n + " " + what + " units") + (left < 100 ? ". " + Math.round(left) + "% of its strength" : "") + (cut ? ". Cut off for " + cut + (cut === 1 ? " Reaction" : " Reactions") : "") + (load ? ". " + load + " on board" : "") + (tag && !cut ? ". " + { Off: "Switched off", Hidden: "Hidden from the enemy", Surfaced: "On the surface" }[tag] : "");
-      return `<button type="button" class="un${n > 1 ? " crowd" : ""}${ids.some((i) => hl.has(i)) ? " hl" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${on}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px">${sym(u.s, u.k, z)}${left < 100 ? `<u><s style="width:${left}%"></s></u>` : ""}${tag ? `<i data-n="${tag}"></i>` : ""}${load ? `<q class="num">${load}</q>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${on && picks.size === 1 ? `<em>${esc(u.name)}</em>` : ""}</button>`;
+      const bar = left < 100 ? `<u><s style="width:${left}%"></s></u>` : "";
+      return `<button type="button" class="un${n > 1 ? " crowd" : ""}${e ? " sfu" : ""}${ids.some((i) => hl.has(i)) ? " hl" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${on}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px">${e ? `<span class="pl">${emblem(u.s, e, high())}${bar}</span>${under(e) ? `<small>${esc(under(e))}</small>` : ""}` : sym(u.s, u.k, z) + bar}${tag ? `<i data-n="${tag}"></i>` : ""}${load ? `<q class="num">${load}</q>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${on && picks.size === 1 ? `<em>${esc(u.name)}</em>` : ""}</button>`;
     }).join("");
     if (units.__h !== h) { units.innerHTML = units.__h = h; if (back) back(); }
     drawNames();

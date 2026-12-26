@@ -25,6 +25,16 @@ export function sym(side, kind, h = 28) {
     sub: '<path d="M11 18c0-3 4-4 9-4s9 1 9 4-4 4-9 4-9-1-9-4zM19 14v-4h3v4"/>', fighter: t("F"), bomber: t("B"), cas: t("A"), airlift: t("T"), heli: t("H"), jammer: t("E") }[kind] || "";
   return `<svg aria-hidden="true" width="${Math.round(h * 40 / 34)}" height="${h}" viewBox="0 0 40 34"><path d="${fr}" fill="${fill}" stroke="#0A0D0B" stroke-width="2" stroke-linejoin="round"/><g fill="none" stroke="#0A0D0B" stroke-width="2">${g}</g></svg>`;
 }
+/* A specialized special forces unit wears its own emblem instead (e.logo in api/_booklet.js), on a plate cut to it with its side's colour, and its side's shape in the
+   corner. h: how high a square one is; narrow ones are higher and wide ones lower, so that all of them look about the same size */
+export const plateOf = (e, h) => { const r = e.logo.r, t = Math.round(h * (r > 1.3 ? 0.72 : r < 0.8 ? 1.16 : 1)); return [Math.round((t - 6) * r) + 6, t]; };
+export function emblem(side, e, h = 28) {
+  const [w, t] = plateOf(e, h);
+  return `<span class="sfe c${side}${e.logo.flag ? " fl" : e.logo.r === 1 ? " rd" : ""}" style="width:${w}px;height:${t}px"><img src="/img/sf/${esc(e.logo.f)}.webp" alt="" draggable="false" decoding="sync">${flag(side, h < 34 ? 10 : h < 50 ? 13 : 16)}</span>`;
+}
+/* what stands under a flag: "Unit 124 - DPRK" */
+export const under = (e) => (e.logo.flag ? e.name + " - " + e.of.split(", ")[0] : "");
+export const crest = (side, e, h) => `<span class="sfb">${emblem(side, e, h)}${under(e) ? `<small>${esc(under(e))}</small>` : ""}</span>`;
 export const flag = (s, size = 22) => s === "r"
   ? `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 22 22"><path d="M11 1 21 11 11 21 1 11z" fill="var(--red)"/></svg>`
   : `<svg aria-hidden="true" width="${size + 2}" height="${size}" viewBox="0 0 24 22"><path d="M1 4h22v14H1z" fill="var(--blu)"/></svg>`;
