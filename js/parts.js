@@ -5,6 +5,8 @@ const C = window.Core;
 export const unitName = (u) => C.KIND[u.k].name;
 /* where a unit is, in words */
 export const spot = (u) => (u.lon == null ? "Not on the map yet" : C.where(u.lon, u.lat));
+/* the same, but a unit on board something is where its carrier is */
+export const place = (d, u) => { const c = u.on && d.units.find((v) => v.id === u.on); return c ? "Aboard " + c.name : spot(u); };
 /* what is left of a unit, in men or machines: "720 of 1,000 troops" */
 export const troops = (d, u) => { const K = C.KIND[u.k], p = C.percent(d, u); return (p >= 100 ? "" : K.per >= 20 ? num(Math.max(1, Math.round(K.per * p / 100))) + " of " : "What is left of ") + num(K.per) + " " + K.what; };
 export const strength = (d, u) => C.hpOf(d, u) + " of " + C.power(d, u.k).hp;

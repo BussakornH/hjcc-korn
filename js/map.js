@@ -39,7 +39,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
 <g class="water" fill="none">${Object.values(RIVERS).map((d) => `<path d="${d}"/>`).join("")}${Object.values(LAKES).map((d) => `<path class="lake" d="${d}"/>`).join("")}</g>
 <g class="plines" fill="none"></g>
 <g class="line" clip-path="url(#k-land)" fill="none"><path class="par" d="M0 ${Y38}H${M.w}"/><g clip-path="url(#k-r)"><path class="sr" stroke="var(--red)"/></g><g clip-path="url(#k-b)"><path class="sr" stroke="var(--blu)"/></g></g>
-<g class="br" fill="none" stroke-linecap="round" stroke-linejoin="round"></g><g class="leads" fill="none"></g></svg><div class="names"></div><div class="units"></div></div>
+<circle class="rng" fill="none"/><g class="br" fill="none" stroke-linecap="round" stroke-linejoin="round"></g><g class="leads" fill="none"></g></svg><div class="names"></div><div class="units"></div></div>
 <div class="tb ctl"><button type="button" data-z="1" aria-label="Zoom in" title="Zoom in">${ic(I.plus)}</button><button type="button" data-z="-1" aria-label="Zoom out" title="Zoom out">${ic(I.minus)}</button><button type="button" data-z="0" aria-label="Show the whole peninsula" title="Show the whole peninsula">${ic('<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>')}</button></div>
 <div class="mft"><span class="scale"><i class="sbar"></i><span class="skm num"></span></span><span class="key"></span><span class="credit">Map data © OpenStreetMap contributors, Overture Maps</span></div>`;
   const world = host.querySelector(".world"), units = host.querySelector(".units"), q = (s) => host.querySelector(s), all = (s) => [...host.querySelectorAll(s)];
@@ -170,6 +170,11 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     }
     return spots.flatMap((p) => p.in.map((m, i) => { const row = Math.floor(i / p.cols), inRow = Math.min(p.cols, p.in.length - row * p.cols); return { list: m.list, s: p.s, x: p.x + ((i % p.cols) - (inRow - 1) / 2) * BW, y: p.y + (row + 0.5) * BH - p.h / 2, w: p.many ? p.w : BW, h: BH, ax: p.ax, ay: p.ay, px: p.x, py: p.y, first: !i }; }));
   }
+  /* how far the one picked unit can still go this turn */
+  function drawReach() {
+    const el = q(".rng"), r = st.reach; el.style.display = r ? "" : "none"; if (!r) return;
+    const [x, y] = pt([r.lon, r.lat]); el.setAttribute("cx", x.toFixed(1)); el.setAttribute("cy", y.toFixed(1)); el.setAttribute("r", Math.max(1, r.km / (19 * 87.5) * M.w).toFixed(1));
+  }
   function drawUnits() {
     if (!view.w) return;
     const hl = st.hl || new Set(), picks = st.picks || new Set(), z = size(), back = focusMark(units), k = M.w / view.w;
@@ -177,9 +182,9 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     q(".leads").innerHTML = nodes.filter((n) => n.first && Math.hypot(n.px - n.ax, n.py - n.ay) > 26).map((n) => `<path d="M${(n.px * k).toFixed(1)} ${(n.py * k).toFixed(1)}L${(n.ax * k).toFixed(1)} ${(n.ay * k).toFixed(1)}"/><circle cx="${(n.ax * k).toFixed(1)}" cy="${(n.ay * k).toFixed(1)}" r="${(3 * k).toFixed(2)}"/>`).join("");
     const h = nodes.map((g) => {
       const u = g.list[0], n = g.list.length, ids = g.list.map((x) => x.id), on = ids.every((i) => picks.has(i)), what = C.SIDES[u.s].name + " " + C.KIND[u.k].name.toLowerCase();
-      const left = st.doc ? g.list.reduce((t, x) => t + C.percent(st.doc, x), 0) / n : 100, cut = Math.max(0, ...g.list.map((x) => x.cut || 0));
-      const title = (n === 1 ? u.name + ", " + what : n + " " + what + " units") + (left < 100 ? ". " + Math.round(left) + "% of its strength" : "") + (cut ? ". Cut off for " + cut + (cut === 1 ? " Reaction" : " Reactions") : "");
-      return `<button type="button" class="un${n > 1 ? " crowd" : ""}${ids.some((i) => hl.has(i)) ? " hl" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${on}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px">${sym(u.s, u.k, z)}${left < 100 ? `<u><s style="width:${left}%"></s></u>` : ""}${cut ? `<i data-n="Cut ${cut}"></i>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${on && picks.size === 1 ? `<em>${esc(u.name)}</em>` : ""}</button>`;
+      const left = st.doc ? g.list.reduce((t, x) => t + C.percent(st.doc, x), 0) / n : 100, cut = Math.max(0, ...g.list.map((x) => x.cut || 0)), load = g.list.reduce((t, x) => t + ((st.aboard || {})[x.id] || 0), 0);
+      const title = (n === 1 ? u.name + ", " + what : n + " " + what + " units") + (left < 100 ? ". " + Math.round(left) + "% of its strength" : "") + (cut ? ". Cut off for " + cut + (cut === 1 ? " Reaction" : " Reactions") : "") + (load ? ". " + load + " on board" : "");
+      return `<button type="button" class="un${n > 1 ? " crowd" : ""}${ids.some((i) => hl.has(i)) ? " hl" : ""}" data-id="${esc(u.id)}" data-ids="${esc(ids.join(" "))}" aria-pressed="${on}" aria-label="${esc(title)}" title="${esc(title)}" style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px">${sym(u.s, u.k, z)}${left < 100 ? `<u><s style="width:${left}%"></s></u>` : ""}${cut ? `<i data-n="Cut ${cut}"></i>` : ""}${load ? `<q class="num">${load}</q>` : ""}${n > 1 ? `<b class="num">${n}</b>` : ""}${on && picks.size === 1 ? `<em>${esc(u.name)}</em>` : ""}</button>`;
     }).join("");
     if (units.__h !== h) { units.innerHTML = units.__h = h; if (back) back(); }
     drawNames();
@@ -257,7 +262,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
       if (!s.brush) drawBrush(null);
       const key = q(".key"); if (key.__h !== s.key) key.innerHTML = key.__h = s.key || "";
       if (o.watch && !view.moved) layout();
-      drawGround(); drawFine(); if (!drag || !drag.un) drawUnits();
+      drawGround(); drawReach(); drawFine(); if (!drag || !drag.un) drawUnits();
     },
     center(lon, lat, w) { view.cx = lon; view.cy = lat; if (w) view.w = w; layout(); },
     destroy() { ro.disconnect(); document.removeEventListener("keydown", esc_, true); }

@@ -157,6 +157,7 @@ def geo(prov, near):
     W = {k: path(shapely.simplify(shapely.union_all(v), .0015)) for k, v in lakes.items()}
     print("rivers", {k: len(v) for k, v in R.items()}, "lakes", {k: len(v) for k, v in W.items()}, "provinces", {k: len(v["d"]) for k, v in P.items()})
     relief = dict(kind=rle("".join(kind[isk])), high="".join("0123456789abcdefghijklmnopqrstuvwxyz"[int(np.clip(round(v / 100), 0, 35))] for v in mean[isk]))
+    print("ROUGH for core.js:", rle("".join(np.where(kind[isk] == "m", "m", "o"))))
     with open(f"{ROOT}/js/geo.js", "w") as f:
         f.write("/* Shapes for the war map, made by scripts/map.py: do not edit by hand. Paths are in the map picture's own units (2560 by 2052).\n   Provinces as they were in June 1950, put together from today's borders. Borders, rivers and lakes: OpenStreetMap contributors and Overture Maps, ODbL. */\n")
         f.write("export const PROVINCES = " + json.dumps(P, separators=(",", ":")) + ";\nexport const RIVERS = " + json.dumps(R, separators=(",", ":")) + ";\nexport const LAKES = " + json.dumps(W, separators=(",", ":")) + ";\n")

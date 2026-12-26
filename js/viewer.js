@@ -15,7 +15,7 @@ function meter(s) {
   $(s).innerHTML = `<h2>${esc(C.SIDES[s].long)}</h2><strong class="num ${cls(s)}">${m}%</strong>${gauge(s, C.SIDES[s].long, m)}<p class="${low ? cls(s) : "mut"}">${low ? `<b>Below ${C.COLLAPSE}%: the government may collapse</b>` : `May collapse below ${C.COLLAPSE}%`}</p>`;
 }
 /* everything lost that is not troops, in words */
-const GEAR = [["tanks", "tank"], ["guns", "gun"], ["ships", "ship"], ["boats", "submarine"], ["craft", "landing craft", "landing craft"], ["planes", "plane"]];
+const GEAR = [["tanks", "tank"], ["guns", "gun"], ["ships", "ship"], ["boats", "submarine"], ["craft", "landing craft", "landing craft"], ["planes", "plane"], ["helicopters", "helicopter"]];
 function lost(s) {
   const n = data.losses[s], more = GEAR.filter(([k]) => n[k]).map(([k, one, many]) => `${num(n[k])} ${n[k] === 1 ? one : many || one + "s"}`).join(", ");
   return `<div><p>${flag(s, 22)}<strong class="num ${cls(s)}">${num(n.troops || 0)}</strong></p><p class="mut">${esc(C.SIDES[s].name)}${more ? `, and ${more}` : ""}</p></div>`;
