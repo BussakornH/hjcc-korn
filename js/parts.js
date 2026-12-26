@@ -1,5 +1,5 @@
 /* Pieces more than one page draws: unit lines, strength bars, the +/- stepper. */
-import { esc, num } from "./ui.js";
+import { esc, num, plural } from "./ui.js";
 const C = window.Core;
 
 export const unitName = (u) => C.KIND[u.k].name;
@@ -9,8 +9,10 @@ export const spot = (u) => (u.lon == null ? "Not on the map yet" : C.where(u.lon
 export const place = (d, u) => { const c = u.on && d.units.find((v) => v.id === u.on); return c ? "Aboard " + c.name : spot(u); };
 /* waiting to be put on the map by itself: what is on board something comes along with it */
 export const toPlace = (u) => u.lon == null && !u.on;
-/* ", carrying 2 of 5" after what a transport is, once it carries something */
-export const cargoNote = (d, u) => { const h = C.KIND[u.k].hold, n = h ? C.cargo(d, u.id).length : 0; return n ? ", carrying " + n + " of " + h.n : ""; };
+/* ", carrying 3 units, 16 of 20 spaces" after what a transport is, once it carries something */
+export const cargoNote = (d, u) => { const h = C.KIND[u.k].hold, n = h ? C.cargo(d, u.id).length : 0; return n ? ", carrying " + plural(n, "unit") + ", " + C.spaceUsed(d, u) + " of " + h.n + " spaces" : ""; };
+/* "4 spaces": what a type takes on a transport, or nothing where every type takes one */
+export const sizeNote = (c, k) => (C.KIND[c].hold.size ? plural(C.sizeIn(c, k), "space") : "");
 /* what is left of a unit, in men or machines: "720 of 1,000 troops" */
 export const troops = (d, u) => { const K = C.KIND[u.k], p = C.percent(d, u); return (p >= 100 ? "" : K.per >= 20 ? num(Math.max(1, Math.round(K.per * p / 100))) + " of " : "What is left of ") + num(K.per) + " " + K.what; };
 export const strength = (d, u) => C.hpOf(d, u) + " of " + C.power(d, u.k).hp;

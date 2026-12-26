@@ -14,7 +14,7 @@
   };
   const NAME_MAX = 40, RAISE_MAX = 100, TRAIN_COST = 2, MODES = ["buy", "conscription", "ability", "setup"];
   /* name; per: how many one unit is; what they are; cost: tokens to raise one; dom: where it fights; cls: what it counts as when it is shot at;
-     mob: mobility points a turn, each worth 20 km; flak: anti-aircraft guns built in; hold: how many units it carries, of which dom, and which types it cannot */
+     mob: mobility points a turn, each worth 20 km; flak: anti-aircraft guns built in; hold: its spaces, what kind of unit gets on (dom), and how many spaces a type takes if not 1 (size) */
   const KIND = {
     militia: { name: "Militia", per: 1000, what: "troops", cost: 2, dom: "land", cls: "troops", mob: 3, note: "2 extra tokens turn one into infantry." },
     infantry: { name: "Infantry", per: 1000, what: "troops", cost: 4, dom: "land", cls: "troops", mob: 4 },
@@ -25,7 +25,7 @@
     artillery: { name: "Artillery", per: 25, what: "guns", cost: 6, dom: "land", cls: "guns", mob: 3, note: "Fires from behind the line." },
     aa: { name: "Anti-air artillery", per: 20, what: "guns", cost: 4, dom: "land", cls: "guns", mob: 0, note: "Double damage to planes. Cannot move." },
     gun: { name: "Anti-aircraft guns", per: 20, what: "guns", cost: 2, dom: "land", cls: "guns", mob: 0, note: "Cheap cover against planes. Cannot move." },
-    carrier: { name: "Carriers", per: 1, what: "ships", cost: 20, dom: "sea", cls: "ships", mob: 30, flak: 2, hold: { n: 3, dom: "air" }, note: "Capital ship. Base for 3 air units. No attack of its own, only 2 anti-air built in against planes." },
+    carrier: { name: "Carriers", per: 1, what: "ships", cost: 20, dom: "sea", cls: "ships", mob: 30, flak: 2, hold: { n: 20, dom: "air", size: { fighter: 4, bomber: 8, cas: 4, airlift: 12, heli: 2, jammer: 4 } }, note: "Capital ship. 20 spaces for planes: a helicopter takes 2, a fighter or close air support 4, a bomber 8, a transport plane 12. No attack of its own, only 2 anti-air built in against planes." },
     battleship: { name: "Battleships", per: 2, what: "ships", cost: 16, dom: "sea", cls: "ships", mob: 25, flak: 2, note: "Capital ship. Shells targets on land, with 2 anti-air built in." },
     capital: { name: "Cruisers", per: 2, what: "ships", cost: 10, dom: "sea", cls: "ships", mob: 30, flak: 2, note: "Capital ship, with 2 anti-air built in." },
     light: { name: "Destroyers", per: 2, what: "ships", cost: 8, dom: "sea", cls: "ships", mob: 35, flak: 1, note: "Light ship. Hunts submarines, with 1 anti-air built in." },
@@ -36,8 +36,8 @@
     fighter: { name: "Fighters", per: 6, what: "planes", cost: 8, dom: "air", cls: "planes", mob: 40, note: "Best against other planes." },
     bomber: { name: "Bombers", per: 6, what: "planes", cost: 8, dom: "air", cls: "planes", mob: 75, note: "Best against guns and forts." },
     cas: { name: "Close air support", per: 6, what: "planes", cost: 8, dom: "air", cls: "planes", mob: 25, note: "Best against troops. Fire from the ground costs it a tenth of its strongest target’s attack each time it attacks." },
-    airlift: { name: "Transport planes", per: 6, what: "planes", cost: 6, dom: "air", cls: "planes", mob: 60, hold: { n: 2, dom: "land", no: ["tank"] }, note: "One unit carries up to 2 land units, but no tanks." },
-    heli: { name: "Transport helicopters", per: 6, what: "helicopters", cost: 4, dom: "air", cls: "planes", mob: 10, hold: { n: 1, dom: "land", no: ["tank"] }, note: "Carries 1 land unit anywhere, mountains included, but no tanks." },
+    airlift: { name: "Transport planes", per: 6, what: "planes", cost: 6, dom: "air", cls: "planes", mob: 60, hold: { n: 4, dom: "land", size: { tank: 4, artillery: 4 } }, note: "One unit carries 4 units of troops, or 1 of tanks, or 1 of artillery." },
+    heli: { name: "Transport helicopters", per: 6, what: "helicopters", cost: 4, dom: "air", cls: "planes", mob: 10, hold: { n: 2, dom: "land", size: { tank: 2, artillery: 2 } }, note: "One unit carries 2 units of troops, or 1 of tanks, or 1 of artillery, anywhere, mountains included." },
     jammer: { name: "Electronic warfare planes", per: 1, what: "planes", cost: 8, dom: "air", cls: "planes", mob: 50, note: "Halves enemy anti-air in a battle." }
   };
   /* Attack and strength of one full unit: the booklets' attack and defence, times ten. The chairs can change them. */
@@ -348,6 +348,10 @@
   /* what the ground is at a point: p, h, m or x, or nothing at sea and outside Korea */
   const soilAt = (lon, lat) => SOIL[cellAt(lon, lat)] || "";
   const cargo = (d, id) => d.units.filter((u) => u.on === id);
+  /* what a transport of type c can take: the spaces one unit of type k needs in it, or 0 if it cannot get on at all. The owner's numbers, 26 December 2026 */
+  const sizeIn = (c, k) => { const h = KIND[c].hold; return h && KIND[k].dom === h.dom && KIND[k].mob ? (h.size && h.size[k]) || 1 : 0; };
+  /* the spaces taken on a transport. A game saved under the older limits can have more on board than there is room for: it stays, but nobody else gets on */
+  const spaceUsed = (d, c) => cargo(d, c.id).reduce((n, u) => n + sizeIn(c.k, u.k), 0);
   function claim(d, moves) {
     const was = unpack(d.ground), g = was.slice(), keep = { r: new Set(), b: new Set() };
     Object.keys(CITY).forEach((n) => around(cityAt(n), CORE_KM, (i) => keep[d.held[n]].add(i)));
@@ -693,13 +697,13 @@
       }
       const cut = ctx.admin || !us.some((u) => u.cut) ? new Set() : cutOff(d);
       us.forEach((u) => {
-        const K = KIND[u.k]; if (u.s !== c.s || K.dom !== h.dom || u === c || (h.no || []).includes(u.k) || cargo(d, u.id).length) throw err("no-hold");
+        const K = KIND[u.k]; if (u.s !== c.s || K.dom !== h.dom || u === c || cargo(d, u.id).length) throw err("no-hold");
         if (!K.mob) throw err("immobile"); if (cut.has(u.id)) throw err("cut-off");
         if (placed(u) && !placed(c)) throw err("load-first");
         if (placed(u) && !settingUp(d) && !(ctx.admin && a.force) && km([u.lon, u.lat], [c.lon, c.lat]) > LOAD_KM + 0.5) throw err("load-far");
         u.on = c.id; if (placed(c)) { u.lon = c.lon; u.lat = c.lat; }
       });
-      if (cargo(d, c.id).length > h.n) throw err("full");
+      if (spaceUsed(d, c) > h.n) throw err("full");
       return { s: c.s, x: (raised ? raised + ". " : "") + us.map((u) => u.name).join(", ") + (us.length > 1 ? " are" : " is") + " aboard " + c.name };
     },
     /* everyone aboard gets off, or only ids: troops on the nearest land within LOAD_KM, planes next to their ship */
@@ -1211,6 +1215,6 @@
 
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
     CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, losses, viewerOf, valid, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, lineOf, WEAK, SPENT, LAST, POWER, POWER_MAX,
-    CLS, CLS_NAME, HITS, CAS_FIRE, armed, multOf, FIRE, fireOf, inRange, price, mend, limitOf, range, reach, trip, area, spotOf, soilAt, PACE, paceOf, RIVER_KM, settingUp, cargo, solid, POINT_KM, LOAD_KM, NEAR_KM, LOW, LOW_LIMIT, LOW_DICE, ACTS, EVERY, CONSCRIPT_METER, RESEARCH_MAX, SUMMIT_MAX, SUMMIT_SEATS,
+    CLS, CLS_NAME, HITS, CAS_FIRE, armed, multOf, FIRE, fireOf, inRange, price, mend, limitOf, range, reach, trip, area, spotOf, soilAt, PACE, paceOf, RIVER_KM, settingUp, cargo, sizeIn, spaceUsed, solid, POINT_KM, LOAD_KM, NEAR_KM, LOW, LOW_LIMIT, LOW_DICE, ACTS, EVERY, CONSCRIPT_METER, RESEARCH_MAX, SUMMIT_MAX, SUMMIT_SEATS,
     ORDER_MAX, ROUTES, supplyOf, sideName, orderName, offUntil, usedUp, applyFor, delegateOf, personOf };
 });

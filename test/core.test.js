@@ -693,10 +693,10 @@ test("terrain: a unit takes ground along the way it really goes", () => {
   const before = field(deliberating(), [["r", "recon", 127.13, 38.2, "Racer"]]), via = C.trip("recon", [127.13, 38.2], [127.13, 37.05]).via, half = via[Math.floor(via.length / 2)], d = go(before, "Racer", 127.13, 37.05);
   assert.ok(Math.abs(half[0] - 127.13) > 0.15, "the best way is well off the straight line"); assert.equal(holds(before, ...half), "b"); assert.equal(holds(d, ...half), "r");
 });
-test("landing craft carry 5 land units, transport planes 2 and helicopters 1, never tanks by air; carriers are a base for 3 air units", () => {
-  let d = field(started(), [["b", "landing", 126.45, 37.4, "Craft"], ["b", "airlift", 126.8, 37.5, "Lift"], ["b", "heli", 126.8, 37.5, "Heli"], ["b", "carrier", 125.8, 37, "Boxer"], ["b", "tank", 126.75, 37.45, "Tank"], ["b", "aa", 126.75, 37.45, "Flak"], ["b", "infantry", 127.4, 36.35, "Far"], ...[1, 2, 3, 4, 5, 6].map((n) => ["b", "infantry", 126.7, 37.45, "I" + n]), ...[1, 2, 3, 4].map((n) => ["b", "fighter", 126.8, 37.5, "F" + n])]);
+test("landing craft carry 5 land units and what is on board goes along", () => {
+  let d = field(started(), [["b", "landing", 126.45, 37.4, "Craft"], ["b", "carrier", 125.8, 37, "Boxer"], ["b", "tank", 126.75, 37.45, "Tank"], ["b", "aa", 126.75, 37.45, "Flak"], ["b", "infantry", 127.4, 36.35, "Far"], ...[1, 2, 3, 4, 5, 6].map((n) => ["b", "infantry", 126.7, 37.45, "I" + n]), ...[1, 2, 3, 4].map((n) => ["b", "fighter", 126.8, 37.5, "F" + n])]);
   d = run(d, { op: "phase.next", to: "dp" }); const on = (c, ...who) => ({ op: "unit.load", id: id(d, c), ids: who.map((n) => id(d, n)) });
-  bad(d, on("Craft", "I1", "I2", "I3", "I4", "I5", "I6"), "full"); bad(d, on("Lift", "I1", "I2", "I3"), "full"); bad(d, on("Heli", "I1", "I2"), "full"); bad(d, on("Lift", "Tank"), "no-hold"); bad(d, on("Heli", "Tank"), "no-hold"); bad(d, on("Craft", "Flak"), "immobile"); bad(d, on("Craft", "Far"), "load-far"); bad(d, on("Tank", "I1"), "no-hold"); bad(d, on("Craft", "F1"), "no-hold");
+  bad(d, on("Craft", "I1", "I2", "I3", "I4", "I5", "I6"), "full"); bad(d, on("Craft", "Flak"), "immobile"); bad(d, on("Craft", "Far"), "load-far"); bad(d, on("Tank", "I1"), "no-hold"); bad(d, on("Craft", "F1"), "no-hold");
   bad(d, { op: "unit.load", id: id(d, "Boxer"), ids: [1, 2, 3, 4].map((n) => id(d, "F" + n)) }, "load-far");
   d = run(d, on("Craft", "Tank", "I1", "I2", "I3", "I4")); assert.equal(C.cargo(d, id(d, "Craft")).length, 5); bad(d, on("Craft", "I5"), "full"); bad(d, { op: "combat.set", units: [id(d, "I1")] }, "aboard");
   /* the craft sails south, and everybody with it */
@@ -706,6 +706,27 @@ test("landing craft carry 5 land units, transport planes 2 and helicopters 1, ne
   const all = run(d, { op: "unit.unload", id: id(d, "Craft") }); assert.equal(C.cargo(all, id(all, "Craft")).length, 0); ["Tank", "I1", "I4"].forEach((n) => assert.ok(C.solid([named(all, n).lon, named(all, n).lat]), n)); assert.ok(C.valid(all));
   bad(all, { op: "unit.unload", id: id(all, "Craft") }, "empty"); const sunk = run(d, { op: "unit.kill", id: id(d, "Craft") }); assert.deepEqual(["Tank", "I1", "I4", "Craft"].map((n) => !!named(sunk, n)), [false, false, false, false], "everybody on board is lost with it"); assert.equal(sunk.lost.length, 6); assert.match(sunk.log[0].x, /Lost on board: Tank, I1, I2, I3, I4$/); assert.equal(C.cargo(run(sunk, { op: "undo" }), id(d, "Craft")).length, 5);
   const by = run(d, { op: "unit.remove", id: id(d, "Craft") }); assert.equal(named(by, "I1").on, undefined, "taken out by hand is no loss: the units stay");
+});
+/* a transport of type k with these types raised straight into it, for nothing */
+const loaded = (k, ...items) => { const d = add(started(), "b", k, 1, { name: "Base" }); return run(d, { op: "unit.load", id: id(d, "Base"), items: items.map(([k, count]) => ({ k, count })), mode: "setup" }); };
+const takes = (k, ...items) => { const d = loaded(k, ...items); assert.ok(C.valid(d)); return C.spaceUsed(d, named(d, "Base")); }, tooMuch = (k, ...items) => assert.throws(() => loaded(k, ...items), (e) => e.error === "full", k + " " + items);
+test("a carrier has 20 spaces: helicopters take 2, fighters and close air support 4, bombers 8, transport planes 12", () => {
+  assert.deepEqual(["fighter", "bomber", "airlift", "cas", "heli", "jammer"].map((k) => C.sizeIn("carrier", k)), [4, 8, 12, 4, 2, 4]); assert.equal(C.KIND.carrier.hold.n, 20);
+  assert.equal(takes("carrier", ["fighter", 5]), 20); assert.equal(takes("carrier", ["heli", 10]), 20); assert.equal(takes("carrier", ["bomber", 2], ["cas", 1]), 20); assert.equal(takes("carrier", ["airlift", 1], ["bomber", 1]), 20); assert.equal(takes("carrier", ["fighter", 1], ["heli", 1]), 6);
+  tooMuch("carrier", ["fighter", 6]); tooMuch("carrier", ["heli", 11]); tooMuch("carrier", ["bomber", 3]); tooMuch("carrier", ["airlift", 2]); tooMuch("carrier", ["bomber", 2], ["cas", 1], ["heli", 1]);
+  assert.equal(C.sizeIn("carrier", "infantry"), 0); assert.equal(C.sizeIn("tank", "infantry"), 0);
+});
+test("a transport plane carries 4 troops, or 1 tank, or 1 artillery; a helicopter 2 troops, or 1 tank, or 1 artillery", () => {
+  for (const [k, n] of [["airlift", 4], ["heli", 2]]) {
+    for (const t of ["militia", "infantry", "mech", "special", "recon"]) { assert.equal(takes(k, [t, n]), n); tooMuch(k, [t, n + 1]); }
+    for (const t of ["tank", "artillery"]) { assert.equal(takes(k, [t, 1]), n); tooMuch(k, [t, 2]); tooMuch(k, [t, 1], ["infantry", 1]); }
+    tooMuch(k, ["tank", 1], ["artillery", 1]); for (const t of ["aa", "gun", "fighter", "light"]) assert.equal(C.sizeIn(k, t), 0, t);
+  }
+});
+test("a carrier loaded under the older limit keeps its planes, but takes no more until there is space", () => {
+  let d = add(loaded("carrier", ["bomber", 2]), "b", "bomber", 1, { name: "Third" }); d = add(d, "b", "heli", 1, { name: "Heli" }); named(d, "Third").on = id(d, "Base"); assert.ok(C.valid(d)); assert.equal(C.spaceUsed(d, named(d, "Base")), 24);
+  const base = id(d, "Base"), heli = { op: "unit.load", id: base, ids: [id(d, "Heli")] }; bad(d, heli, "full"); const at = go(d, "Base", 125.8, 37); assert.equal(C.cargo(at, base).length, 3);
+  d = run(d, { op: "unit.unload", id: base, ids: [id(d, "Third")] }); assert.equal(C.spaceUsed(run(d, heli), named(d, "Base")), 18);
 });
 test("units aboard hold no ground and take no city", () => {
   let d = field(started(), [["b", "landing", 127.6, 39.2, "Craft"], ["b", "infantry", 127.6, 39.2, "Marines"]]); d = C.apply(d, { op: "unit.load", id: id(d, "Craft"), ids: [id(d, "Marines")] }, ctx());

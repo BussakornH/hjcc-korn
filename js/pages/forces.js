@@ -1,7 +1,7 @@
 /* Forces page. Pattern: list / index in two views: one side by type, where units are added and kept, and both sides next to each other
    as cards, with a tray under them that shows who fights on Combat. */
 import { esc, ic, I, cls, fill, toast, sym, num, plural, errText } from "../ui.js";
-import { stepper, strength, troops, hpBar, spot, place, cutNote, cargoNote, toPlace } from "../parts.js";
+import { stepper, strength, troops, hpBar, spot, place, cutNote, cargoNote, sizeNote, toPlace } from "../parts.js";
 const C = window.Core;
 const ARMS = [["land", "Army"], ["sea", "Navy"], ["air", "Air force"]];
 const total = (us, f) => us.reduce((t, u) => t + f(u), 0);
@@ -136,26 +136,25 @@ ${u.done && d.undo[0] && d.undo[0].k === u.doneK ? `<div class="ft" role="status
 }
 /* ---------- the pop-up for what a transport carries ----------
    ctx.u.load: ids (the transports to fill, one after the other), at (which one), pick (units that already exist), make (new units by type), mode, err */
-const fits = (h, k) => C.KIND[k].dom === h.dom && C.KIND[k].mob && !(h.no || []).includes(k);
-const ready = (d, c) => { const h = C.KIND[c.k].hold; return d.units.filter((v) => v.s === c.s && v.id !== c.id && !v.on && fits(h, v.k) && !C.cargo(d, v.id).length && (v.lon == null || (c.lon != null && !v.cut && (C.settingUp(d) || C.km([v.lon, v.lat], [c.lon, c.lat]) <= C.LOAD_KM)))); };
-const FULL = (q) => "All " + q.h.n + " places are taken. Take something out first.";
+const ready = (d, c) => d.units.filter((v) => v.s === c.s && v.id !== c.id && !v.on && C.sizeIn(c.k, v.k) && !C.cargo(d, v.id).length && (v.lon == null || (c.lon != null && !v.cut && (C.settingUp(d) || C.km([v.lon, v.lat], [c.lon, c.lat]) <= C.LOAD_KM))));
+const FULL = (q, k) => C.KIND[k].name + ": " + plural(C.sizeIn(q.c.k, k), "space") + " needed, " + Math.max(0, q.room) + " free. Take something out first.";
 const RAISE = ["buy", "ability", "setup"];
 /* what the pop-up is about, worked out again on every redraw: another chair may have moved or removed units meanwhile */
 function loading(ctx) {
   const L = ctx.u.load, d = ctx.doc, c = L && d.units.find((x) => x.id === L.ids[L.at]); if (!c || c.on) return null;
-  const h = C.KIND[c.k].hold, on = C.cargo(d, c.id), free = ready(d, c), pick = L.pick.filter((id) => free.some((v) => v.id === id)), kinds = Object.keys(C.KIND).filter((k) => fits(h, k)), make = kinds.filter((k) => L.make[k]).map((k) => ({ k, count: L.make[k] }));
-  const fresh = total(make, (m) => m.count), n = pick.length + fresh, room = h.n - on.length - n, cost = L.mode === "buy" ? total(make, (m) => m.count * C.price(d, m.k)) : 0, can = C.limitOf(d, c.s) - d.raised[c.s];
+  const h = C.KIND[c.k].hold, on = C.cargo(d, c.id), free = ready(d, c), pick = L.pick.filter((id) => free.some((v) => v.id === id)), kinds = Object.keys(C.KIND).filter((k) => C.sizeIn(c.k, k)), make = kinds.filter((k) => L.make[k]).map((k) => ({ k, count: L.make[k] }));
+  const fresh = total(make, (m) => m.count), n = pick.length + fresh, size = (k) => C.sizeIn(c.k, k), taken = C.spaceUsed(d, c) + total(make, (m) => m.count * size(m.k)) + total(pick, (id) => size(free.find((v) => v.id === id).k)), room = h.n - taken, cost = L.mode === "buy" ? total(make, (m) => m.count * C.price(d, m.k)) : 0, can = C.limitOf(d, c.s) - d.raised[c.s];
   const problem = cost > d.tok[c.s] ? `That is ${plural(cost - d.tok[c.s], "token")} more than this side has.` : L.mode === "buy" && fresh > can ? `Only ${can > 0 ? can : "no"} more ${can === 1 ? "unit" : "units"} can be raised with tokens this turn.` : "";
-  return { L, d, c, h, on, free, pick, kinds, make, n, room, cost, problem };
+  return { L, d, c, h, on, free, pick, kinds, make, n, taken, room, cost, problem };
 }
 function loadBox(ctx) {
-  const q = loading(ctx); if (!q) return ""; const { L, d, c, h, on, free, pick, kinds, n, room, cost, problem } = q, what = h.dom === "land" ? "land units" : "planes", tell = L.err || problem, taken = on.length + n;
-  return `<div class="hd"><div style="min-width:0"><h2 id="fDt" class="wrap">Load ${esc(c.name)}</h2><span class="meta" role="status">${taken} of ${h.n} places taken${L.ids.length > 1 ? `. Transport ${L.at + 1} of ${L.ids.length}` : ""}</span></div><button type="button" class="bt sq" data-act="frc.ldclose" aria-label="Close" title="Close">${ic(I.no)}</button></div>
-<div class="sc">${on.length ? `<h3 class="sub">On board</h3>${on.map((v) => `<div class="row low">${sym(v.s, v.k, 24)}<span class="t wrap">${esc(v.name)}</span><button type="button" class="bt sm" data-act="frc.off" data-id="${esc(v.id)}" aria-label="Take ${esc(v.name)} off">Take off</button></div>`).join("")}` : ""}
+  const q = loading(ctx); if (!q) return ""; const { L, d, c, h, on, free, pick, kinds, n, taken, room, cost, problem } = q, what = h.dom === "land" ? "land units" : "planes", tell = L.err || problem, size = (k) => { const t = sizeNote(c.k, k); return t && `<span class="meta num">${t}</span>`; };
+  return `<div class="hd"><div style="min-width:0"><h2 id="fDt" class="wrap">Load ${esc(c.name)}</h2><span class="meta" role="status">${taken} of ${h.n} spaces taken${L.ids.length > 1 ? `. Transport ${L.at + 1} of ${L.ids.length}` : ""}</span></div><button type="button" class="bt sq" data-act="frc.ldclose" aria-label="Close" title="Close">${ic(I.no)}</button></div>
+<div class="sc">${on.length ? `<h3 class="sub">On board</h3>${on.map((v) => `<div class="row low">${sym(v.s, v.k, 24)}<span class="t wrap">${esc(v.name)}</span>${size(v.k)}<button type="button" class="bt sm" data-act="frc.off" data-id="${esc(v.id)}" aria-label="Take ${esc(v.name)} off">Take off</button></div>`).join("")}` : ""}
 <div class="ldh"><h3>Raise new ${what}</h3><div class="seg" role="group" aria-label="How they are raised">${RAISE.map((m) => `<button type="button" aria-pressed="${L.mode === m}" data-act="frc.ldmode" data-m="${m}">${MODES[m]}</button>`).join("")}</div></div>
-${kinds.map((k) => `<div class="row low">${sym(c.s, k, 24)}<span class="t">${esc(C.KIND[k].name)}</span><span class="meta num">${L.mode === "buy" ? plural(C.price(d, k), "token") + " each" : "free"}</span>${stepper(L.make[k] || 0, "frc.ldless", "frc.ldmore", `data-w="${k}"`, C.KIND[k].name)}</div>`).join("")}
-<h3 class="sub">Units you already have</h3>${free.length ? free.map((v) => `<button type="button" role="checkbox" class="row low" data-rep data-act="frc.ldpick" data-id="${esc(v.id)}" aria-checked="${pick.includes(v.id)}"><span class="box">${pick.includes(v.id) ? ic(I.yes, 14, 2.5) : ""}</span>${sym(v.s, v.k, 24)}<span class="t"><span class="wrap">${esc(v.name)}</span></span><span class="meta">${esc(spot(v))}</span></button>`).join("") : `<p class="pad hint">None can get on board now. ${c.lon == null ? "Units already on the map can get on once this transport is placed." : `They have to wait to be placed, or stand within ${C.LOAD_KM} km.`}</p>`}</div>
-<div class="ft">${tell ? `<p role="alert" class="red" style="flex:1;align-self:center">${esc(tell)}</p>` : `<span class="meta num" style="flex:1;align-self:center">${room ? plural(room, "place") + " free" : "Full"}${L.mode === "buy" ? `. ${d.tok[c.s] - cost} tokens left after this` : ""}</span>`}<button type="button" class="bt" data-act="frc.ldskip">${on.length || L.did ? "Done" : "Leave empty"}</button><button type="button" class="bt ${n && !problem ? "go" : ""}" data-act="frc.ldgo">${n ? "Load " + plural(n, "unit") + (cost ? " for " + plural(cost, "token") : "") : "Load units"}</button></div>`;
+${kinds.map((k) => `<div class="row low">${sym(c.s, k, 24)}<span class="t">${esc(C.KIND[k].name)}</span><span class="meta num">${L.mode === "buy" ? [sizeNote(c.k, k), plural(C.price(d, k), "token")].filter(Boolean).join(", ") + " each" : [sizeNote(c.k, k), "free"].filter(Boolean).join(", ")}</span>${stepper(L.make[k] || 0, "frc.ldless", "frc.ldmore", `data-w="${k}"`, C.KIND[k].name)}</div>`).join("")}
+<h3 class="sub">Units you already have</h3>${free.length ? free.map((v) => `<button type="button" role="checkbox" class="row low" data-rep data-act="frc.ldpick" data-id="${esc(v.id)}" aria-checked="${pick.includes(v.id)}"><span class="box">${pick.includes(v.id) ? ic(I.yes, 14, 2.5) : ""}</span>${sym(v.s, v.k, 24)}<span class="t"><span class="wrap">${esc(v.name)}</span></span><span class="meta">${esc([spot(v), sizeNote(c.k, v.k)].filter(Boolean).join(", "))}</span></button>`).join("") : `<p class="pad hint">None can get on board now. ${c.lon == null ? "Units already on the map can get on once this transport is placed." : `They have to wait to be placed, or stand within ${C.LOAD_KM} km.`}</p>`}</div>
+<div class="ft">${tell ? `<p role="alert" class="red" style="flex:1;align-self:center">${esc(tell)}</p>` : `<span class="meta num" style="flex:1;align-self:center">${room > 0 ? plural(room, "space") + " free" : "Full"}${L.mode === "buy" ? `. ${d.tok[c.s] - cost} tokens left after this` : ""}</span>`}<button type="button" class="bt" data-act="frc.ldskip">${on.length || L.did ? "Done" : "Leave empty"}</button><button type="button" class="bt ${n && !problem ? "go" : ""}" data-act="frc.ldgo">${n ? "Load " + plural(n, "unit") + (cost ? " for " + plural(cost, "token") : "") : "Load units"}</button></div>`;
 }
 /* keeps the pop-up in step with the game. The browser's own dialog holds the focus inside, closes on Escape and gives the focus back */
 function drawLoad(ctx) {
@@ -255,8 +254,8 @@ ${both ? "" : `<div class="seg" role="group" aria-label="Side">${["r", "b"].map(
     "frc.ldskip": (b, ctx) => nextLoad(ctx),
     "frc.ldmode": (b, ctx) => { Object.assign(ctx.u.load, { mode: b.dataset.m, err: "" }); ctx.redraw(); },
     "frc.ldless": (b, ctx) => { const L = ctx.u.load, k = b.dataset.w; L.make[k] = Math.max(0, (L.make[k] || 0) - 1); L.err = ""; ctx.redraw(); },
-    "frc.ldmore": (b, ctx) => { const q = loading(ctx), k = b.dataset.w; if (!q) return; if (q.room < 1) q.L.err = FULL(q); else { q.L.make[k] = (q.L.make[k] || 0) + 1; q.L.err = ""; } ctx.redraw(); },
-    "frc.ldpick": (b, ctx) => { const q = loading(ctx), id = b.dataset.id; if (!q) return; if (q.pick.includes(id)) { q.L.pick = q.pick.filter((i) => i !== id); q.L.err = ""; } else if (q.room < 1) q.L.err = FULL(q); else { q.L.pick = q.pick.concat(id); q.L.err = ""; } ctx.redraw(); },
+    "frc.ldmore": (b, ctx) => { const q = loading(ctx), k = b.dataset.w; if (!q) return; if (q.room < C.sizeIn(q.c.k, k)) q.L.err = FULL(q, k); else { q.L.make[k] = (q.L.make[k] || 0) + 1; q.L.err = ""; } ctx.redraw(); },
+    "frc.ldpick": (b, ctx) => { const q = loading(ctx), id = b.dataset.id; if (!q) return; const v = q.free.find((x) => x.id === id); if (!v) return; if (q.pick.includes(id)) { q.L.pick = q.pick.filter((i) => i !== id); q.L.err = ""; } else if (q.room < C.sizeIn(q.c.k, v.k)) q.L.err = FULL(q, v.k); else { q.L.pick = q.pick.concat(id); q.L.err = ""; } ctx.redraw(); },
     "frc.off": async (b, ctx) => { const L = ctx.u.load, r = await ctx.act({ op: "unit.unload", id: L.ids[L.at], ids: [b.dataset.id] }); L.err = r.ok ? "" : errText(r.error); L.did = true; if (r.ok) done(ctx); else ctx.redraw(); },
     "frc.ldgo": async (b, ctx) => {
       const q = loading(ctx); if (!q) return; if (q.problem) return;
