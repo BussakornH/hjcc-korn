@@ -39,7 +39,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
 <g class="water" fill="none">${Object.values(RIVERS).map((d) => `<path d="${d}"/>`).join("")}${Object.values(LAKES).map((d) => `<path class="lake" d="${d}"/>`).join("")}</g>
 <g class="plines" fill="none"></g>
 <g class="line" clip-path="url(#k-land)" fill="none"><path class="par" d="M0 ${Y38}H${M.w}"/><g clip-path="url(#k-r)"><path class="sr" stroke="var(--red)"/></g><g clip-path="url(#k-b)"><path class="sr" stroke="var(--blu)"/></g></g>
-<circle class="rng" fill="none"/><g class="br" fill="none" stroke-linecap="round" stroke-linejoin="round"></g><g class="leads" fill="none"></g></svg><div class="names"></div><div class="units"></div></div>
+<circle class="rng" fill="none"/><circle class="rng hits" fill="none"/><g class="br" fill="none" stroke-linecap="round" stroke-linejoin="round"></g><g class="leads" fill="none"></g></svg><div class="names"></div><div class="units"></div></div>
 <div class="tb ctl"><button type="button" data-z="1" aria-label="Zoom in" title="Zoom in">${ic(I.plus)}</button><button type="button" data-z="-1" aria-label="Zoom out" title="Zoom out">${ic(I.minus)}</button><button type="button" data-z="0" aria-label="Show the whole peninsula" title="Show the whole peninsula">${ic('<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>')}</button></div>
 <div class="mft"><span class="scale"><i class="sbar"></i><span class="skm num"></span></span><span class="key"></span><span class="credit">Map data © OpenStreetMap contributors, Overture Maps</span></div>`;
   const world = host.querySelector(".world"), units = host.querySelector(".units"), q = (s) => host.querySelector(s), all = (s) => [...host.querySelectorAll(s)];
@@ -48,15 +48,17 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
 
   /* the starting zoom follows the height as well as the width, so a wide window still shows the whole peninsula */
   const room = () => host.clientHeight - (o.watch ? q(".mft").offsetHeight : 0), drawn = () => host.getBoundingClientRect().width / host.clientWidth || 1;   /* drawn: the viewer screen is enlarged as a whole */
+  /* the viewer screen, zoomed all the way out: from Jeju to the Tumen, and no further, so the map fills its window */
+  const whole = () => Math.max(host.clientWidth, room() / ASPECT * 1.15);
   function fit() {
-    if (o.watch) { if (!view.w || !view.moved) { const all = Math.max(host.clientWidth, room() / ASPECT); view.w = all * (view.all ? 1 : 1.5); view.cx = 127.5; view.cy = view.all ? 38.05 : Math.max(36.6, Math.min(40, st.at || 38)); } return; }
+    if (o.watch) { if (!view.w || !view.moved) { view.w = view.all ? whole() : Math.max(host.clientWidth, room() / ASPECT) * 1.5; view.cx = 127.5; view.cy = view.all ? 38.05 : Math.max(36.6, Math.min(40, st.at || 38)); } return; }
     if (!view.w) { view.w = Math.max(host.clientWidth, 1300, Math.min(host.clientWidth * 2.1, host.clientHeight * 2)); view.cx = 127.4; view.cy = 37.9; }
   }
   function layout() {
     fit();
     const W = view.w, H = W * ASPECT, hw = host.clientWidth, hh = room();
-    /* the map can be pulled a quarter of the window past its edge, never out of sight */
-    const held = (at, seen) => (seen >= 0.8 ? 0.5 : Math.max(seen / 4, Math.min(1 - seen / 4, at)));
+    /* the map can be pulled a quarter of the window past its edge, never out of sight; on the viewer screen not past it at all */
+    const held = (at, seen) => (o.watch ? (seen >= 1 ? 0.5 : Math.max(seen / 2, Math.min(1 - seen / 2, at))) : seen >= 0.8 ? 0.5 : Math.max(seen / 4, Math.min(1 - seen / 4, at)));
     view.cx = M.lon0 + held(lx(view.cx), hw / W) * (M.lon1 - M.lon0); view.cy = M.lat1 - held(ly(view.cy), hh / H) * (M.lat1 - M.lat0);
     world.style.width = W + "px"; world.style.height = H + "px";
     world.style.left = Math.round(hw / 2 - lx(view.cx) * W) + "px"; world.style.top = Math.round(hh / 2 - ly(view.cy) * H) + "px";
@@ -70,7 +72,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     const r = world.getBoundingClientRect(), hr = host.getBoundingClientRect();
     px = px == null ? hr.left + hr.width / 2 : px; py = py == null ? hr.top + hr.height / 2 : py;
     const lon = M.lon0 + (px - r.left) / r.width * (M.lon1 - M.lon0), lat = M.lat1 - (py - r.top) / r.height * (M.lat1 - M.lat0);
-    const w2 = Math.max(host.clientWidth * 0.9, Math.min(10260, view.w * f));
+    const w2 = Math.max(o.watch ? whole() : host.clientWidth * 0.9, Math.min(10260, view.w * f));
     const k = view.w / w2; view.moved = true;
     view.cx = lon - (lon - view.cx) * k; view.cy = lat - (lat - view.cy) * k; view.w = w2;
     layout();
@@ -110,7 +112,9 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     };
     const long = (t, z) => t.length * z * 0.6 + 4;
     /* a city a side holds has that side's colour and shape (diamond or square); a contested one says so and has a frame */
-    if (st.cities !== false) C.CITIES.filter((c) => c[3] || W > 2600).forEach((c) => {
+    const towns = st.cities === false ? [] : C.CITIES.filter((c) => c[3] || W > 2600);
+    towns.forEach((c) => { const [x, y] = at(c[1], c[2]); taken.push([x - 6, y - 6, x + 6, y + 6]); });   /* no name lies on a city's mark */
+    towns.forEach((c) => {
       const s = d.held[c[0]], hot = d.siege[c[0]], [x, y] = at(c[1], c[2]), t = c[0] + (hot ? ", contested" : ""), w = long(t, 12), k = w / 2 + 9;
       put("city" + (s ? " own " + cls(s) : "") + (hot ? " hot" : ""), esc(t), x, y, w, 15, [[k, 0], [-k, 0], [0, 15], [0, -15], [k, 12], [k, -12], [-k, 12], [-k, -12]], !!hot, `<i class="dot${s ? " own " + cls(s) : ""}${hot ? " hot" : ""}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"></i>`);
     });
@@ -170,9 +174,10 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     }
     return spots.flatMap((p) => p.in.map((m, i) => { const row = Math.floor(i / p.cols), inRow = Math.min(p.cols, p.in.length - row * p.cols); return { list: m.list, s: p.s, x: p.x + ((i % p.cols) - (inRow - 1) / 2) * BW, y: p.y + (row + 0.5) * BH - p.h / 2, w: p.many ? p.w : BW, h: BH, ax: p.ax, ay: p.ay, px: p.x, py: p.y, first: !i }; }));
   }
-  /* how far the one picked unit can still go this turn */
-  function drawReach() {
-    const el = q(".rng"), r = st.reach; el.style.display = r ? "" : "none"; if (!r) return;
+  /* how far the one picked unit can still go this turn (dashed), and how far it can hit (solid) */
+  function drawReach() { ring(q(".rng"), st.reach); ring(q(".rng.hits"), st.fire); }
+  function ring(el, r) {
+    el.style.display = r ? "" : "none"; if (!r) return;
     const [x, y] = pt([r.lon, r.lat]); el.setAttribute("cx", x.toFixed(1)); el.setAttribute("cy", y.toFixed(1)); el.setAttribute("r", Math.max(1, r.km / (19 * 87.5) * M.w).toFixed(1));
   }
   function drawUnits() {

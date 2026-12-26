@@ -12,13 +12,13 @@ let data = null, skew = 0, map = null;
 function fit() { app.style.setProperty("--z", Math.max(.7, Math.min(innerWidth / 1280, innerHeight / 680)).toFixed(3)); }
 function meter(s) {
   const m = data.meter[s], low = m < C.COLLAPSE;
-  $(s).innerHTML = `<h2>${esc(C.SIDES[s].long)}</h2><strong class="num ${cls(s)}">${m}%</strong>${gauge(s, C.SIDES[s].long, m)}<p class="${low ? cls(s) : "mut"}">${low ? `<b>Below ${C.COLLAPSE}%: the government may collapse</b>` : `May collapse below ${C.COLLAPSE}%`}</p>`;
+  $(s).innerHTML = `<h2>${esc(C.SIDES[s].long)}</h2><span class="of">Political meter</span><strong class="num ${cls(s)}">${m}%</strong>${gauge(s, C.SIDES[s].long, m)}<p class="${low ? cls(s) : "mut"}">${low ? `<b>Below ${C.COLLAPSE}%: the government can now collapse</b>` : `Below ${C.COLLAPSE}%, the government can collapse`}</p>`;
 }
 /* everything lost that is not troops, in words */
 const GEAR = [["tanks", "tank"], ["guns", "gun"], ["ships", "ship"], ["boats", "submarine"], ["craft", "landing craft", "landing craft"], ["planes", "plane"], ["helicopters", "helicopter"]];
 function lost(s) {
   const n = data.losses[s], more = GEAR.filter(([k]) => n[k]).map(([k, one, many]) => `${num(n[k])} ${n[k] === 1 ? one : many || one + "s"}`).join(", ");
-  return `<div><p>${flag(s, 22)}<strong class="num ${cls(s)}">${num(n.troops || 0)}</strong></p><p class="mut">${esc(C.SIDES[s].name)}${more ? `, and ${more}` : ""}</p></div>`;
+  return `<div><p><strong class="num ${cls(s)}">${num(n.troops || 0)}</strong></p><p class="mut">${flag(s, 14)} ${esc(C.SIDES[s].name)}${more ? `, and ${more}` : ""}</p></div>`;
 }
 /* where the fighting is: the middle latitude of the front and of what is contested */
 function front(d) {

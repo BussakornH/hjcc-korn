@@ -69,7 +69,7 @@ button.row:hover,a.row:hover{background:var(--b2)}
 .un i{position:absolute;inset:-5px;border:2px dotted var(--ink)}
 .un i::after{content:attr(data-n);position:absolute;right:-2px;top:-17px;padding:0 4px;background:var(--b1);border:1px solid var(--ink);font:700 12px/14px B612,Verdana,sans-serif;color:var(--ink);white-space:nowrap}
 .un q{position:absolute;right:-7px;top:-7px;min-width:16px;padding:0 3px;font-size:12px;line-height:15px;text-align:center;background:var(--b1);border:1px solid var(--ink);color:var(--ink)}.un q::before,.un q::after{content:none}
-.rng{stroke:var(--act);stroke-width:1.5;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}
+.rng{stroke:var(--act);stroke-width:1.5;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}.rng.hits{stroke:var(--ink);stroke-dasharray:none}
 .un em{position:absolute;left:50%;top:-25px;transform:translateX(-50%);font-style:normal;font-size:12px;line-height:18px;padding:0 6px;background:var(--b1);border:1px solid var(--act);white-space:nowrap;color:var(--ink);pointer-events:none}
 .un[aria-pressed=true]{z-index:2}.un[aria-pressed=true]::before{content:"";position:absolute;inset:-3px;border:2px solid var(--act)}
 .nm.city{color:var(--mut);line-height:1}.nm.city.red{color:var(--red)}.nm.city.blu{color:var(--blu)}.nm.city.hot{font-weight:700}
@@ -94,6 +94,7 @@ button.row:hover,a.row:hover{background:var(--b2)}
 .key{display:flex;gap:16px;color:var(--ink)}.key span{display:flex;align-items:center;gap:6px}.key i{flex:none;width:20px;height:12px;border:1px solid var(--ed);--c:var(--red)}.key .b{--c:var(--blu)}
 .key .f{background:color-mix(in srgb,var(--c) 28%,transparent)}
 .key .h{background:repeating-linear-gradient(135deg,var(--c) 0 1.5px,transparent 1.5px 5px)}.key .h.b{background:repeating-linear-gradient(45deg,var(--c) 0 1.5px,transparent 1.5px 5px)}
+.key .ring{width:14px;height:14px;border:1.5px dashed var(--act);border-radius:50%}.key .ring.hits{border:1.5px solid var(--ink)}.vw .key .x{border-color:var(--ink)}
 .key .x{background:repeating-linear-gradient(135deg,var(--red) 0 2px,transparent 2px 4px,var(--blu) 4px 6px,transparent 6px 8px)}
 @container (max-width:1050px){.mft{flex-wrap:wrap}.key{order:3;width:100%;gap:14px}}
 .ctl{right:12px;bottom:40px;flex-direction:column}.ctl button{border-right:0!important;padding:0!important}.ctl button+button{border-top:1px solid var(--ln)}
@@ -143,17 +144,18 @@ button.row:hover,a.row:hover{background:var(--b2)}
 .vw{--mid:calc((100vh / var(--z,1) - 206px) * 1.45);zoom:var(--z,1);height:calc(100vh / var(--z,1));min-width:960px;background:var(--b1)}
 .vw header{flex:none;height:64px;padding:0 20px 0 14px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;border-bottom:1px solid var(--ln)}
 .vw header img{height:46px}.vw .end{text-align:right;justify-self:end}.vw header .end{display:flex;gap:8px}.vw header .bt{min-height:36px}
-.vt{display:flex;align-items:center}.vt div{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:12px;padding:0 24px;line-height:1.25}.vt div+div{border-left:1px solid var(--ln)}.vt strong{grid-column:2;grid-row:1/3;font-size:34px;line-height:1}.vt span{font-size:14px;text-align:right}.vt span:first-child{font-weight:700}
+.vt{display:flex;align-items:center}.vt div{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:12px;padding:0 24px;line-height:1.25}.vt div+div{border-left:1px solid var(--ln)}.vt strong{grid-column:2;grid-row:1/3;font-size:26px;line-height:1}.vt span{font-size:14px;text-align:right}.vt span:first-child{font-weight:700}
 /* the map is as wide as the whole peninsula needs at this height; the meters share the rest */
 .vw main,.vw footer{display:grid;grid-template-columns:minmax(264px,1fr) min(100% - 528px,var(--mid)) minmax(264px,1fr)}.vw main{flex:1;min-height:0}
 .vm{padding:16px 14px 12px;display:flex;flex-direction:column;align-items:center;text-align:center;min-height:0}
 .vm h2{font-size:22px;line-height:1.2;max-width:9em;text-wrap:balance}.vm h2:only-of-type{min-height:54px;display:grid;place-items:center}.vm>strong{font-size:76px;line-height:1.1;letter-spacing:-.02em;margin:2px 0 8px}
+.vm .of{color:var(--mut);font-size:16px;line-height:1.3}
 .vm svg{flex:1;min-height:0;width:auto;max-width:100%}.vm>p{flex:none;font-size:14px;line-height:1.35;min-height:38px;margin-top:8px;text-wrap:balance}
 /* seen whole, the peninsula is small: a thin front, faint provinces and rivers, so the contested ground stands out */
 .vmap .wide .line path{stroke-width:3.4}.vmap .wide .line .par{stroke-width:1}.vmap .wide .plines{opacity:.45}.vmap .wide .water{opacity:.35}.vmap .wide .sh{stroke:var(--ink);stroke-width:1.2;vector-effect:non-scaling-stroke}
 .vmap{position:relative;min-width:0;display:flex;border:solid var(--ln);border-width:0 1px}.vmap .map{flex:1}
 .vw footer{flex:none;min-height:92px;padding:8px 0;align-items:center;text-align:center;border-top:1px solid var(--ln);background:var(--b2)}
-.vw footer h2{font-size:22px}.vw footer div{padding:0 12px}.vw footer div p:first-child{display:inline-flex;align-items:center;gap:12px}.vw footer strong{font-size:40px;line-height:1.1}.vw footer .mut{font-size:14px;line-height:1.35;text-wrap:balance}
+.vw footer h2{font-size:22px}.vw footer div{padding:0 12px}.vw footer div p:first-child{display:inline-flex;align-items:center;gap:12px}.vw footer .mut svg{vertical-align:-2px}.vw footer strong{font-size:40px;line-height:1.1}.vw footer .mut{font-size:14px;line-height:1.35;text-wrap:balance}
 /* a press that takes a moment: the button dims, but only after 0.2 s, so nothing blinks on a quick line */
 .app [aria-busy=true]{cursor:progress;opacity:.55;transition:opacity 0s .2s}
 @media (prefers-reduced-motion:reduce){.app *{transition:none!important}}

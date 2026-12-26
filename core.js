@@ -46,6 +46,12 @@
     carrier: [60, 120], battleship: [130, 110], capital: [100, 100], light: [80, 80], frigate: [60, 70], gunboat: [40, 40], sub: [80, 30], landing: [10, 50],
     fighter: [70, 50], bomber: [90, 40], cas: [70, 60], airlift: [0, 40], heli: [0, 30], jammer: [0, 30]
   };
+  /* How far a type can hit, in km, sized for the map and not after the real guns. Agreed with the owner on 26 December 2026; the chairs can change it. */
+  const FIRE = {
+    militia: 20, infantry: 20, mech: 20, special: 20, recon: 20, tank: 20, artillery: 40, aa: 40, gun: 40,
+    carrier: 20, battleship: 50, capital: 50, light: 30, frigate: 30, gunboat: 30, sub: 30, landing: 20,
+    fighter: 100, bomber: 100, cas: 100, airlift: 20, heli: 20, jammer: 100
+  };
   /* what games saved before the unit sheet counted with: a damaged unit keeps its share of the new strength */
   const OLD_HP = { special: 80, light: 70, fighter: 40, cas: 40 };
   /* Matchups: what a type's attack is multiplied by against each class of target, in the order of CLS */
@@ -144,7 +150,7 @@
   /* what came with the full rules: price (token prices the chairs changed), acts (actions used this Deliberation; kill: the day of the last assassination), drafted (conscriptions
      this game), labs (tokens put into research this turn), fine (tokens missing at the next Deliberation), closed (ports and supply routes shut by sabotage, and in which turn),
      orders (directives), people (characters), summits, and over (who won, once a government collapsed) */
-  function books() { const none = () => ({ press: 0, prop: 0, spy: 0, sab: 0, kill: 0 }); return { rules: 2, price: {}, acts: { r: none(), b: none() }, drafted: { r: 0, b: 0 }, labs: { r: 0, b: 0 }, fine: { r: 0, b: 0 }, closed: [], orders: [], people: [], summits: [], over: null }; }
+  function books() { const none = () => ({ press: 0, prop: 0, spy: 0, sab: 0, kill: 0 }); return { rules: 2, price: {}, fire: {}, acts: { r: none(), b: none() }, drafted: { r: 0, b: 0 }, labs: { r: 0, b: 0 }, fine: { r: 0, b: 0 }, closed: [], orders: [], people: [], summits: [], over: null }; }
   /* who holds which city, which are contested and since which Reaction, what the chairs still have to decide, and the meter already lost to surrenders this Reaction */
   function holders() { return { held: Object.fromEntries(Object.keys(CITY).map((n) => [n, CITY[n].s])), siege: {}, check: [], fell: { r: 0, b: 0 } }; }
   const phaseName = (d) => (d.ph === "dp" || d.ph === "rp" ? PHASE[d.ph].name + " " + d.turn : PHASE[d.ph].name);
@@ -255,7 +261,7 @@
     d.ground = pack(g);
   }
   /* who fights whom and at what strength, as one line of text */
-  const lineOf = (d) => d.combat.att + d.combat.far + d.combat.u.slice().sort().map((id) => { const u = d.units.find((x) => x.id === id); return " " + id + ":" + (u ? hpOf(d, u) : 0); }).join("");
+  const lineOf = (d) => d.combat.att + d.combat.far + d.combat.u.slice().sort().map((id) => { const u = d.units.find((x) => x.id === id); return " " + id + ":" + (u ? hpOf(d, u) + "@" + u.lon + "," + u.lat + "~" + fireOf(d, u.k) : 0); }).join("");
   const everyone = (d) => ["r", "b"].flatMap((s) => standing(d, s, isLand).map((u) => ({ s, at: [u.lon, u.lat], from: null })));
   /* a city that changes hands takes the ground around it along */
   function cityGround(d, name) {
@@ -351,6 +357,14 @@
   const fights = (d, id) => d.combat.u.includes(id);
   const power = (d, k) => { const p = d.power && own(d.power, k) ? d.power[k] : POWER[k]; return { atk: p[0], hp: p[1] }; };
   const price = (d, k) => (d.price && own(d.price, k) ? d.price[k] : KIND[k].cost);
+  const fireOf = (d, k) => (d.fire && own(d.fire, k) ? d.fire[k] : FIRE[k]);
+  /* the farthest a unit reaches: its own range, or that of the anti-aircraft guns built into a ship */
+  const longest = (d, u) => Math.max(fireOf(d, u.k), KIND[u.k].flak ? fireOf(d, "gun") : 0);
+  const gap = (u, q) => km([u.lon, u.lat], [q.lon, q.lat]);
+  /* one of the two can hit the other from where it stands */
+  const facing = (d, u, q) => gap(u, q) <= Math.max(longest(d, u), longest(d, q));
+  /* whether a unit would have a part in a battle with these units: an enemy in range either way, or enemy planes that can come to somebody it covers */
+  const inRange = (d, u, us) => us.some((q) => q.s !== u.s && (facing(d, u, q) || (KIND[q.k].dom === "air" && us.some((m) => m.s === u.s && gap(q, m) <= fireOf(d, q.k) && gap(u, m) <= longest(d, u)))));
   /* a unit keeps its strength only once it is below full */
   const hpOf = (d, u) => { const full = power(d, u.k).hp; return u.hp == null ? full : Math.min(full, u.hp); };
   /* bringing a damaged unit back to full: half its price times the strength it lost, rounded up */
@@ -367,21 +381,23 @@
   const multOf = (k, cls) => HITS[k][CLS.indexOf(cls)];
   /* What the units on the board would do to each other, worked out without changing anything.
      Every unit fires first at what it hits hardest, in the order the units were picked; what is left once a target is destroyed goes to the next. A hit is attack x matchup x morale.
-     Morale is the side's political meter. Guns stay behind the line: while their side has troops or tanks left, only planes and other guns can hit them.
+     Morale is the side's political meter. A unit only hits what is inside its range; a plane that attacked has flown to its target, so whatever covers the target can hit it back.
+     Guns stay behind the line: while the shooter can still reach troops or tanks, only planes and other guns can hit them.
      Ships fire their built-in anti-air at planes, and an electronic warfare plane halves the other side's anti-air. The defenders strike back the same way, a destroyed one at half. */
   function fight(d) {
     const c = d.combat, us = c.u.map((id) => d.units.find((u) => u.id === id)).filter(Boolean);
     const A = us.filter((u) => u.s === c.att), D = us.filter((u) => u.s !== c.att); if (!A.length || !D.length) return null;
-    const hp = new Map(us.map((u) => [u.id, hpOf(d, u)])), was = new Map(hp), atk = new Map(), flak = new Map(), cls = (u) => KIND[u.k].cls;
+    const hp = new Map(us.map((u) => [u.id, hpOf(d, u)])), was = new Map(hp), atk = new Map(), flak = new Map(), over = new Map(), fired = new Set(), cls = (u) => KIND[u.k].cls;
+    const sees = (u, q, far) => gap(u, q) <= far || (over.get(q.id) || []).some((t) => gap(u, t) <= far), jams = (q, u) => q.k === "jammer" && percent(d, q) >= SPENT && gap(q, u) <= fireOf(d, "jammer");
     const volley = (from, to, morale, back) => {
-      const jam = to.some((u) => u.k === "jammer" && percent(d, u) >= SPENT), hits = [], idle = [];
-      const screen = () => to.some((u) => hp.get(u.id) > 0 && (cls(u) === "troops" || cls(u) === "armour"));
+      const hits = [], idle = [], far = [];
+      const screen = (u, dist) => to.some((q) => hp.get(q.id) > 0 && (cls(q) === "troops" || cls(q) === "armour") && sees(u, q, dist));
       const start = new Map(hp);
-      const shoot = (u, base, mult, built) => {
+      const shoot = (u, base, dist, mult, built) => {
         let left = base > 0 ? 1 : 0, any = false;
         while (left > 1e-9) {
-          const front = screen(); let best = null, m = 0;
-          to.forEach((q) => { if (hp.get(q.id) <= 0 || (cls(q) === "guns" && front && cls(u) !== "planes" && cls(u) !== "guns")) return; const v = mult(q); if (v > m) { m = v; best = q; } });
+          const front = screen(u, dist); let best = null, m = 0;
+          to.forEach((q) => { if (hp.get(q.id) <= 0 || !sees(u, q, dist) || (cls(q) === "guns" && front && cls(u) !== "planes" && cls(u) !== "guns")) return; const v = mult(q); if (v > m) { m = v; best = q; } });
           if (!best) break;
           const full = base * m * morale / 100; if (full <= 0) break;
           const h = hp.get(best.id), dmg = Math.min(h, full * left); any = true;
@@ -391,17 +407,21 @@
         return any;
       };
       from.forEach((u) => {
-        const half = back && !hp.get(u.id) ? LAST : 1, own = Math.round(attackOf(d, u) * half), guns = Math.round((KIND[u.k].flak || 0) * power(d, "gun").atk * share(d, u) * half), anti = u.k === "aa" || u.k === "gun";
+        const half = back && !hp.get(u.id) ? LAST : 1, own = Math.round(attackOf(d, u) * half), guns = Math.round((KIND[u.k].flak || 0) * power(d, "gun").atk * share(d, u) * half), anti = u.k === "aa" || u.k === "gun", jam = to.some((q) => jams(q, u));
         atk.set(u.id, own); flak.set(u.id, guns);
-        const one = shoot(u, own, (q) => multOf(u.k, cls(q)) * (jam && anti && cls(q) === "planes" ? 0.5 : 1)), two = shoot(u, guns, (q) => (cls(q) === "planes" ? multOf("gun", "planes") * (jam ? 0.5 : 1) : 0), true);
-        if (!one && !two) idle.push(u.id);
+        const one = shoot(u, own, fireOf(d, u.k), (q) => multOf(u.k, cls(q)) * (jam && anti && cls(q) === "planes" ? 0.5 : 1)), two = shoot(u, guns, fireOf(d, "gun"), (q) => (cls(q) === "planes" ? multOf("gun", "planes") * (jam ? 0.5 : 1) : 0), true);
+        if (one || two) fired.add(u.id); else (own + guns > 0 && !to.some((q) => start.get(q.id) > 0 && (sees(u, q, fireOf(d, u.k)) || (guns && sees(u, q, fireOf(d, "gun"))))) ? far : idle).push(u.id);
       });
       to.forEach((u) => hp.set(u.id, Math.round(hp.get(u.id))));
-      return { atk: from.reduce((t, u) => t + atk.get(u.id), 0), morale, done: to.reduce((t, u) => t + Math.round(start.get(u.id)) - hp.get(u.id), 0), hits, idle, jam };
+      return { atk: from.reduce((t, u) => t + atk.get(u.id), 0), morale, done: to.reduce((t, u) => t + Math.round(start.get(u.id)) - hp.get(u.id), 0), hits, idle, far, jam: to.some((q) => from.some((u) => jams(q, u))) };
     };
-    const main = volley(A, D, d.meter[c.att], false), back = volley(D, A, d.meter[other(c.att)], true);
-    const line = (u) => ({ id: u.id, s: u.s, k: u.k, name: u.name, atk: atk.get(u.id), flak: flak.get(u.id), was: was.get(u.id), now: hp.get(u.id), full: power(d, u.k).hp });
-    return { main, back, A: A.map(line), D: D.map(line), extra: { [c.att]: spare(A), [other(c.att)]: spare(D) } };
+    const main = volley(A, D, d.meter[c.att], false);
+    main.hits.forEach((h) => { const u = A.find((x) => x.id === h.from); if (KIND[u.k].dom === "air") over.set(u.id, (over.get(u.id) || []).concat(D.find((x) => x.id === h.to))); });
+    const back = volley(D, A, d.meter[other(c.att)], true);
+    /* out: ticked, but too far away to hit anybody or be hit; it does not count for the limit on planes either */
+    const out = (u) => !fired.has(u.id) && !(u.s === c.att ? D : A).some((q) => facing(d, u, q)), inIt = (us) => us.filter((u) => !out(u));
+    const line = (u) => ({ id: u.id, out: out(u), s: u.s, k: u.k, name: u.name, atk: atk.get(u.id), flak: flak.get(u.id), was: was.get(u.id), now: hp.get(u.id), full: power(d, u.k).hp });
+    return { main, back, A: A.map(line), D: D.map(line), extra: { [c.att]: spare(inIt(A)), [other(c.att)]: spare(inIt(D)) } };
   }
   /* A side cannot bring more planes than it has ground units and ships in the battle: how many are too many */
   const spare = (us) => { const p = us.filter((u) => KIND[u.k].dom === "air").length; return Math.max(0, p - (us.length - p)); };
@@ -600,14 +620,15 @@
       d.lost = d.lost.filter((x) => x !== q); d.units.push(u); setHp(d, u, Math.max(1, Math.round(power(d, u.k).hp / 10)));
       return { s: u.s, x: u.name + " brought back at a tenth of its strength, waiting to be placed" };
     },
-    /* the attack, strength and price of a type, for both sides. Units already out keep their share of the new strength */
+    /* the attack, strength, price and range of a type, for both sides. Units already out keep their share of the new strength */
     "power.set"(d, a, ctx) {
       const k = word(a.k); if (!own(KIND, k)) throw err("kind");
-      const was = power(d, k), now = [int(a.atk, 0, POWER_MAX), int(a.hp, 1, POWER_MAX)], cost = a.cost == null ? price(d, k) : int(a.cost, 0, POWER_MAX);
+      const was = power(d, k), now = [int(a.atk, 0, POWER_MAX), int(a.hp, 1, POWER_MAX)], cost = a.cost == null ? price(d, k) : int(a.cost, 0, POWER_MAX), far = a.fire == null ? fireOf(d, k) : int(a.fire, 0, POWER_MAX);
+      if (far === FIRE[k]) delete d.fire[k]; else d.fire[k] = far;
       if (cost === KIND[k].cost) delete d.price[k]; else d.price[k] = cost;
       if (now[0] === POWER[k][0] && now[1] === POWER[k][1]) delete d.power[k]; else d.power[k] = now;
       d.units.forEach((u) => { if (u.k === k) rescale(d, u, was.hp); });
-      return KIND[k].name + ": one unit now has attack " + now[0] + " and strength " + now[1] + ", and costs " + cost + " tokens";
+      return KIND[k].name + ": one unit now has attack " + now[0] + ", strength " + now[1] + " and a range of " + far + " km, and costs " + cost + " tokens";
     },
     research(d, a, ctx) {
       const s = sideOf(a.s), n = int(a.n, 1, 600), was = d.labs[s];
@@ -679,7 +700,7 @@
       if (a.units !== undefined) {
         const us = some(a.units).map((id) => unit(d, id)); c.u = []; c.far = 0; join(us);
         /* enemies close by come along unless some were picked; the chair can untick them */
-        if (us.length) { c.att = us[0].s; if (us.every((u) => u.s === c.att)) join(d.units.filter((v) => v.s !== c.att && placed(v) && !(v.on && isLand(v)) && us.some((u) => km([u.lon, u.lat], [v.lon, v.lat]) < 45))); }
+        if (us.length) { c.att = us[0].s; if (us.every((u) => u.s === c.att)) join(d.units.filter((v) => v.s !== c.att && placed(v) && !(v.on && isLand(v)) && us.some((u) => gap(u, v) < 45 && facing(d, u, v)))); }
       }
       join(some(a.add).map((id) => unit(d, id)));
       if (a.drop !== undefined) { const out = some(a.drop); c.u = c.u.filter((id) => !out.includes(id)); }
@@ -690,7 +711,7 @@
        n: which estimate the chair saw, so two clicks do not apply it twice */
     "combat.hit"(d, a, ctx) {
       const c = d.combat; if (a.n != null && a.n !== c.n + 1) throw err("applied");
-      const f = fight(d); if (!f) throw err("one-side"); if (f.extra.r || f.extra.b) throw err("planes");
+      const f = fight(d); if (!f) throw err("one-side"); if (f.extra.r || f.extra.b) throw err("planes"); if (f.A.concat(f.D).every((l) => l.out)) throw err("apart");
       /* the line-up the chair was looking at: when another chair ticked or healed somebody meanwhile, nothing is applied unseen */
       if (a.seen !== undefined && a.seen !== lineOf(d)) throw err("line-up");
       const names = (us) => us.slice(0, 4).map((u) => u.name).join(", ") + (us.length > 4 ? " and " + (us.length - 4) + " more" : "");
@@ -915,7 +936,7 @@
   }
   function validBooks(n, list) {
     const side = (s) => s === "r" || s === "b" || s === "n", opt = (v, max) => v == null || str(v, max), acts = (o) => obj(o) && ["press", "prop", "spy", "sab", "kill"].every((k) => whole(o[k], 0, 999));
-    return n.rules === 2 && obj(n.price) && Object.keys(n.price).every((k) => own(KIND, k) && whole(n.price[k], 0, POWER_MAX)) && obj(n.acts) && acts(n.acts.r) && acts(n.acts.b) && sides(n.drafted, 0, 99) && sides(n.labs, 0, 999) && sides(n.fine, 0, 9999) &&
+    return n.rules === 2 && obj(n.price) && Object.keys(n.price).every((k) => own(KIND, k) && whole(n.price[k], 0, POWER_MAX)) && obj(n.fire) && Object.keys(n.fire).every((k) => own(KIND, k) && whole(n.fire[k], 0, POWER_MAX)) && obj(n.acts) && acts(n.acts.r) && acts(n.acts.b) && sides(n.drafted, 0, 99) && sides(n.labs, 0, 999) && sides(n.fine, 0, 9999) &&
       list(n.closed, 200, (c) => (c.s === "r" || c.s === "b") && str(c.n, 40) && whole(c.turn, 0, 9999)) &&
       list(n.orders, 1500, (o) => ID.test(o.id) && side(o.s) && (o.t === "own" || (o.t === "cab" && o.s !== "n")) && str(o.by, 80) && str(o.x, ORDER_MAX) && ["new", "yes", "no", "mod"].includes(o.st) && opt(o.mx, ORDER_MAX) && opt(o.note, 500) && opt(o.out, 60000) && (o.used == null || own(ACTS, o.used)) && whole(o.turn, 0, 999) && whole(o.day, 1, 99) && num(o.at, 0, 1e15)) &&
       list(n.people, 200, (p) => ID.test(p.id) && side(p.s) && str(p.name, 60) && p.name.length > 0 && ["by", "passive", "active", "win"].every((k) => str(p[k], 600)) && own(EVERY, p.each) && (p.off == null || whole(p.off, 0, 9999)) && (p.used == null || (obj(p.used) && whole(p.used.turn, 0, 999) && whole(p.used.day, 1, 99)))) &&
@@ -934,6 +955,7 @@
   const upgrade = (doc) => toBooks(toBoard(named(doc)));
   /* Games from before the full rules: the new pages start empty, and a damaged unit keeps its share of its type's new strength */
   function toBooks(doc) {
+    if (obj(doc) && doc.rules === 2 && doc.fire === undefined) return Object.assign({}, doc, { fire: {} });   /* from before units had a range */
     if (!obj(doc) || doc.rules !== undefined || !Array.isArray(doc.units) || !doc.units.every((u) => obj(u) && own(KIND, u.k)) || !obj(doc.power)) return doc;
     const d = Object.assign({}, doc, books());
     d.units = doc.units.map((u) => { if (typeof u.hp !== "number" || !own(OLD_HP, u.k) || own(doc.power, u.k)) return u; const n = Object.assign({}, u); setHp(d, n, Math.max(1, Math.round(u.hp / OLD_HP[u.k] * POWER[u.k][1]))); return n; });
@@ -1010,6 +1032,6 @@
 
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
     CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, losses, viewerOf, valid, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, lineOf, WEAK, SPENT, LAST, POWER, POWER_MAX,
-    CLS, CLS_NAME, HITS, multOf, price, mend, limitOf, range, reach, trip, settingUp, cargo, solid, POINT_KM, LOAD_KM, NEAR_KM, LOW, LOW_LIMIT, LOW_DICE, ACTS, EVERY, CONSCRIPT_METER, RESEARCH_MAX, SUMMIT_MAX, SUMMIT_SEATS,
+    CLS, CLS_NAME, HITS, multOf, FIRE, fireOf, inRange, price, mend, limitOf, range, reach, trip, settingUp, cargo, solid, POINT_KM, LOAD_KM, NEAR_KM, LOW, LOW_LIMIT, LOW_DICE, ACTS, EVERY, CONSCRIPT_METER, RESEARCH_MAX, SUMMIT_MAX, SUMMIT_SEATS,
     ORDER_MAX, ROUTES, supplyOf, sideName, orderName, offUntil, usedUp };
 });
