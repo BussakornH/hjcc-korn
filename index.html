@@ -7,49 +7,49 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="/css/console.css">
 <style>
-.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.06);opacity:0;transition:opacity 1.2s ease}
+.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1);opacity:0;transition:opacity 1.2s ease}
 .photo.on{opacity:1}
-.tint-hi{position:absolute;inset:0;mix-blend-mode:multiply;background:linear-gradient(155deg,#8DB0A4 0%,#A3AC8C 45%,#E0A83A 100%)}
-.tint-lo{position:absolute;inset:0;mix-blend-mode:lighten;background:linear-gradient(155deg,#0F2B28 0%,#0B1614 60%,#2B200C 100%)}
-.app[data-theme=light] .tint-hi{background:linear-gradient(155deg,#F7F9F6 0%,#E4EDE2 45%,#FFDC8A 100%)}
-.app[data-theme=light] .tint-lo{background:linear-gradient(155deg,#3F7466 0%,#2C5B50 50%,#6B5422 100%)}
+.door{position:absolute;z-index:1;left:24px;top:24px;bottom:24px;width:432px;max-width:calc(100% - 48px);padding:24px 44px 28px;border-radius:32px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;overflow-y:auto}
+.capt{position:absolute;z-index:1;right:24px;bottom:24px;max-width:min(560px,calc(100% - 504px));border-radius:24px;padding:12px 10px 12px 22px;display:flex;align-items:center;gap:16px}
+.app .door,.app .capt{--glass:rgba(28,28,30,.8)}.app[data-theme=light] :is(.door,.capt){--glass:rgba(255,255,255,.86)}
+@media (prefers-reduced-transparency:reduce){.app .door,.app .capt,.app[data-theme=light] :is(.door,.capt){--glass:var(--b1)}}
 @media (prefers-reduced-motion:reduce){.photo{transition:none}}
 </style>
 <script type="module" src="/js/signin.js"></script>
 </head>
 <body>
-<div class="app" id="app" data-theme="dark" style="flex-direction:row;background:var(--b1)">
-<main style="flex:none;width:480px;padding:20px 56px 28px;display:flex;flex-direction:column;justify-content:space-between;border-right:1px solid var(--ln);overflow-y:auto">
-<div style="display:flex;align-items:center;justify-content:space-between;margin:0 -20px">
+<div class="app" id="app" data-theme="dark" style="display:block">
+<main class="door glass">
+<div style="display:flex;align-items:center;justify-content:space-between;margin:0 -20px 0 -26px">
 <img class="on-d" src="/brand/lockup-dark.svg" alt="SENTINEL" style="height:56px"><img class="on-l" src="/brand/lockup-light.svg" alt="SENTINEL" style="height:56px">
-<button type="button" class="bt sq" id="theme" style="border-color:transparent"></button>
+<button type="button" class="bt sq" id="theme"></button>
 </div>
 <form id="form" novalidate>
-<h1 style="font-size:40px;line-height:1.15;letter-spacing:-.01em">Sign in</h1>
+<h1 style="font-size:38px;line-height:1.15;letter-spacing:-.03em">Sign in</h1>
 <p class="mut" style="font-size:16px;margin:8px 0 32px">Historical Special Operations Committee, Korean War</p>
-<label for="u" style="display:block;font-weight:700;margin-bottom:8px">Username</label>
-<input id="u" name="u" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" class="in" style="min-height:48px;font-size:16px">
-<label for="p" style="display:block;font-weight:700;margin:20px 0 8px">Password</label>
-<input id="p" name="p" type="password" autocomplete="current-password" class="in" style="min-height:48px;font-size:16px" required>
-<label style="display:flex;align-items:center;gap:10px;min-height:44px;margin:12px 0 16px"><input id="keep" type="checkbox" style="width:18px;height:18px;accent-color:var(--act);margin:0">Keep me signed in</label>
+<label for="u" style="display:block;font-weight:600;margin-bottom:8px">Username</label>
+<input id="u" name="u" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" class="in" style="min-height:48px;font-size:16px;border-radius:14px">
+<label for="p" style="display:block;font-weight:600;margin:20px 0 8px">Password</label>
+<input id="p" name="p" type="password" autocomplete="current-password" class="in" style="min-height:48px;font-size:16px;border-radius:14px" required>
+<label style="display:flex;align-items:center;gap:10px;min-height:44px;margin:12px 0 16px"><input id="keep" type="checkbox" style="width:18px;height:18px;accent-color:var(--ink);margin:0">Keep me signed in</label>
 <p id="err" class="err" role="alert" style="min-height:0;margin:0 0 12px"></p>
-<button type="submit" class="bt go" id="go" style="width:100%;min-height:48px;font-size:16px">Sign in</button>
-<a class="bt" href="/viewer.html" style="width:100%;min-height:48px;font-size:16px;margin-top:10px">Watch without signing in</a>
+<button type="submit" class="bt go" id="go" style="width:100%;min-height:48px;font-size:16px;border-radius:24px">Sign in</button>
+<a class="bt" href="/viewer.html" style="width:100%;min-height:48px;font-size:16px;border-radius:24px;margin-top:10px">Watch without signing in</a>
 <p class="mut" style="margin-top:18px">Forgot your password? An administrator can reset it.</p>
 </form>
 <p class="mut">KMIDS MUN III</p>
 </main>
-<section aria-label="Photographs from the Korean War" style="position:relative;flex:1;min-width:0;overflow:hidden;background:#0B1412">
-<div style="position:absolute;inset:0;isolation:isolate"><img class="photo" id="pa" alt=""><img class="photo" id="pb" alt=""><div class="tint-hi" aria-hidden="true"></div><div class="tint-lo" aria-hidden="true"></div></div>
-<div style="position:absolute;left:0;right:0;bottom:0;background:var(--b1);border-top:1px solid var(--ln);padding:12px 16px 12px 24px;display:flex;align-items:center;gap:24px">
-<div style="flex:1;min-width:0" aria-live="polite"><strong id="cap" style="font-size:16px;line-height:1.35"></strong><div class="mut" id="sub"></div></div>
+<section aria-label="Photographs from the Korean War" style="position:absolute;inset:0;overflow:hidden;background:#000">
+<img class="photo" id="pa" alt=""><img class="photo" id="pb" alt="">
+<div class="capt glass">
+<div style="flex:1;min-width:0" aria-live="polite"><strong id="cap" style="font-size:15px;line-height:1.35;font-weight:600"></strong><div class="mut" id="sub"></div></div>
 <div style="flex:none;display:flex;align-items:center;gap:2px">
-<button type="button" class="bt sq" id="prev" aria-label="Previous photo" style="width:40px;min-height:40px;border-color:transparent"></button>
-<button type="button" class="bt sq" id="play" style="width:40px;min-height:40px;border-color:transparent"></button>
-<button type="button" class="bt sq" id="next" aria-label="Next photo" style="width:40px;min-height:40px;border-color:transparent"></button>
+<button type="button" class="bt sq" id="prev" aria-label="Previous photo" style="width:40px;min-height:40px"></button>
+<button type="button" class="bt sq" id="play" style="width:40px;min-height:40px"></button>
+<button type="button" class="bt sq" id="next" aria-label="Next photo" style="width:40px;min-height:40px"></button>
 <span class="num mut" id="count" style="min-width:74px;text-align:right;padding-right:8px"></span>
 </div></div>
 </section>
