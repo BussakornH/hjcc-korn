@@ -1,6 +1,7 @@
 /* SENTINEL Korean War: the game rules and every change to the game, in one place.
    The server runs apply() for every change and stores the result; the pages load the same file for the same numbers and names.
-   Numbers come from the draft HSOC Rules of Procedure (KMIDS MUN III). Where the draft says nothing, the chairs decide. */
+   Numbers come from the draft HSOC Rules of Procedure (KMIDS MUN III) and the chairs' sheet "HSOC unit stats, prices and website features".
+   Where both say nothing, the chairs decide. */
 (function (root, make) {
   if (typeof module === "object" && module.exports) module.exports = make();
   else root.Core = make();
@@ -12,26 +13,49 @@
     b: { name: "UN Joint Task Force", long: "United Nations Joint Task Force" }
   };
   const NAME_MAX = 40, RAISE_MAX = 100, TRAIN_COST = 2, MODES = ["buy", "conscription", "ability", "setup"];
-  /* name, how many one unit is, what they are, tokens to raise one, where it fights */
+  /* name; per: how many one unit is; what they are; cost: tokens to raise one; dom: where it fights; cls: what it counts as when it is shot at;
+     mob: mobility points a turn, each worth 20 km; flak: anti-aircraft guns built in; hold: how many units it carries, of which dom, and which types it cannot */
   const KIND = {
-    militia: { name: "Militia", per: 1000, what: "troops", cost: 2, dom: "land", note: "2 extra tokens turn one into infantry." },
-    infantry: { name: "Infantry", per: 1000, what: "troops", cost: 4, dom: "land" },
-    special: { name: "Special forces", per: 200, what: "troops", cost: 8, dom: "land" },
-    tank: { name: "Tanks", per: 100, what: "tanks", cost: 6, dom: "land", note: "Fast, but slow in rough ground." },
-    artillery: { name: "Artillery", per: 25, what: "guns", cost: 6, dom: "land", note: "Best against fortifications." },
-    aa: { name: "Anti-aircraft", per: 20, what: "guns", cost: 4, dom: "land", note: "Cannot move." },
-    capital: { name: "Capital ships", per: 2, what: "ships", cost: 10, dom: "sea", note: "Comes with 2 anti-air units." },
-    light: { name: "Light ships", per: 2, what: "ships", cost: 8, dom: "sea", note: "Comes with 1 anti-air unit." },
-    sub: { name: "Submarines", per: 4, what: "boats", cost: 6, dom: "sea", note: "Can blockade and cut supply lines." },
-    landing: { name: "Landing craft", per: 50, what: "craft", cost: 6, dom: "sea", note: "One unit carries up to 5 land units." },
-    fighter: { name: "Fighters", per: 6, what: "planes", cost: 8, dom: "air" },
-    bomber: { name: "Bombers", per: 6, what: "planes", cost: 8, dom: "air", note: "Hits fortifications and slow land units." },
-    cas: { name: "Close air support", per: 6, what: "planes", cost: 8, dom: "air", note: "Helps troops in ground fighting." }
+    militia: { name: "Militia", per: 1000, what: "troops", cost: 2, dom: "land", cls: "troops", mob: 3, note: "2 extra tokens turn one into infantry." },
+    infantry: { name: "Infantry", per: 1000, what: "troops", cost: 4, dom: "land", cls: "troops", mob: 4 },
+    mech: { name: "Mechanized infantry", per: 1000, what: "troops", cost: 6, dom: "land", cls: "armour", mob: 8, note: "Keeps up with tanks." },
+    special: { name: "Special forces", per: 200, what: "troops", cost: 8, dom: "land", cls: "troops", mob: 6, note: "Can go behind enemy lines." },
+    recon: { name: "Reconnaissance", per: 1000, what: "troops", cost: 4, dom: "land", cls: "troops", mob: 9, note: "Reveals enemy units within 40 km." },
+    tank: { name: "Tanks", per: 100, what: "tanks", cost: 6, dom: "land", cls: "armour", mob: 8, note: "Half speed in mountains." },
+    artillery: { name: "Artillery", per: 25, what: "guns", cost: 6, dom: "land", cls: "guns", mob: 3, note: "Fires from behind the line." },
+    aa: { name: "Anti-air artillery", per: 20, what: "guns", cost: 4, dom: "land", cls: "guns", mob: 0, note: "Double damage to planes. Cannot move." },
+    gun: { name: "Anti-aircraft guns", per: 20, what: "guns", cost: 2, dom: "land", cls: "guns", mob: 0, note: "Cheap cover against planes. Cannot move." },
+    carrier: { name: "Carriers", per: 1, what: "ships", cost: 20, dom: "sea", cls: "ships", mob: 30, flak: 2, hold: { n: 3, dom: "air" }, note: "Capital ship. Base for 3 air units, with 2 anti-air built in." },
+    battleship: { name: "Battleships", per: 2, what: "ships", cost: 16, dom: "sea", cls: "ships", mob: 25, flak: 2, note: "Capital ship. Shells targets on land, with 2 anti-air built in." },
+    capital: { name: "Cruisers", per: 2, what: "ships", cost: 10, dom: "sea", cls: "ships", mob: 30, flak: 2, note: "Capital ship, with 2 anti-air built in." },
+    light: { name: "Destroyers", per: 2, what: "ships", cost: 8, dom: "sea", cls: "ships", mob: 35, flak: 1, note: "Light ship. Hunts submarines, with 1 anti-air built in." },
+    frigate: { name: "Frigates", per: 2, what: "ships", cost: 6, dom: "sea", cls: "ships", mob: 30, flak: 1, note: "Light ship. Escorts landing craft, with 1 anti-air built in." },
+    gunboat: { name: "Gunboats", per: 2, what: "ships", cost: 4, dom: "sea", cls: "ships", mob: 20, note: "Can enter rivers." },
+    sub: { name: "Submarines", per: 4, what: "boats", cost: 6, dom: "sea", cls: "subs", mob: 25, note: "Can blockade and cut supply lines." },
+    landing: { name: "Landing craft", per: 50, what: "craft", cost: 6, dom: "sea", cls: "ships", mob: 25, hold: { n: 5, dom: "land" }, note: "One unit carries up to 5 land units." },
+    fighter: { name: "Fighters", per: 6, what: "planes", cost: 8, dom: "air", cls: "planes", mob: 40, note: "Best against other planes." },
+    bomber: { name: "Bombers", per: 6, what: "planes", cost: 8, dom: "air", cls: "planes", mob: 75, note: "Best against guns and forts." },
+    cas: { name: "Close air support", per: 6, what: "planes", cost: 8, dom: "air", cls: "planes", mob: 25, note: "Best against troops." },
+    airlift: { name: "Transport planes", per: 6, what: "planes", cost: 6, dom: "air", cls: "planes", mob: 60, hold: { n: 2, dom: "land", no: ["tank"] }, note: "One unit carries up to 2 land units, but no tanks." },
+    heli: { name: "Transport helicopters", per: 6, what: "helicopters", cost: 4, dom: "air", cls: "planes", mob: 10, hold: { n: 1, dom: "land", no: ["tank"] }, note: "Carries 1 land unit anywhere, mountains included, but no tanks." },
+    jammer: { name: "Electronic warfare planes", per: 1, what: "planes", cost: 8, dom: "air", cls: "planes", mob: 50, note: "Halves enemy anti-air in a battle." }
   };
-  /* Attack and strength of one full unit. The Rules of Procedure give none: these follow the old HCC booklets, times ten, and the chairs can change them. */
+  /* Attack and strength of one full unit: the booklets' attack and defence, times ten. The chairs can change them. */
   const POWER = {
-    militia: [30, 40], infantry: [50, 70], special: [80, 80], tank: [100, 60], artillery: [70, 40], aa: [40, 40], capital: [100, 100],
-    light: [70, 70], sub: [70, 30], landing: [10, 50], fighter: [60, 40], bomber: [80, 40], cas: [70, 40]
+    militia: [30, 40], infantry: [50, 70], mech: [60, 70], special: [70, 50], recon: [30, 50], tank: [100, 60], artillery: [70, 40], aa: [60, 40], gun: [40, 30],
+    carrier: [60, 120], battleship: [130, 110], capital: [100, 100], light: [80, 80], frigate: [60, 70], gunboat: [40, 40], sub: [80, 30], landing: [10, 50],
+    fighter: [70, 50], bomber: [90, 40], cas: [70, 60], airlift: [0, 40], heli: [0, 30], jammer: [0, 30]
+  };
+  /* what games saved before the unit sheet counted with: a damaged unit keeps its share of the new strength */
+  const OLD_HP = { special: 80, light: 70, fighter: 40, cas: 40 };
+  /* Matchups: what a type's attack is multiplied by against each class of target, in the order of CLS */
+  const CLS = ["troops", "armour", "guns", "ships", "subs", "planes"], CLS_NAME = { troops: "troops", armour: "tanks and mechanized", guns: "guns and forts", ships: "ships", subs: "submarines", planes: "planes" };
+  const HITS = {
+    militia: [1, 0.5, 1, 0, 0, 0], infantry: [1, 0.5, 1, 0, 0, 0.5], recon: [1, 0.5, 1, 0, 0, 0.5], mech: [1, 1, 1, 0, 0, 0.5], special: [1, 1, 1.5, 0, 0, 0.5], tank: [1, 1, 1.5, 0, 0, 0.5],
+    artillery: [1, 0.5, 1.5, 0, 0, 0], aa: [0.5, 0.5, 0.5, 0, 0, 2], gun: [1, 0.5, 0.5, 0, 0, 1.5],
+    battleship: [1, 1, 1.5, 1.5, 0, 0.5], capital: [1, 1, 1, 1, 0, 0.5], carrier: [1, 1, 1, 1.5, 1, 1], light: [0.5, 0.5, 0.5, 1, 1.5, 0.5], frigate: [0.5, 0.5, 0.5, 0.5, 1.5, 0.5], gunboat: [1, 0.5, 1, 0.5, 0.5, 0],
+    sub: [0, 0, 0, 1.5, 1, 0], landing: [0.5, 0, 0.5, 0, 0, 0],
+    fighter: [0.5, 0.5, 0.5, 0.5, 0, 1.5], bomber: [0.5, 1, 1.5, 1, 0, 0], cas: [1.5, 1, 1, 0.5, 0, 0], airlift: [0, 0, 0, 0, 0, 0], heli: [0, 0, 0, 0, 0, 0], jammer: [0, 0, 0, 0, 0, 0]
   };
   /* WEAK: at or under this percent of its strength, a unit attacks with this share. Under SPENT percent it cannot attack. LAST: a destroyed defender still strikes back with this share. */
   const WEAK = [[25, 0.2], [50, 0.6], [75, 0.8]], SPENT = 10, LAST = 0.5, POWER_MAX = 999;
@@ -42,7 +66,21 @@
     cp: { name: "Concluding", short: "Concluding", min: 10, max: 15 }
   };
   const TOKENS = 120, UNIT_LIMIT = 10, METER_START = 80, COLLAPSE = 15;
-  const CONSCRIPT_MIN = 20, CONSCRIPT_MAX = 40;
+  const CONSCRIPT_MIN = 20, CONSCRIPT_MAX = 40, CONSCRIPT_METER = 10, RESEARCH_MAX = 30, SUMMIT_MAX = 30, SUMMIT_SEATS = 2;
+  /* POINT_KM: what one mobility point is worth. LOAD_KM: how close a unit is to what carries it to get on or off. NEAR_KM: how far a spy or a sabotage reaches */
+  const POINT_KM = 20, LOAD_KM = 30, NEAR_KM = 40;
+  /* House rule for a low political meter, as the draft gives no numbers: under LOW percent a side raises at most LOW_LIMIT units a turn, and a personal directive rolls LOW_DICE lower */
+  const LOW = 50, LOW_LIMIT = 5, LOW_DICE = 2;
+  /* Actions. cost: tokens; each: how many a Deliberation (assassination: one a day); need: what a d20 has to reach; own and foe: what it does to the meters; bad: the side's own meter when it goes wrong */
+  const ACTS = {
+    press: { name: "Press release", cost: 0, each: 3, own: 1 },
+    prop: { name: "Propaganda", cost: 6, each: 1, own: 3, foe: 3 },
+    spy: { name: "Espionage", cost: 10, each: 2, need: 8, bad: 3 },
+    sab: { name: "Sabotage", cost: 14, each: 1, need: 10, bad: 5, fine: 20, units: 3 },
+    kill: { name: "Assassination", cost: 20, each: 1, need: 15, bad: 5, foe: 10, turns: 2 }
+  };
+  /* what a character's active ability can be limited to */
+  const EVERY = { turn: "Once per Deliberation", day: "Once per day", game: "Once per game", free: "As often as they like" };
   const PHASE_GAP = 1500;   /* ms between two phase changes */
   /* Places used to describe where a unit is. big: shown on the map at every zoom. */
   const CITIES = [
@@ -67,6 +105,8 @@
   /* The land as a grid, row by row from the north west: s sea, n the land north of Korea, any other letter one of Korea's provinces (names in js/geo.js).
      Made by scripts/map.py. Ground is held, and supply is traced, cell by cell. */
   const LAND = { lon: 123, lat: 43.5, step: 0.05, cols: 160, rows: 208, cells: "1738n1a158n5a155n8a151n9a151n9a150n10a151n10a8n3s138n12a7n3s1n2s135n13a1n1s6n4s135n16a6n3s135n16a6n3s127n2a3n20a3n5s125n28a2n5s125n23a2s3a1n6s124n24a4s1a7s124n23a13s123n21a16s121n23a16s119n1b22a18s112n1b1n3b2n1b21a19s101n17b22a20s102n14b23a21s102n15b21a22s102n16b20a22s77n2c24n15b19a23s74n1c1n5c22n15b17a25s74n7c24n14b15a26s72n9c1b24n14b14a26s72n9c2b23n15b12a27s71n7c6b22n15b12a27s71n7c8b1n1b17n15b13a27s70n10c12b5n3b4n15b15a26s70n10c39b17a24s68n13c39b16a24s67n15c39b14a25s66n17c37b15a25s66n17c37b14a26s64n20c3b3c30b14a26s63n27c30b14a26s62n28c30b14a26s61n27c32b15a25s60n28c31b16a25s55n1c1n31c31b16a25s53n35c31b12a29s53n34c33b8a32s51n34c35b7a33s49n35c37b3a36s45n5d32c39b3a36s43n9d29c42b37s40n12d28c42b38s41n11d28c41b39s37n15d27c40b41s35n17d26c39b43s34n19d25c3e33b46s32n22d23c5e30b48s30n26d1c1d18c6e31b47s30n30d14c9e28b49s28n32d13c10e26b51s27n32d12c11e25b53s27n32d11c11e18b4s1b56s26n1s31d2c1d5c15e17b62s25n1s40d16e16b62s24n1s1d1s39d16e14b64s13n1s2n1s6n1s1d3s32d1e2d12e17b1s1b66s12n10s1n7s28d17e16b69s5n26s4d1s21d18e15b70s4n29s2d1s17d21e16b103s1d3s1d3s11d22e17b106s1d3s2d1s4d1s25e17b106s1d4s1d1s2d2s26e16b117s28e15b117s28e16b117s27e7b1g1b4g120s26e8b7g1s1b117s30e3b6g120s32e2b6g119s35e8g117s25e5f4e13g70s1n41s14e2f11e6f2e16g109s13e4f11e7f17g106s16e3f1e2f5e2f1e7f18g105s17e8f1e11f19g104s11e24f22g103s10e25f24g101s9e25f26g101s8e25f29g97s2e31f31g96s31f33g93s34f34g88s2e2s34f34g92s34f35g89s37f34g89s38f34g87s41f33g86s41f33g86s40f3g3h29g84s36f12h28g82s37f1h1f13h27g87s1f4s25f19h24g89s27f20h25g79s1h7s13f2s12f23h24g78s1h6s14f3s11f24h24g86s2f2s7f4s10f1s24h25g88s2f2s3f5s2f1s3f5s23h27g89s3f1s1f10s1f1s2h1s24h28g86s3f19s24h29g106s1h1s23h30g107s25h28g111s24h26g108s26h26g34s2o70s3h1s24h27g33s2o70s1h3s24h28g108s24h29g108s22h31g103s1h1s24h31g96s1h8s1h1s22h4g2i2g2i22g106s21h1i3g8i21g107s19h15i18g2o107s17h21i2g2o1g5o2g3o101s3j4s13h22i17o99s8j2s11h22i18o100s8j1s2h6j1h23i19o96s2j2s18j23i19o95s24j17i2o3i20o94s25j13i28o95s22j15i28o97s20j12i31o97s20j11i31o98s1j2s18j9i32o99s1j2s18j10i31o98s1j2s18j10i31o98s1j2s20j7i32o101s21j7i30o102s20j7i31o103s19j9i29o103s21j9i27o102s22j8i28o104s6j3l11j8i28o105s4j5l1j4l5j1s6i29o105s2j13l3j1l1j2l1i1l1s30o2s2o99s27l33o100s27l33o99s27l1p33o99s25l7p28o100s24l9p27o101s22l11p26o100s23l11p17o4p4o100s23l15p2o2p7o1p1o9p104s19l23p1o13p101s22l37p100s7l1m16l34p101s2m5l3m2l1m12l34p101s2m4l7m11l35p101s3m2l8m2l2m3l3m1l34p101s25m33p101s26m33p102s26m31p101s2m1s26m18p2s9p98s1m1s3m3s26m14p2s1p3s1p3s3p101s1m4s28m4p1s9p6s1p110s28m3p3s8p4s1p112s1m1s27m2s2p2s3p3s1p4s2p106s2m4s1m1s24m2s1m1s2p1s2p6s8p107s1m4s21m3s4m1s3p1s1p7s1p1s1p1s2p104s2m2s1m4s21m3s4m2s4p8s1p1s2p105s1m3s2m2s1m1s16m1s1m1s1m3s2m1s1m2s1p1s2p11s1p95s1m10s1m5s17m3s4m2s2m2s1m32s2n96s14m3s7m4s2m30s3n91s2m3s15m3s5m5s1m32s3n95s3m2s6m1s4m2s1m1s5m5s1m31s3n94s4m2s6m1s3m3s2m2s1m2s1m36s2n94s5m3s3m3s1m48s3n31s1n62s3m5s2m1s2m2s2m47s2n102s2m1s2m51s2n30s2n124s3n31s2n124s2n32s2n70s2m5s1m46s2n32s2n124s1n33s2n158s2n158s2n158s2n154s3n2s1n151s9n133s2n14s11n133s3n13s11n134s1n14s11n148s12n143s2n3s12n142s18n71s7q59s2n4s17n67s12q57s3n2s19n65s13q58s24n64s14q50s1n1s1n5s24n63s14q52s2n1s4n1s23n63s11q48s1n5s2n1s29n65s1q62s1n3s28n133s27n135s8n5s12n".replace(/(\d+)([a-z])/g, (m, n, c) => c.repeat(+n)) };
+  /* which cells of Korea are mountains (m) and which are not (o), in the order of KOREA. Also printed by scripts/map.py */
+  const ROUGH = "1o2m3o7m2o5m6o3m5o2m1o2m3o7m3o8m4o2m2o7m2o3m4o4m3o1m2o13m2o3m5o13m1o8m1o8m1o8m2o19m1o2m4o24m1o18m2o21m1o21m2o18m1o4m2o24m2o36m1o1m1o36m1o68m1o34m5o1m1o33m1o1m1o34m2o37m1o36m2o81m2o53m3o62m4o63m3o65m3o65m3o64m1o1m2o136m3o68m4o16m1o52m2o72m3o77m3o3m1o5m1o70m1o2m2o69m1o3m2o73m1o1m2o72m2o1m1o1m1o74m2o75m1o3m2o76m2o27m1o51m4o18m1o59m4o1m1o79m1o2m1o19m1o54m7o66m1o8m3o1m2o7m3o21m1o37m2o5m4o1m1o14m1o12m1o3m1o23m1o14m3o3m7o9m1o1m2o8m3o2m1o1m1o26m1o6m1o9m10o3m3o6m1o5m1o3m2o2m2o26m2o6m4o5m7o1m2o1m4o3m1o2m4o4m3o1m4o24m6o4m8o6m2o4m7o5m6o26m5o5m5o5m3o1m1o2m8o4m7o26m4o5m9o2m6o1m15o1m3o25m6o2m16o1m2o1m9o1m4o7m1o19m12o1m5o2m15o5m2o1m1o19m14o1m15o27m5o1m25o10m1o6m1o6m26o25m2o1m3o2m16o9m4o12m2o1m2o2m9o1m6o5m1o2m1o15m12o1m6o4m5o15m4o2m20o1m1o14m14o2m4o2m2o20m1o2m8o2m4o1m1o25m1o1m7o2m6o1m1o2m1o18m9o1m5o1m1o1m2o6m1o14m15o2m2o4m1o16m20o4m1o9m1o9m4o2m19o23m4o3m12o1m9o3m1o19m3o3m6o1m14o1m3o23m2o6m20o1m1o1m1o23m1o8m5o1m19o22m2o8m4o1m17o11m1o19m1o4m1o1m4o1m15o5m1o5m2o5m1o9m1o4m1o7m18o5m3o1m3o18m1o3m2o6m21o1m1o2m8o18m1o13m3o1m27o1m1o11m1o3m1o3m1o10m1o1m5o2m8o9m2o3m4o9m1o3m2o2m1o15m8o5m6o1m1o3m2o1m1o1m2o2m3o5m1o4m1o2m2o12m1o8m4o2m14o2m1o1m1o4m3o2m4o1m1o1m1o2m2o22m6o1m1o2m10o3m13o10m5o1m1o1m2o16m18o1m9o1m7o4m1o4m5o2m3o15m2o3m7o1m7o1m7o3m16o1m3o1m1o2m1o18m4o1m7o3m2o1m1o3m6o2m21o2m2o20m11o1m1o3m1o1m4o1m2o2m3o1m4o6m6o1m2o24m5o4m6o2m5o2m1o4m8o5m6o3m1o14m1o10m1o1m3o4m10o5m1o2m10o1m1o1m9o3m1o7m1o6m1o11m10o3m8o1m4o5m8o11m1o17m7o1m22o1m1o2m9o29m1o1m5o2m1o1m12o1m15o4m2o8m1o21m35o1m1o5m2o8m2o1m1o18m32o3m1o8m3o4m1o14m28o6m1o25m9o1m10o3m1o2m1o2m1o2m1o2m2o4m1o2m2o13m6o1m9o12m1o2m3o1m2o18m14o4m2o2m1o11m1o21m1o1m9o2m4o10m1o26m2o1m10o9m1o27m14o2m1o2m1o2m2o1m1o2m2o1m1o2m1o12m1o6m10o1m3o7m1o1m1o1m3o1m2o1m1o1m1o18m1o2m7o4m1o2m1o4m2o2m1o3m2o3m1o17m1o1m6o2m1o1m2o1m1o5m5o1m4o24m8o1m2o1m1o4m8o1m2o25m16o2m9o12m1o17m14o1m10o5m1o4m2o19m11o1m8o2m1o9m4o17m11o2m7o1m1o1m1o1m1o3m3o21m20o4m2o4m1o22m16o1m5o1m5o28m24o3m4o3m2o2m1o6m1o13m17o1m1o2m9o1m1o2m3o7m1o1m2o1m2o9m18o1m1o2m9o1m1o11m10o8m21o4m2o2m1o1m3o14m5o11m11o1m11o1m8o3m1o14m5o3m1o3m1o3m9o2m4o1m2o2m10o2m1o1m1o5m1o7m3o2m2o3m1o1m2o3m8o1m7o3m1o3m3o2m4o1m1o6m1o3m3o3m7o8m13o2m9o1m2o1m1o8m8o2m6o1m3o5m7o1m3o3m9o2m3o6m14o1m6o3m9o2m2o2m9o2m2o1m1o5m16o1m2o1m2o3m5o2m6o1m10o2m2o5m2o1m4o3m8o2m2o5m6o2m2o1m1o1m12o3m2o1m3o3m4o2m7o2m2o5m5o3m2o1m5o3m3o2m1o1m2o1m1o1m2o5m12o4m2o2m5o2m1o1m7o3m3o2m1o2m2o1m1o1m2o1m1o3m1o1m8o4m1o2m1o3m2o3m8o2m3o1m2o1m5o12m5o4m5o4m18o6m5o5m4o1m6o3m1o2m1o5m22o3m2o2m1o3m10o1m2o11m15o4m3o1m2o7m2o3m4o2m1o11m12o1m3o1m2o1m2o9m1o4m1o6m1o2m2o2m1o2m7o1m4o2m2o3m2o2m2o5m1o1m1o4m2o7m6o2m19o21m5o1m1o4m7o1m20o5m1o13m10o3m6o2m2o1m18o9m1o9m1o2m8o1m3o1m1o3m3o2m17o2m1o2m1o15m6o4m4o4m3o2m12o1m2o4m2o16m4o7m2o7m1o2m11o5m2o18m4o14m1o4m3o2m7o3m4o3m1o7m1o5m4o5m2o6m1o1m1o4m2o3m2o1m5o2m4o17m2o1m2o2m2o10m2o1m1o2m5o3m1o5m1o12m1o2m1o1m5o12m5o1m2o2m5o5m5o6m3o5m2o3m3o2m2o1m1o6m2o1m8o6m1o5m1o1m1o3m1o10m2o3m3o15m8o1m1o6m3o1m3o1m1o9m3o2m7o1m1o1m1o9m7o2m2o6m1o2m2o12m3o2m7o1m3o9m6o2m2o3m5o2m1o12m1o2m2o1m6o2m4o8m5o2m3o2m2o2m2o14m6o2m3o1m1o3m1o9m15o1m1o7m1o8m5o1m1o6m3o2m4o4m2o1m2o1m7o3m1o15m5o1m3o10m3o1m1o2m13o2m2o2m1o11m8o4m3o3m2o2m3o1m6o1m5o3m1o12m1o3m5o2m1o1m5o1m6o1m6o15m2o1m2o2m1o2m2o3m13o1m1o1m1o6m2o3m2o6m1o2m10o1m5o1m1o1m1o3m3o1m2o3m1o3m11o1m1o2m2o1m2o5m3o4m4o4m10o2m1o1m4o4m2o6m3o2m9o2m7o2m1o1m4o6m2o1m8o1m3o2m1o1m2o2m5o5m8o1m2o1m2o4m6o1m6o1m1o1m1o2m5o1m1o1m1o2m8o2m3o2m1o1m2o2m9o1m1o3m3o1m1o1m1o1m3o1m3o2m1o2m2o1m9o1m3o1m1o3m1o1m1o3m14o3m7o6m8o7m8o7m8o4m3o";
 
   const err = (code) => Object.assign(new Error(code), { status: 400, error: code });
   /* what a request sends can be anything: a list or an object where a word or a number belongs counts as nothing at all */
@@ -98,9 +138,13 @@
       hist: [{ ph: "idp", turn: 0, day: 1, at: now }],
       meter: { r: METER_START, b: METER_START }, tok: { r: TOKENS, b: TOKENS }, inc: { r: TOKENS, b: TOKENS },
       raised: { r: 0, b: 0 }, spent: { r: 0, b: 0 },
-      units: [], lost: [], power: {}, combat: { att: "r", u: [], far: 0, n: 0 }, log: [], undo: [], ground: START, ...holders()
+      units: [], lost: [], power: {}, combat: { att: "r", u: [], far: 0, n: 0 }, log: [], undo: [], ground: START, ...holders(), ...books()
     };
   }
+  /* what came with the full rules: price (token prices the chairs changed), acts (actions used this Deliberation; kill: the day of the last assassination), drafted (conscriptions
+     this game), labs (tokens put into research this turn), fine (tokens missing at the next Deliberation), closed (ports and supply routes shut by sabotage, and in which turn),
+     orders (directives), people (characters), summits, and over (who won, once a government collapsed) */
+  function books() { const none = () => ({ press: 0, prop: 0, spy: 0, sab: 0, kill: 0 }); return { rules: 2, price: {}, acts: { r: none(), b: none() }, drafted: { r: 0, b: 0 }, labs: { r: 0, b: 0 }, fine: { r: 0, b: 0 }, closed: [], orders: [], people: [], summits: [], over: null }; }
   /* who holds which city, which are contested and since which Reaction, what the chairs still have to decide, and the meter already lost to surrenders this Reaction */
   function holders() { return { held: Object.fromEntries(Object.keys(CITY).map((n) => [n, CITY[n].s])), siege: {}, check: [], fell: { r: 0, b: 0 } }; }
   const phaseName = (d) => (d.ph === "dp" || d.ph === "rp" ? PHASE[d.ph].name + " " + d.turn : PHASE[d.ph].name);
@@ -124,8 +168,10 @@
   /* a unit without a position is still waiting to be put on the map */
   const placed = (u) => u.lon != null;
   const other = (s) => (s === "r" ? "b" : "r");
-  const isLand = (u) => KIND[u.k].dom === "land", isWarship = (u) => u.k === "capital" || u.k === "light" || u.k === "sub";
-  const standing = (d, s, ok) => d.units.filter((u) => u.s === s && placed(u) && ok(u));
+  const isLand = (u) => KIND[u.k].dom === "land", isWarship = (u) => KIND[u.k].dom === "sea" && u.k !== "landing";
+  /* land units being carried hold no ground, take no city and stop nobody until they get off */
+  const landed = (u) => placed(u) && isLand(u) && !u.on;
+  const standing = (d, s, ok) => d.units.filter((u) => u.s === s && placed(u) && ok(u) && !(u.on && isLand(u)));
   const anyNear = (us, at, r) => us.some((u) => km([u.lon, u.lat], at) <= r);
   const cityAt = (name) => CITIES.find((c) => c[0] === name).slice(1, 3);
   /* the side about to take a city: its land units are there and the holder has none. Ships and planes cannot take ground. */
@@ -156,6 +202,10 @@
   /* on 25 June 1950: the Pact north of the 38th parallel, the UN south of it */
   const HOME = new Uint8Array(SIZE); KOREA.forEach((i) => { HOME[i] = mid(i)[1] > 38 ? 1 : 2; });
   const START = pack(HOME);
+  const HILLS = new Uint8Array(SIZE); { let at = 0; ROUGH.replace(/(\d+)([mo])/g, (m, n, c) => { for (let k = +n; k > 0; k--) HILLS[KOREA[at++]] = c === "m" ? 1 : 0; return m; }); }
+  /* The Pact's ways in from China and the Soviet Union. Each cell on the border belongs to the closest one, so a sabotage can shut one of them */
+  const ROUTES = ["Sinuiju", "Kanggye", "Hyesan", "Chongjin"], BORDER = new Map();
+  KOREA.forEach((i) => beside(i, (j) => { if (LAND.cells[j] === "n") BORDER.set(i, ROUTES.reduce((a, n) => (km(cityAt(n), mid(i)) < km(cityAt(a), mid(i)) ? n : a))); }));
   /* Ground that was alone from the start and has none of the 13 cities (the Ongjin peninsula, islands): it is not swept up as a pocket */
   const APART = new Uint8Array(SIZE);
   (function () { const seen = new Uint8Array(SIZE), towns = new Set(Object.keys(CITY).map((n) => cellNear(n))); KOREA.forEach((i) => { if (seen[i]) return; const part = flood([i], (j) => HOME[j] === HOME[i], seen); if (!part.some((j) => towns.has(j))) part.forEach((j) => { APART[j] = 1; }); }); })();
@@ -177,6 +227,20 @@
     while (out.length < n) out.push(p);
     return out;
   }
+  /* ---------- movement ---------- */
+  /* before Deliberation 1 the chairs set the board up, so nothing counts as a move yet */
+  const settingUp = (d) => d.waiting || d.ph === "idp";
+  const range = (k) => KIND[k].mob * POINT_KM;
+  /* how far a unit can still go this turn, in km over easy ground */
+  const reach = (d, u) => (settingUp(d) ? Infinity : Math.max(0, range(u.k) - (u.km || 0)));
+  const solid = (p) => dry(p) || CITIES.some((c) => km(p, [c[1], c[2]]) < 25 && !isKorea(cellAt(c[1], c[2])));
+  /* What a straight way costs a unit: its length in km, counted double for tanks where it runs through mountains. wet, dry: how much of it is over water and over land */
+  function trip(k, from, to) {
+    const all = km(from, to), n = Math.max(1, Math.ceil(all / 2)); let cost = 0, wet = 0;
+    for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, p = [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f], c = cellAt(p[0], p[1]); cost += all / n * (k === "tank" && c >= 0 && HILLS[c] ? 2 : 1); if (!solid(p)) wet += all / n; }
+    return { cost: Math.round(cost), wet, dry: all - wet };
+  }
+  const cargo = (d, id) => d.units.filter((u) => u.on === id);
   function claim(d, moves) {
     const was = unpack(d.ground), g = was.slice(), keep = { r: new Set(), b: new Set() };
     Object.keys(CITY).forEach((n) => around(cityAt(n), CORE_KM, (i) => keep[d.held[n]].add(i)));
@@ -202,7 +266,7 @@
   /* ground with no land unit and no city of its side that the other side has closed off goes over to the other side */
   function sweep(d) {
     const g = unpack(d.ground), seen = new Uint8Array(SIZE), full = new Set(); let moved = false;
-    d.units.forEach((u) => { if (placed(u) && isLand(u)) { const i = ashore([u.lon, u.lat], 12, (j) => g[j] === NUM[u.s]); if (i >= 0) full.add(i); } });
+    d.units.forEach((u) => { if (landed(u)) { const i = ashore([u.lon, u.lat], 12, (j) => g[j] === NUM[u.s]); if (i >= 0) full.add(i); } });
     Object.keys(CITY).forEach((n) => { const i = ashore(cityAt(n), 12, (j) => g[j] === NUM[d.held[n]]); if (i >= 0) full.add(i); });
     KOREA.forEach((i) => {
       if (seen[i]) return;
@@ -229,15 +293,17 @@
   }
   /* The land units of both sides with no way back to supply over ground their side holds. Supply comes from China and the Soviet Union for the Pact,
      from held ports for the UN, and for both over the beach from their own landing craft. Warships close by shut a port or a beach unless the side has
-     warships there too. Units on islands, at sea or outside Korea have no road to trace and never count. */
+     warships there too, and a sabotage can shut a port or one of the Pact's routes for a turn. Units on islands, at sea or outside Korea have no road to trace and never count. */
+  const closedNow = (d, s, name) => d.closed.some((c) => c.s === s && c.n === name && c.turn === d.turn);
   function cutOff(d) {
     const out = new Set(), g = unpack(d.ground);
     ["r", "b"].forEach((s) => {
       const mine = standing(d, s, isLand); if (!mine.length) return;
-      const open = (i) => MAIN[i] && (g[i] === NUM[s] || (s === "r" && LAND.cells[i] === "n")), first = [];
+      let open = (i) => MAIN[i] && (g[i] === NUM[s] || (s === "r" && LAND.cells[i] === "n")); const first = [];
       const shut = (at) => anyNear(standing(d, other(s), isWarship), at, SEA_KM) && !anyNear(standing(d, s, isWarship), at, SEA_KM);
-      if (s === "r") { for (let i = 0; i < SIZE; i++) if (LAND.cells[i] === "n") first.push(i); }
-      else Object.keys(CITY).forEach((n) => { if (CITY[n].port && d.held[n] === s && !shut(cityAt(n))) first.push(ashore(cityAt(n), 12, open)); });
+      if (s === "r" && ROUTES.some((n) => closedNow(d, "r", n))) { open = (i) => MAIN[i] && g[i] === 1; BORDER.forEach((n, i) => { if (!closedNow(d, "r", n)) first.push(i); }); }
+      else if (s === "r") { for (let i = 0; i < SIZE; i++) if (LAND.cells[i] === "n") first.push(i); }
+      else Object.keys(CITY).forEach((n) => { if (CITY[n].port && d.held[n] === s && !closedNow(d, s, n) && !shut(cityAt(n))) first.push(ashore(cityAt(n), 12, open)); });
       standing(d, s, (u) => u.k === "landing").forEach((u) => { if (!shut([u.lon, u.lat])) around([u.lon, u.lat], BEACH_KM, (i) => first.push(i)); });
       const seen = new Uint8Array(SIZE); flood(first, open, seen);
       mine.forEach((u) => {
@@ -276,40 +342,69 @@
     return (fresh.length ? ". Contested: " + fresh.join(", ") : "") + (d.check.length ? ". " + count(d.check.length, "decision") + " waiting on the map" : "");
   }
   /* drop decisions that no longer mean anything: the units are gone, or the city already changed hands */
-  function tidy(d) { sweep(d); d.check = d.check.filter((i) => (i.t === "take" ? d.held[i.city] !== i.s : i.units.some((id) => d.units.some((u) => u.id === id)))); d.combat.u = d.combat.u.filter((id) => d.units.some((u) => u.id === id && placed(u))); }
-  /* The Combat board is always there: who fights (u, in the order they take damage), which side attacks, whether artillery is out of reach (far),
-     and how many times damage was applied (n), so two chairs cannot apply the same estimate twice. */
+  function tidy(d) {
+    d.units.forEach((u) => { if (u.on && !d.units.some((c) => c.id === u.on && placed(c))) delete u.on; });
+    sweep(d); d.check = d.check.filter((i) => (i.t === "take" ? d.held[i.city] !== i.s : i.units.some((id) => d.units.some((u) => u.id === id)))); d.combat.u = d.combat.u.filter((id) => d.units.some((u) => u.id === id && placed(u) && !(u.on && isLand(u))));
+  }
+  /* The Combat board is always there: who fights (u, in the order they take damage), which side attacks, and how many times damage was applied (n), so two
+     chairs cannot apply the same estimate twice. far: from when the chairs kept artillery out of reach by hand; not used any more. */
   const fights = (d, id) => d.combat.u.includes(id);
   const power = (d, k) => { const p = d.power && own(d.power, k) ? d.power[k] : POWER[k]; return { atk: p[0], hp: p[1] }; };
+  const price = (d, k) => (d.price && own(d.price, k) ? d.price[k] : KIND[k].cost);
   /* a unit keeps its strength only once it is below full */
-  const hpOf = (d, u) => (u.hp == null ? power(d, u.k).hp : u.hp);
+  const hpOf = (d, u) => { const full = power(d, u.k).hp; return u.hp == null ? full : Math.min(full, u.hp); };
+  /* bringing a damaged unit back to full: half its price times the strength it lost, rounded up */
+  const mend = (d, u) => Math.ceil(price(d, u.k) / 2 * (1 - hpOf(d, u) / power(d, u.k).hp) - 1e-9);
+  /* how many units a side can still raise with tokens this turn */
+  const limitOf = (d, s) => (d.meter[s] < LOW ? LOW_LIMIT : UNIT_LIMIT);
   const percent = (d, u) => hpOf(d, u) / power(d, u.k).hp * 100;
   function setHp(d, u, v) { const full = power(d, u.k).hp; if (v >= full) delete u.hp; else u.hp = v; }
   /* give a unit the same share of a new full strength */
   function rescale(d, u, was) { if (u.hp == null) return; const p = u.hp / was; setHp(d, u, u.hp ? Math.max(1, Math.round(power(d, u.k).hp * p)) : 0); }
   /* what a unit attacks with now: less when it is weakened, and half once it has been cut off for two Reactions */
-  function attackOf(d, u) {
-    const p = percent(d, u), w = WEAK.find((x) => p <= x[0]);
-    return p < SPENT ? 0 : Math.round(power(d, u.k).atk * (w ? w[1] : 1) * (u.cut >= 2 ? 0.5 : 1));
-  }
+  function share(d, u) { const p = percent(d, u), w = WEAK.find((x) => p <= x[0]); return p < SPENT ? 0 : (w ? w[1] : 1) * (u.cut >= 2 ? 0.5 : 1); }
+  const attackOf = (d, u) => Math.round(power(d, u.k).atk * share(d, u));
+  const multOf = (k, cls) => HITS[k][CLS.indexOf(cls)];
   /* What the units on the board would do to each other, worked out without changing anything.
-     The attackers' attack, added up, times their morale, comes off the defenders in the order they were picked. The defenders strike back the same way.
-     Morale is the side's political meter. */
+     Every unit fires first at what it hits hardest, in the order the units were picked; what is left once a target is destroyed goes to the next. A hit is attack x matchup x morale.
+     Morale is the side's political meter. Guns stay behind the line: while their side has troops or tanks left, only planes and other guns can hit them.
+     Ships fire their built-in anti-air at planes, and an electronic warfare plane halves the other side's anti-air. The defenders strike back the same way, a destroyed one at half. */
   function fight(d) {
     const c = d.combat, us = c.u.map((id) => d.units.find((u) => u.id === id)).filter(Boolean);
     const A = us.filter((u) => u.s === c.att), D = us.filter((u) => u.s !== c.att); if (!A.length || !D.length) return null;
-    const hp = new Map(us.map((u) => [u.id, hpOf(d, u)])), was = new Map(hp), atk = new Map();
-    const hit = (from, to, morale, back) => {
-      const dry = to.every((u) => KIND[u.k].dom === "sea");   /* troops on land cannot hurt ships */
-      from.forEach((u) => atk.set(u.id, dry && isLand(u) ? 0 : Math.round(attackOf(d, u) * (back && !hp.get(u.id) ? LAST : 1))));
-      const sum = from.reduce((t, u) => t + atk.get(u.id), 0), dmg = Math.round(sum * morale / 100); let left = dmg;
-      to.forEach((u) => { if (c.far && u.k === "artillery") return; const t = Math.min(left, hp.get(u.id)); hp.set(u.id, hp.get(u.id) - t); left -= t; });
-      return { atk: sum, morale, dmg, done: dmg - left, dry: dry && from.some(isLand) };
+    const hp = new Map(us.map((u) => [u.id, hpOf(d, u)])), was = new Map(hp), atk = new Map(), flak = new Map(), cls = (u) => KIND[u.k].cls;
+    const volley = (from, to, morale, back) => {
+      const jam = to.some((u) => u.k === "jammer" && percent(d, u) >= SPENT), hits = [], idle = [];
+      const screen = () => to.some((u) => hp.get(u.id) > 0 && (cls(u) === "troops" || cls(u) === "armour"));
+      const start = new Map(hp);
+      const shoot = (u, base, mult, built) => {
+        let left = base > 0 ? 1 : 0, any = false;
+        while (left > 1e-9) {
+          const front = screen(); let best = null, m = 0;
+          to.forEach((q) => { if (hp.get(q.id) <= 0 || (cls(q) === "guns" && front && cls(u) !== "planes" && cls(u) !== "guns")) return; const v = mult(q); if (v > m) { m = v; best = q; } });
+          if (!best) break;
+          const full = base * m * morale / 100; if (full <= 0) break;
+          const h = hp.get(best.id), dmg = Math.min(h, full * left); any = true;
+          hp.set(best.id, h - dmg < 1e-6 ? 0 : h - dmg); hits.push({ from: u.id, to: best.id, atk: base, part: left, mult: m, dmg, built: !!built });
+          left -= dmg / full;
+        }
+        return any;
+      };
+      from.forEach((u) => {
+        const half = back && !hp.get(u.id) ? LAST : 1, own = Math.round(attackOf(d, u) * half), guns = Math.round((KIND[u.k].flak || 0) * power(d, "gun").atk * share(d, u) * half), anti = u.k === "aa" || u.k === "gun";
+        atk.set(u.id, own); flak.set(u.id, guns);
+        const one = shoot(u, own, (q) => multOf(u.k, cls(q)) * (jam && anti && cls(q) === "planes" ? 0.5 : 1)), two = shoot(u, guns, (q) => (cls(q) === "planes" ? multOf("gun", "planes") * (jam ? 0.5 : 1) : 0), true);
+        if (!one && !two) idle.push(u.id);
+      });
+      to.forEach((u) => hp.set(u.id, Math.round(hp.get(u.id))));
+      return { atk: from.reduce((t, u) => t + atk.get(u.id), 0), morale, done: to.reduce((t, u) => t + Math.round(start.get(u.id)) - hp.get(u.id), 0), hits, idle, jam };
     };
-    const main = hit(A, D, d.meter[c.att], false), back = hit(D, A, d.meter[other(c.att)], true);
-    const line = (u) => ({ id: u.id, s: u.s, k: u.k, name: u.name, atk: atk.get(u.id), was: was.get(u.id), now: hp.get(u.id), full: power(d, u.k).hp });
-    return { main, back, A: A.map(line), D: D.map(line) };
+    const main = volley(A, D, d.meter[c.att], false), back = volley(D, A, d.meter[other(c.att)], true);
+    const line = (u) => ({ id: u.id, s: u.s, k: u.k, name: u.name, atk: atk.get(u.id), flak: flak.get(u.id), was: was.get(u.id), now: hp.get(u.id), full: power(d, u.k).hp });
+    return { main, back, A: A.map(line), D: D.map(line), extra: { [c.att]: spare(A), [other(c.att)]: spare(D) } };
   }
+  /* A side cannot bring more planes than it has ground units and ships in the battle: how many are too many */
+  const spare = (us) => { const p = us.filter((u) => KIND[u.k].dom === "air").length; return Math.max(0, p - (us.length - p)); };
   /* destroyed units leave the map but stay on the list, so they can be counted and brought back */
   function bury(d, us) {
     d.lost.unshift(...us.map((u) => ({ id: u.id, s: u.s, k: u.k, name: u.name, turn: d.turn, place: placed(u) ? nearest(u.lon, u.lat) : "" })));
@@ -328,19 +423,60 @@
   function startPhase(d, ph, ctx) {
     d.ph = ph; d.at = ctx.now; d.paused = null; d.len = PHASE[ph].max * 60;
     if (ph === "dp") {
-      d.turn += 1;
+      d.turn += 1; d.units.forEach((u) => { delete u.km; }); d.closed = d.closed.filter((c) => c.turn >= d.turn);
       ["r", "b"].forEach((s) => {
         /* tokens refill after a Deliberation, so what was spent during Initial Deliberation counts against Deliberation 1 */
-        if (d.turn === 1) d.tok[s] = Math.max(0, d.inc[s] - d.spent[s]);
-        else { d.tok[s] = d.inc[s]; d.raised[s] = 0; d.spent[s] = 0; }
+        if (d.turn === 1) d.tok[s] = Math.max(0, d.inc[s] - d.spent[s] - d.fine[s]);
+        else { d.tok[s] = Math.max(0, d.inc[s] - d.fine[s]); d.raised[s] = 0; d.spent[s] = 0; d.labs[s] = 0; Object.assign(d.acts[s], { press: 0, prop: 0, spy: 0, sab: 0 }); }
+        d.fine[s] = 0;
       });
     }
     d.hist.push({ ph, turn: d.turn, day: d.day, at: ctx.now });
     if (d.hist.length > 200) d.hist.splice(0, d.hist.length - 200);
   }
 
+  const ORDER_MAX = 2000, short = (x) => { x = x.replace(/\s+/g, " "); return x.length > 90 ? x.slice(0, 90).replace(/\s+\S*$/, "") + "…" : x; };
+  const sideName = (s) => (s === "n" ? "neutral" : SIDES[s].name);
+  const find = (list, id) => { const o = list.find((x) => x.id === id); if (!o) throw err("gone"); return o; };
+  const orderName = (o) => (o.t === "cab" ? "Cabinet directive from the " + SIDES[o.s].name : "Personal directive from " + o.by + " (" + sideName(o.s) + ")");
+  const summitName = (m) => m.who.map((w) => w.name).join(", ") + (m.about ? ", about " + m.about : "");
+  /* tokens spent are gone, during Initial Deliberation too: they count against Deliberation 1 */
+  function pay(d, s, n) { if (n > d.tok[s]) throw err("tokens"); d.tok[s] -= n; d.spent[s] += n; }
+  function bump(d, s, by) { d.meter[s] = Math.max(0, Math.min(100, d.meter[s] + by)); }
+  /* a character whose abilities an assassination switched off: the last turn they stay off, or 0 */
+  const offUntil = (d, p) => (p.off != null && d.turn <= p.off ? p.off : 0);
+  const usedUp = (d, p) => !!p.used && (p.each === "turn" ? p.used.turn === d.turn : p.each === "day" ? p.used.day === d.day : p.each === "game");
+  /* the ports or routes of a side that a sabotage can shut */
+  const supplyOf = (d, s) => (s === "r" ? ROUTES : Object.keys(CITY).filter((n) => CITY[n].port && d.held[n] === s));
+  /* what a covert action is after. Checks the target, and hands back what happens if it works */
+  function aim(d, s, k, a) {
+    const foe = other(s), F = SIDES[foe].name, goal = word(a.goal);
+    if (k === "spy") {
+      if (goal === "near") {
+        const c = CITIES.find((q) => q[0] === a.city); if (!c) throw err("spy-city");
+        return () => { const us = d.units.filter((u) => u.s === foe && placed(u) && km([u.lon, u.lat], [c[1], c[2]]) <= NEAR_KM); return F + " within " + NEAR_KM + " km of " + c[0] + ": " + (us.length ? us.slice(0, 60).map((u) => u.name + " (" + KIND[u.k].name.toLowerCase() + ", " + hpOf(d, u) + " of " + power(d, u.k).hp + ")").join(", ") + (us.length > 60 ? " and " + (us.length - 60) + " more" : "") : "nobody"); };
+      }
+      if (goal === "tokens") return () => F + " has " + d.tok[foe] + " tokens left, gets " + d.inc[foe] + " each turn, and put " + d.labs[foe] + " into research this turn";
+      if (goal === "order") { const q = d.orders.find((x) => x.id === a.order && x.s === foe && x.turn === d.turn); if (!q) throw err("spy-order"); return () => orderName(q) + ": " + (q.mx || q.x); }
+      throw err("goal");
+    }
+    if (k === "sab") {
+      if (goal === "units") {
+        const us = [...new Set([].concat(a.units == null ? [] : a.units))].slice(0, 20).map((id) => unit(d, id)); if (!us.length || us.length > ACTS.sab.units || us.some((u) => u.s !== foe || !placed(u))) throw err("sab-units");
+        if (us.some((u) => us.some((q) => km([u.lon, u.lat], [q.lon, q.lat]) > NEAR_KM))) throw err("sab-apart");
+        return () => { us.forEach((u) => setHp(d, u, Math.max(1, Math.round(hpOf(d, u) / 2)))); return "Half strength lost: " + us.map((u) => u.name + " now " + hpOf(d, u)).join(", "); };
+      }
+      if (goal === "supply") { const n = word(a.city); if (!supplyOf(d, foe).includes(n)) throw err("sab-port"); return () => { d.closed.push({ s: foe, n, turn: d.turn + 1 }); return (foe === "r" ? "The supply route at " : "The port of ") + n + " is closed in turn " + (d.turn + 1); }; }
+      if (goal === "tokens") return () => { d.fine[foe] += ACTS.sab.fine; return F + " starts the next Deliberation with " + ACTS.sab.fine + " fewer tokens"; };
+      throw err("goal");
+    }
+    const p = d.people.find((x) => x.id === a.who); if (!p || p.s === s) throw err("kill-who");   /* one named person, never a whole cabinet */
+    return () => { p.off = d.turn + ACTS.kill.turns; const hit = p.s === foe; if (hit) bump(d, foe, -ACTS.kill.foe); return p.name + " was killed. Their abilities are off through turn " + p.off + ", and the delegate goes on as the successor" + (hit ? ". " + F + " political meter down to " + d.meter[foe] + "%" : ""); };
+  }
+
   const OPS = {
     "phase.next"(d, a, ctx) {
+      if (d.over) throw err("over");
       const to = word(a.to), ok = nextSteps(d).some((n) => n.to === to);
       if (!ok) throw err("phase");
       const last = d.hist[d.hist.length - 1];
@@ -349,7 +485,7 @@
       if (to === "day") { d.day += 1; startPhase(d, "dp", ctx); return "Day " + d.day + " started"; }
       startPhase(d, to, ctx);
       if (to === "rp") return phaseName(d) + " started" + survey(d);
-      return phaseName(d) + " started" + (to === "dp" && d.turn > 1 ? ". Both sides back to their full tokens" : "");
+      return phaseName(d) + " started" + (to === "dp" && d.turn > 1 ? ". Tokens refilled: " + SIDES.r.name + " " + d.tok.r + ", " + SIDES.b.name + " " + d.tok.b : "");
     },
     "phase.time"(d, a, ctx) {
       const was = d.len; d.len = Math.max(60, was + int(a.add, -3600, 3600));
@@ -366,9 +502,10 @@
     "unit.move"(d, a, ctx) {
       const ids = Array.isArray(a.ids) ? [...new Set(a.ids)].slice(0, 500) : [a.id];
       if (!ids.length) throw err("units");
-      const us = ids.map((id) => unit(d, id)), [lon, lat] = coord(a.lon, a.lat);
-      /* anti-aircraft can be put on the map, but not moved afterwards */
-      if (!ctx.admin && us.some((u) => u.k === "aa" && placed(u))) throw err("immobile");
+      /* units aboard something that moves too go along with it */
+      const us = ids.map((id) => unit(d, id)).filter((u, i, all) => !u.on || !ids.includes(u.on)), [lon, lat] = coord(a.lon, a.lat);
+      /* anti-air can be put on the map, but not moved afterwards */
+      if (!ctx.admin && us.some((u) => !KIND[u.k].mob && placed(u))) throw err("immobile");
       /* a unit marked as cut off can only fight its way out: it moves while it is ticked on Combat, or once a way back is open */
       const held = ctx.admin ? [] : us.filter((u) => u.cut && !fights(d, u.id));
       if (held.length) { const cut = cutOff(d); if (held.some((u) => cut.has(u.id))) throw err("cut-off"); }
@@ -384,11 +521,51 @@
         const sea = KIND[u.k].dom === "sea", wrong = sea ? inland(to[i]) : isLand(u) && i > 0 && dry([lon, lat]) && placed(u) && dry([u.lon, u.lat]) && !dry(to[i]); if (!wrong) return;
         const c = ashore(to[i], 150, (j) => (LAND.cells[j] === "s") === sea); if (c >= 0) to[i] = mid(c).map((v) => Math.round(v * 1000) / 1000);
       });
-      const moves = us.map((u, i) => ({ u, s: u.s, at: to[i], from: placed(u) ? [u.lon, u.lat] : null })).filter((m) => isLand(m.u));
-      us.forEach((u, i) => { u.lon = to[i][0]; u.lat = to[i][1]; });
+      /* how far everyone has to go. Getting off what carries a unit is free up to LOAD_KM. Only an administrator who says so can go further than the rules allow */
+      if (!settingUp(d) && !(ctx.admin && a.force)) us.forEach((u, i) => {
+        if (!placed(u)) return; const t = trip(u.k, [u.lon, u.lat], to[i]), cost = u.on && isLand(u) ? Math.max(0, t.cost - LOAD_KM) : t.cost;
+        if (isLand(u) && (!solid(to[i]) || (!u.on && t.wet > LOAD_KM))) throw err("water");
+        if (KIND[u.k].dom === "sea" && t.dry > NEAR_KM) throw err("around");   /* round the coast in steps, not across the country */
+        if (cost > reach(d, u) + 1) throw err("range");
+        if (cost) u.km = Math.min(range(u.k), (u.km || 0) + cost);
+      });
+      const moves = us.map((u, i) => ({ u, s: u.s, at: to[i], from: placed(u) && !u.on ? [u.lon, u.lat] : null })).filter((m) => isLand(m.u));
+      us.forEach((u, i) => { u.lon = to[i][0]; u.lat = to[i][1]; delete u.on; });
+      const taken = us.flatMap((u) => cargo(d, u.id).map((c) => { c.lon = u.lon; c.lat = u.lat; return c; }));
       claim(d, moves.filter((m, i) => moves.findIndex((q) => q.s === m.s && String(q.at) === String(m.at) && String(q.from) === String(m.from)) === i));
       const mixed = us.some((u) => u.s !== us[0].s);
-      return { s: mixed ? "" : us[0].s, x: (us.length === 1 ? us[0].name : us.length + " " + (mixed ? "" : SIDES[us[0].s].name + " ") + "units") + (fresh ? " placed " + at.replace(/^At/, "at") : " moved " + at.replace(/^At/, "to")) };
+      return { s: mixed ? "" : us[0].s, x: (us.length === 1 ? us[0].name : us.length + " " + (mixed ? "" : SIDES[us[0].s].name + " ") + "units") + (fresh ? " placed " + at.replace(/^At/, "at") : " moved " + at.replace(/^At/, "to")) + (taken.length ? ", carrying " + taken.map((u) => u.name).join(", ") : "") + (ctx.admin && a.force ? " (movement limits set aside by an administrator)" : "") };
+    },
+    /* units get on something that carries them. id: the carrier; ids: who gets on */
+    "unit.load"(d, a, ctx) {
+      const c = unit(d, a.id), h = KIND[c.k].hold, us = [...new Set([].concat(a.ids == null ? [] : a.ids))].slice(0, 50).map((id) => unit(d, id)); if (!h) throw err("no-hold"); if (!us.length) throw err("units");
+      if (!placed(c)) throw err("unplaced");
+      const cut = ctx.admin || !us.some((u) => u.cut) ? new Set() : cutOff(d);
+      us.forEach((u) => {
+        const K = KIND[u.k]; if (u.s !== c.s || K.dom !== h.dom || u === c || (h.no || []).includes(u.k) || cargo(d, u.id).length) throw err("no-hold");
+        if (!K.mob) throw err("immobile"); if (cut.has(u.id)) throw err("cut-off");
+        if (placed(u) && !settingUp(d) && !(ctx.admin && a.force) && km([u.lon, u.lat], [c.lon, c.lat]) > LOAD_KM + 0.5) throw err("load-far");
+        u.on = c.id; u.lon = c.lon; u.lat = c.lat;
+      });
+      if (cargo(d, c.id).length > h.n) throw err("full");
+      return { s: c.s, x: us.map((u) => u.name).join(", ") + (us.length > 1 ? " are" : " is") + " aboard " + c.name };
+    },
+    /* everyone aboard gets off: troops on the nearest land within LOAD_KM, planes next to their ship */
+    "unit.unload"(d, a, ctx) {
+      const c = unit(d, a.id), us = cargo(d, c.id); if (!us.length) throw err("empty");
+      const at = [c.lon, c.lat]; let spots = us.map(() => at);
+      if (isLand(us[0])) { const i = dry(at) ? -1 : ashore(at, LOAD_KM, (j) => LAND.cells[j] !== "s"); if (i < 0 && !solid(at)) throw err("shore"); spots = lineUp(d, i < 0 ? at : mid(i).map((v) => Math.round(v * 1000) / 1000), us.length); }
+      us.forEach((u, i) => { delete u.on; u.lon = spots[i][0]; u.lat = spots[i][1]; });
+      claim(d, us.filter(isLand).map((u) => ({ s: u.s, at: [u.lon, u.lat], from: null })));
+      return { s: c.s, x: us.map((u) => u.name).join(", ") + " got off " + c.name + " " + where(us[0].lon, us[0].lat).replace(/^At/, "at") };
+    },
+    /* a damaged unit goes back to full strength for half its price times what it lost, as long as supply can reach it */
+    "unit.supply"(d, a, ctx) {
+      const us = (Array.isArray(a.ids) ? [...new Set(a.ids)].slice(0, 500) : [a.id]).map((id) => unit(d, id)).filter((u) => hpOf(d, u) < power(d, u.k).hp); if (!us.length) throw err("healthy");
+      if (us.some((u) => u.s !== us[0].s)) throw err("side");
+      const cut = cutOff(d); if (us.some((u) => cut.has(u.id) || u.cut)) throw err("no-supply");
+      const cost = us.reduce((t, u) => t + mend(d, u), 0); pay(d, us[0].s, cost); us.forEach((u) => { delete u.hp; });
+      return { s: us[0].s, x: (us.length > 4 ? count(us.length, "unit") : us.map((u) => u.name).join(", ")) + " resupplied to full strength for " + cost + " tokens" };
     },
     "unit.rename"(d, a, ctx) {
       const u = unit(d, a.id), was = u.name, name = text(a.name, NAME_MAX);
@@ -403,8 +580,7 @@
     },
     "unit.train"(d, a, ctx) {
       const u = unit(d, a.id); if (u.k !== "militia") throw err("militia");
-      if (d.tok[u.s] < TRAIN_COST) throw err("tokens");
-      d.tok[u.s] -= TRAIN_COST; d.spent[u.s] += TRAIN_COST; { const was = power(d, u.k).hp; u.k = "infantry"; rescale(d, u, was); }
+      pay(d, u.s, TRAIN_COST); { const was = power(d, u.k).hp; u.k = "infantry"; rescale(d, u, was); }
       return { s: u.s, x: u.name + " trained from militia into infantry for " + TRAIN_COST + " tokens" };
     },
     /* a chair sets a unit's strength by hand. It stops at 1: destroying a unit is its own step */
@@ -424,19 +600,20 @@
       d.lost = d.lost.filter((x) => x !== q); d.units.push(u); setHp(d, u, Math.max(1, Math.round(power(d, u.k).hp / 10)));
       return { s: u.s, x: u.name + " brought back at a tenth of its strength, waiting to be placed" };
     },
-    /* the attack and strength of a type, for both sides. Units already out keep their share of the new strength */
+    /* the attack, strength and price of a type, for both sides. Units already out keep their share of the new strength */
     "power.set"(d, a, ctx) {
       const k = word(a.k); if (!own(KIND, k)) throw err("kind");
-      const was = power(d, k), now = [int(a.atk, 0, POWER_MAX), int(a.hp, 1, POWER_MAX)];
+      const was = power(d, k), now = [int(a.atk, 0, POWER_MAX), int(a.hp, 1, POWER_MAX)], cost = a.cost == null ? price(d, k) : int(a.cost, 0, POWER_MAX);
+      if (cost === KIND[k].cost) delete d.price[k]; else d.price[k] = cost;
       if (now[0] === POWER[k][0] && now[1] === POWER[k][1]) delete d.power[k]; else d.power[k] = now;
       d.units.forEach((u) => { if (u.k === k) rescale(d, u, was.hp); });
-      return KIND[k].name + ": one unit now has attack " + now[0] + " and strength " + now[1];
+      return KIND[k].name + ": one unit now has attack " + now[0] + " and strength " + now[1] + ", and costs " + cost + " tokens";
     },
     research(d, a, ctx) {
-      const s = sideOf(a.s), n = int(a.n, 1, 600);
-      if (n > d.tok[s]) throw err("tokens");
-      d.tok[s] -= n; d.spent[s] += n; d.inc[s] += Math.floor(n / 3);
-      return { s, x: SIDES[s].name + " spent " + n + " tokens on research" };
+      const s = sideOf(a.s), n = int(a.n, 1, 600), was = d.labs[s];
+      if (was + n > RESEARCH_MAX) throw err("research");
+      pay(d, s, n); d.labs[s] = was + n; const more = Math.floor((was + n) / 3) - Math.floor(was / 3); d.inc[s] += more;
+      return { s, x: SIDES[s].name + " spent " + n + " tokens on research, for " + more + " more each turn" };
     },
     raise(d, a, ctx) {
       const s = sideOf(a.s), mode = word(a.mode) || "buy";
@@ -448,13 +625,19 @@
         return { k, name: text(l.name, NAME_MAX), count: int(l.count == null ? 1 : l.count, 1, RAISE_MAX) };
       });
       if (!lines.length) throw err("empty");
-      const count = lines.reduce((t, l) => t + l.count, 0), cost = mode === "buy" ? lines.reduce((t, l) => t + l.count * KIND[l.k].cost, 0) : 0;
+      const count = lines.reduce((t, l) => t + l.count, 0), cost = mode === "buy" ? lines.reduce((t, l) => t + l.count * price(d, l.k), 0) : 0;
       if (count > RAISE_MAX) throw err("number");
-      if (mode === "conscription" && (count < CONSCRIPT_MIN || count > CONSCRIPT_MAX)) throw err("conscription");
+      if (mode === "conscription") {
+        if (count < CONSCRIPT_MIN || count > CONSCRIPT_MAX) throw err("conscription");
+        if (lines.some((l) => l.k !== "militia" && l.k !== "infantry")) throw err("conscript-kind");
+        if (lines.reduce((t, l) => t + (l.k === "infantry" ? l.count : 0), 0) * 2 > count) throw err("conscript-half");
+        if (d.drafted[s]) throw err("conscript-once"); if (a.agreed !== true) throw err("cabinet");
+        d.drafted[s] = 1; bump(d, s, -CONSCRIPT_METER);
+      }
       if (mode === "buy") {
         if (cost > d.tok[s]) throw err("tokens");
-        if (d.raised[s] + count > UNIT_LIMIT) throw err("limit");
-        d.tok[s] -= cost; d.spent[s] += cost; d.raised[s] += count;
+        if (d.raised[s] + count > limitOf(d, s)) throw err(limitOf(d, s) < UNIT_LIMIT ? "limit-low" : "limit");
+        pay(d, s, cost); d.raised[s] += count;
       }
       const added = lines.map((l) => {
         const names = freeNames(d.units.concat(d.lost), s, l.name || KIND[l.k].name, l.count, !!l.name);
@@ -463,7 +646,7 @@
         return l.count === 1 ? names[0] + " (" + kind + ")" : l.count + " " + kind + " (" + names[0] + " to " + names[l.count - 1] + ")";
       });
       ctx.made = d.units[d.units.length - 1].id;
-      const how = { buy: " for " + cost + " tokens", conscription: " by conscription", ability: " with a character ability", setup: " for the starting set-up" }[mode];
+      const how = { buy: " for " + cost + " tokens", conscription: " by conscription. Political meter down to " + d.meter[s] + "%", ability: " with a character ability", setup: " for the starting set-up" }[mode];
       return { s, x: SIDES[s].name + " added " + added.join(", ") + how };
     },
     /* one side: s and d. Both sides in one step: r and b */
@@ -489,26 +672,25 @@
     "ground.reset"(d, a, ctx) {
       d.ground = START; claim(d, everyone(d)); return { s: "", x: "Ground set back to the 38th parallel, with the units where they stand" };
     },
-    /* who fights. units: a new line-up, first unit's side attacking; add, drop: one or more units; att: the side that attacks; far: artillery out of reach */
+    /* who fights. units: a new line-up, first unit's side attacking; add, drop: one or more units; att: the side that attacks */
     "combat.set"(d, a, ctx) {
       const c = d.combat, some = (v) => [...new Set([].concat(v == null ? [] : v))].slice(0, 500);
-      const join = (us) => us.forEach((u) => { if (!placed(u)) throw err("unplaced"); if (!c.u.includes(u.id)) c.u.push(u.id); });
+      const join = (us) => us.forEach((u) => { if (!placed(u)) throw err("unplaced"); if (u.on && isLand(u)) throw err("aboard"); if (!c.u.includes(u.id)) c.u.push(u.id); });
       if (a.units !== undefined) {
         const us = some(a.units).map((id) => unit(d, id)); c.u = []; c.far = 0; join(us);
         /* enemies close by come along unless some were picked; the chair can untick them */
-        if (us.length) { c.att = us[0].s; if (us.every((u) => u.s === c.att)) join(d.units.filter((v) => v.s !== c.att && placed(v) && us.some((u) => km([u.lon, u.lat], [v.lon, v.lat]) < 45))); }
+        if (us.length) { c.att = us[0].s; if (us.every((u) => u.s === c.att)) join(d.units.filter((v) => v.s !== c.att && placed(v) && !(v.on && isLand(v)) && us.some((u) => km([u.lon, u.lat], [v.lon, v.lat]) < 45))); }
       }
       join(some(a.add).map((id) => unit(d, id)));
       if (a.drop !== undefined) { const out = some(a.drop); c.u = c.u.filter((id) => !out.includes(id)); }
       if (a.att !== undefined) c.att = sideOf(a.att);
-      if (a.far !== undefined) c.far = a.far ? 1 : 0;
       ctx.quiet = true; return "";
     },
     /* takes the estimated damage off both sides, and what is destroyed off the map. The meters stay as they are: the chairs move those themselves.
        n: which estimate the chair saw, so two clicks do not apply it twice */
     "combat.hit"(d, a, ctx) {
       const c = d.combat; if (a.n != null && a.n !== c.n + 1) throw err("applied");
-      const f = fight(d); if (!f) throw err("one-side");
+      const f = fight(d); if (!f) throw err("one-side"); if (f.extra.r || f.extra.b) throw err("planes");
       /* the line-up the chair was looking at: when another chair ticked or healed somebody meanwhile, nothing is applied unseen */
       if (a.seen !== undefined && a.seen !== lineOf(d)) throw err("line-up");
       const names = (us) => us.slice(0, 4).map((u) => u.name).join(", ") + (us.length > 4 ? " and " + (us.length - 4) + " more" : "");
@@ -541,6 +723,84 @@
       d.held[name] = s; delete d.siege[name]; cityGround(d, name);
       return { s, x: name + " handed over to the " + SIDES[s].name + " by a chair" };
     },
+    /* ---------- actions everyone can see ---------- */
+    /* do: press or prop; on: "foe" when propaganda goes against the other side */
+    overt(d, a, ctx) {
+      const s = sideOf(a.s), k = word(a.do), A = ACTS[k]; if (k !== "press" && k !== "prop") throw err("kind");
+      if (d.acts[s][k] >= A.each) throw err(k + "-limit");
+      pay(d, s, A.cost); d.acts[s][k] += 1;
+      const on = k === "prop" && a.on === "foe" ? other(s) : s; bump(d, on, on === s ? A.own : -A.foe); const why = text(a.why, 200);
+      return { s, x: A.name + " by the " + SIDES[s].name + (A.cost ? " for " + A.cost + " tokens" : "") + ". " + SIDES[on].name + " political meter now " + d.meter[on] + "%" + (why ? ": " + why : "") };
+    },
+    /* ---------- directives ---------- */
+    "order.add"(d, a, ctx) {
+      const s = a.s === "n" ? "n" : sideOf(a.s), t = a.t === "cab" ? "cab" : "own", by = text(a.by, 80), x = text(a.x, ORDER_MAX);
+      if (!x) throw err("order-text"); if (t === "own" && !by) throw err("order-by"); if (t === "cab" && s === "n") throw err("order-side"); if (d.orders.length >= 1500) throw err("full-list");
+      const o = { id: nextId(d, "o"), s, t, by: t === "cab" ? "" : by, x, st: "new", note: "", turn: d.turn, day: d.day, at: ctx.now }; d.orders.unshift(o); ctx.made = o.id;
+      return { s: s === "n" ? "" : s, x: orderName(o) + " handed in: " + short(x) };
+    },
+    /* st: yes, no, or mod (approved with the chair's own wording in x) */
+    "order.rule"(d, a, ctx) {
+      const o = find(d.orders, a.id), st = word(a.st); if (!["yes", "no", "mod", "new"].includes(st)) throw err("kind"); if (o.used) throw err("order-used");
+      const x = text(a.x, ORDER_MAX); if (st === "mod" && (!x || x === o.x)) throw err("order-change");
+      o.st = st; o.note = text(a.note, 500); if (st === "mod") o.mx = x; else delete o.mx;
+      return { s: o.s === "n" ? "" : o.s, x: orderName(o) + { yes: " approved", no: " rejected", mod: " approved with changes", new: " opened again" }[st] + ": " + short(o.mx || o.x) + (o.note ? " (" + o.note + ")" : "") };
+    },
+    "order.remove"(d, a, ctx) { const o = find(d.orders, a.id); d.orders = d.orders.filter((q) => q !== o); return { s: o.s === "n" ? "" : o.s, x: orderName(o) + " deleted: " + short(o.x) }; },
+    /* Espionage, sabotage and assassination carry out one approved directive (id). The server rolls a d20 and a chair can add plus, 1 to 3, for a detailed and realistic plan.
+       The tokens are gone whether or not it works. A roll of 1 always fails and is found out. */
+    covert(d, a, ctx) {
+      const k = word(a.do), A = ACTS[k]; if (!["spy", "sab", "kill"].includes(k)) throw err("kind");
+      const o = find(d.orders, a.id), s = sideOf(o.s), foe = other(s), plus = int(a.plus == null ? 0 : a.plus, 0, 3);
+      if (o.st !== "yes" && o.st !== "mod") throw err("order-open"); if (o.used) throw err("order-used"); if (k === "spy" && o.t !== "cab") throw err("order-cabinet");
+      if (k === "kill" ? d.acts[s].kill === d.day : d.acts[s][k] >= A.each) throw err(k + "-limit");
+      const low = o.t === "own" && d.meter[s] < LOW ? LOW_DICE : 0, goal = aim(d, s, k, a);   /* a wrong target is refused before anything is paid or rolled */
+      pay(d, s, A.cost); if (k === "kill") d.acts[s].kill = d.day; else d.acts[s][k] += 1;
+      const roll = int(ctx.d20 ? ctx.d20() : 1 + Math.floor(Math.random() * 20), 1, 20), sum = roll + plus - low, ok = roll > 1 && sum >= A.need; let out;
+      if (ok) out = goal();
+      else if (roll === 1 || k === "kill") { bump(d, s, -A.bad); out = (k === "spy" ? "Caught" : k === "sab" ? "Exposed" : "Failed") + ". " + SIDES[s].name + " political meter down to " + d.meter[s] + "%"; }
+      else out = "Failed, and nobody found out";
+      const math = "rolled " + roll + (plus ? " + " + plus : "") + (low ? " − " + low : "") + (plus || low ? " = " + sum : "") + ", needed " + A.need;
+      o.used = k; o.won = ok; o.out = A.name + ": " + math + ". " + out; ctx.made = o.id;
+      return { s, x: A.name + " by the " + SIDES[s].name + " for " + A.cost + " tokens: " + math + ". " + out };
+    },
+    /* ---------- characters ---------- */
+    "person.set"(d, a, ctx) {
+      const old = a.id == null ? null : find(d.people, a.id), p = old || { id: nextId(d, "p") }, s = a.s === "n" ? "n" : sideOf(a.s), name = text(a.name, 60); if (!name) throw err("person-name");
+      if (!old && d.people.length >= 200) throw err("full-list");
+      const moved = old && old.s !== s ? sideName(s) : ""; Object.assign(p, { s, name, by: text(a.by, 60), passive: text(a.passive, 600), active: text(a.active, 600), win: text(a.win, 600), each: own(EVERY, a.each) ? a.each : "turn" });
+      if (!old) { d.people.push(p); ctx.made = p.id; }
+      return { s: s === "n" ? "" : s, x: p.name + (!old ? " added to the characters, " + sideName(s) : moved ? " joined the " + moved : ": character changed") };
+    },
+    "person.use"(d, a, ctx) {
+      const p = find(d.people, a.id); if (!p.active) throw err("no-ability"); if (offUntil(d, p)) throw err("person-off"); if (usedUp(d, p)) throw err("person-used");
+      p.used = { turn: d.turn, day: d.day }; const why = text(a.why, 200);
+      return { s: p.s === "n" ? "" : p.s, x: p.name + " used their active ability" + (why ? ": " + why : "") };
+    },
+    "person.win"(d, a, ctx) { const p = find(d.people, a.id); if (a.on) p.won = true; else delete p.won; return { s: p.s === "n" ? "" : p.s, x: p.name + (a.on ? " met their secret win condition" : ": win condition not met after all") }; },
+    "person.remove"(d, a, ctx) { const p = find(d.people, a.id); d.people = d.people.filter((q) => q !== p); return { s: p.s === "n" ? "" : p.s, x: p.name + " removed from the characters" }; },
+    /* ---------- summits ---------- */
+    /* who: the delegates, each { s, name }. At most 2 from one faction, and a summit needs at least 2 people */
+    "summit.ask"(d, a, ctx) {
+      const who = (Array.isArray(a.who) ? a.who.slice(0, 20) : []).map((w) => ({ s: w && w.s === "n" ? "n" : sideOf(w && w.s), name: text(w && w.name, 60) })).filter((w) => w.name);
+      if (who.length < 2) throw err("summit-who"); if (["r", "b", "n"].some((s) => who.filter((w) => w.s === s).length > SUMMIT_SEATS)) throw err("summit-seats");
+      const m = { id: nextId(d, "s"), about: text(a.about, 200), who, len: int(a.len == null ? SUMMIT_MAX : a.len, 5, SUMMIT_MAX), st: "new", turn: d.turn, day: d.day }; d.summits.unshift(m); if (d.summits.length > 300) d.summits.length = 300; ctx.made = m.id;
+      return { s: "", x: "Summit asked for: " + summitName(m) };
+    },
+    /* st: yes starts it, no turns it down, done ends it */
+    "summit.rule"(d, a, ctx) {
+      const m = find(d.summits, a.id), st = word(a.st); if (!(m.st === "new" ? ["yes", "no"] : m.st === "yes" ? ["done"] : []).includes(st)) throw err("decided");
+      m.st = st; if (st === "yes") m.at = ctx.now; if (st === "done") m.end = ctx.now;
+      return { s: "", x: { yes: "Summit approved and started, " + m.len + " minutes: ", no: "Summit turned down: ", done: "Summit ended: " }[st] + summitName(m) };
+    },
+    /* ---------- the end of the game ---------- */
+    /* s: the side whose government falls. Only under COLLAPSE percent, or when an administrator says so */
+    "game.end"(d, a, ctx) {
+      const s = sideOf(a.s); if (d.over) throw err("over"); if (d.meter[s] >= COLLAPSE && !ctx.admin) throw err("stable");
+      d.over = { s: other(s), day: d.day, turn: d.turn, at: ctx.now }; if (!d.waiting && !d.paused) d.paused = ctx.now;
+      return { s: other(s), x: "The government of the " + SIDES[s].name + " collapsed at " + d.meter[s] + "%. The " + SIDES[other(s)].name + " wins" };
+    },
+    "game.on"(d, a, ctx) { if (!d.over) throw err("decided"); d.over = null; return { s: "", x: "The game goes on: no government has collapsed" }; },
     "admin.set"(d, a, ctx) {
       if (!ctx.admin) throw Object.assign(new Error("forbidden"), { status: 403, error: "forbidden" });
       const parts = [];
@@ -555,7 +815,7 @@
   };
 
   /* Undo keeps only what an action changed: whole values for plain fields, and for lists of records only the records it touched. */
-  const LISTS = { units: 1, lost: 1 }, SKIP = { v: 1, seq: 1, log: 1, undo: 1 };
+  const LISTS = { units: 1, lost: 1, orders: 1, people: 1, summits: 1 }, SKIP = { v: 1, seq: 1, log: 1, undo: 1 };
   const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
   function diff(a, b) {
     const p = {};
@@ -641,7 +901,8 @@
     if (n.paused != null && !num(n.paused, 0, 1e15)) return false;
     if (n.waiting != null && typeof n.waiting !== "boolean") return false;
     const list = (v, max, ok) => Array.isArray(v) && v.length <= max && v.every((x) => obj(x) && ok(x));
-    return list(n.units, 5000, (u) => ID.test(u.id) && (u.s === "r" || u.s === "b") && own(KIND, u.k) && str(u.name, 80) && u.name.length > 0 && ((u.lon == null && u.lat == null) || (num(u.lon, MAP.lon0 - 1, MAP.lon1 + 1) && num(u.lat, MAP.lat0 - 1, MAP.lat1 + 1))) && (u.cut == null || whole(u.cut, 1, FALL_AT)) && (u.hp == null || whole(u.hp, 1, POWER_MAX))) &&
+    return list(n.units, 5000, (u) => ID.test(u.id) && (u.s === "r" || u.s === "b") && own(KIND, u.k) && str(u.name, 80) && u.name.length > 0 && ((u.lon == null && u.lat == null) || (num(u.lon, MAP.lon0 - 1, MAP.lon1 + 1) && num(u.lat, MAP.lat0 - 1, MAP.lat1 + 1))) && (u.cut == null || whole(u.cut, 1, FALL_AT)) && (u.hp == null || whole(u.hp, 1, POWER_MAX)) && (u.km == null || whole(u.km, 0, 9999)) && (u.on == null || (str(u.on, 12) && ID.test(u.on)))) &&
+      validBooks(n, list) &&
       list(n.lost, 1000, (u) => ID.test(u.id) && (u.s === "r" || u.s === "b") && own(KIND, u.k) && str(u.name, 80) && u.name.length > 0 && str(u.place, 80) && whole(u.turn, 0, 999)) &&
       obj(n.power) && Object.keys(n.power).every((k) => own(KIND, k) && Array.isArray(n.power[k]) && n.power[k].length === 2 && whole(n.power[k][0], 0, POWER_MAX) && whole(n.power[k][1], 1, POWER_MAX)) &&
       obj(n.held) && Object.keys(n.held).length === Object.keys(CITY).length && Object.keys(CITY).every((c) => n.held[c] === "r" || n.held[c] === "b") &&
@@ -652,8 +913,17 @@
       str(n.ground, 60000) && /^(\d{1,5}[rb])+$/.test(n.ground) && n.ground.split(/[rb]/).reduce((t, v) => t + +v, 0) === KOREA.length &&
       list(n.log, 5000, (l) => num(l.t, 0, 1e15) && str(l.x, 10000)) && list(n.hist, 1000, (h) => own(PHASE, h.ph) && num(h.at, 0, 1e15));
   }
+  function validBooks(n, list) {
+    const side = (s) => s === "r" || s === "b" || s === "n", opt = (v, max) => v == null || str(v, max), acts = (o) => obj(o) && ["press", "prop", "spy", "sab", "kill"].every((k) => whole(o[k], 0, 999));
+    return n.rules === 2 && obj(n.price) && Object.keys(n.price).every((k) => own(KIND, k) && whole(n.price[k], 0, POWER_MAX)) && obj(n.acts) && acts(n.acts.r) && acts(n.acts.b) && sides(n.drafted, 0, 99) && sides(n.labs, 0, 999) && sides(n.fine, 0, 9999) &&
+      list(n.closed, 200, (c) => (c.s === "r" || c.s === "b") && str(c.n, 40) && whole(c.turn, 0, 9999)) &&
+      list(n.orders, 1500, (o) => ID.test(o.id) && side(o.s) && (o.t === "own" || (o.t === "cab" && o.s !== "n")) && str(o.by, 80) && str(o.x, ORDER_MAX) && ["new", "yes", "no", "mod"].includes(o.st) && opt(o.mx, ORDER_MAX) && opt(o.note, 500) && opt(o.out, 60000) && (o.used == null || own(ACTS, o.used)) && whole(o.turn, 0, 999) && whole(o.day, 1, 99) && num(o.at, 0, 1e15)) &&
+      list(n.people, 200, (p) => ID.test(p.id) && side(p.s) && str(p.name, 60) && p.name.length > 0 && ["by", "passive", "active", "win"].every((k) => str(p[k], 600)) && own(EVERY, p.each) && (p.off == null || whole(p.off, 0, 9999)) && (p.used == null || (obj(p.used) && whole(p.used.turn, 0, 999) && whole(p.used.day, 1, 99)))) &&
+      list(n.summits, 300, (m) => ID.test(m.id) && str(m.about, 200) && list(m.who, 6, (w) => side(w.s) && str(w.name, 60)) && whole(m.len, 1, SUMMIT_MAX) && ["new", "yes", "no", "done"].includes(m.st) && (m.st !== "yes" || num(m.at, 0, 1e15)) && whole(m.turn, 0, 999) && whole(m.day, 1, 99)) &&
+      (n.over === null || (obj(n.over) && (n.over.s === "r" || n.over.s === "b") && whole(n.over.turn, 0, 999) && whole(n.over.day, 1, 99) && num(n.over.at, 0, 1e15)));
+  }
   /* the next free number for new ids, so restored records keep unique ids */
-  const nextSeq = (n) => 1 + Math.max(0, ...["units", "lost", "battles", "check"].flatMap((k) => (n[k] || []).map((o) => +o.id.slice(1))), ...(n.undo || []).map((x) => (x && typeof x.k === "string" ? +x.k.slice(1) || 0 : 0)));
+  const nextSeq = (n) => 1 + Math.max(0, ...["units", "lost", "battles", "check", "orders", "people", "summits"].flatMap((k) => (n[k] || []).map((o) => +o.id.slice(1))), ...(n.undo || []).map((x) => (x && typeof x.k === "string" ? +x.k.slice(1) || 0 : 0)));
   function fromFront(front) {
     const ok = Array.isArray(front) && front.length >= 2 && front.length <= 60 && front.every((p) => Array.isArray(p) && num(p[0], 0, 360) && num(p[1], -90, 90)); if (!ok) return START;
     const ring = [[0, front[0][1]], ...front, [360, front[front.length - 1][1]], [360, 90], [0, 90]], g = new Uint8Array(SIZE);
@@ -661,7 +931,14 @@
     return pack(g);
   }
   /* brings a game saved by an older version up to date. A broken file is handed back as it is, for valid() to refuse. */
-  const upgrade = (doc) => toBoard(named(doc));
+  const upgrade = (doc) => toBooks(toBoard(named(doc)));
+  /* Games from before the full rules: the new pages start empty, and a damaged unit keeps its share of its type's new strength */
+  function toBooks(doc) {
+    if (!obj(doc) || doc.rules !== undefined || !Array.isArray(doc.units) || !doc.units.every((u) => obj(u) && own(KIND, u.k)) || !obj(doc.power)) return doc;
+    const d = Object.assign({}, doc, books());
+    d.units = doc.units.map((u) => { if (typeof u.hp !== "number" || !own(OLD_HP, u.k) || own(doc.power, u.k)) return u; const n = Object.assign({}, u); setHp(d, n, Math.max(1, Math.round(u.hp / OLD_HP[u.k] * POWER[u.k][1]))); return n; });
+    return d;
+  }
   /* Games from when battles were opened and closed: the newest open one becomes the Combat board, and units already destroyed in one go on the list.
      Undo steps that would bring such a battle back are dropped, with everything before them. */
   function toBoard(doc) {
@@ -716,7 +993,7 @@
      not make anything contested. The patch shows once more than QUIET land units hold it, or once it has a city of theirs. */
   const QUIET = 3;
   function inPublic(d) {
-    const g = unpack(d.ground), out = g.slice(), seen = new Uint8Array(SIZE), force = new Map(), towns = new Set(), parts = [], land = d.units.filter((u) => placed(u) && isLand(u));
+    const g = unpack(d.ground), out = g.slice(), seen = new Uint8Array(SIZE), force = new Map(), towns = new Set(), parts = [], land = d.units.filter(landed);
     land.forEach((u) => { const i = ashore([u.lon, u.lat], 12, (j) => g[j] === NUM[u.s]); if (i >= 0) force.set(i, (force.get(i) || 0) + 1); });
     Object.keys(CITY).forEach((n) => { const i = ashore(cityAt(n), 12, (j) => g[j] === NUM[d.held[n]]); if (i >= 0) towns.add(i); });
     KOREA.forEach((i) => { if (!seen[i]) { const me = g[i], part = flood([i], (j) => g[j] === me, seen); parts.push({ me, part, show: part.some((j) => towns.has(j) || APART[j]) || part.reduce((t, j) => t + (force.get(j) || 0), 0) > QUIET }); } });
@@ -732,5 +1009,7 @@
   }
 
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
-    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, losses, viewerOf, valid, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, lineOf, WEAK, SPENT, LAST, POWER, POWER_MAX };
+    CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, losses, viewerOf, valid, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, lineOf, WEAK, SPENT, LAST, POWER, POWER_MAX,
+    CLS, CLS_NAME, HITS, multOf, price, mend, limitOf, range, reach, trip, settingUp, cargo, solid, POINT_KM, LOAD_KM, NEAR_KM, LOW, LOW_LIMIT, LOW_DICE, ACTS, EVERY, CONSCRIPT_METER, RESEARCH_MAX, SUMMIT_MAX, SUMMIT_SEATS,
+    ORDER_MAX, ROUTES, supplyOf, sideName, orderName, offUntil, usedUp };
 });
