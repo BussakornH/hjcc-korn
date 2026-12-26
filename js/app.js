@@ -50,7 +50,7 @@ ctx.lineup = (a) => {
   return (sending = sending.then(() => send(o, () => { waiting = waiting.filter((x) => x !== o); })).then((r) => { if (!r.ok) { ctx.doc = over(); ctx.redraw(); } return r; }));
 };
 function take(j) {
-  ctx.skew = j.now - Date.now();
+  ctx.skew = j.now - Date.now(); if (j.book) ctx.book = j.book;   /* the special forces of both booklets come once, with the first game */
   if (j.same) return;
   if (ctx.doc && j.doc.v < ctx.doc.v) return;   /* a slow answer that left before our own change: keep the newer game */
   const first = !ctx.doc; base = j.doc; ctx.doc = over();

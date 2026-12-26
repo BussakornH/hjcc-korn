@@ -52,23 +52,24 @@ function plan(ctx, o) {
   if (p.goal === "supply") target("cs", foe === "r" ? "Supply route" : "Port", C.supplyOf(d, foe).map((n) => [n, n]), "city", `The ${SIDE[foe]} holds no port.`);
   if (k === "kill") target("cw", "Target", d.people.filter((x) => x.s !== s).map((x) => [x.id, x.name + ", " + SIDE[x.s]]), "who", `Nobody to target. Add the character on the <a href="#characters" style="text-decoration:underline">Characters</a> page first.`);
   if (p.goal === "units") {
-    const all = d.units.filter((x) => x.s === foe && x.lon != null), ids = (u.cu || []).filter((i) => all.some((x) => x.id === i)), on = all.filter((x) => ids.includes(x.id)), close = all.filter((x) => ids.includes(x.id) || on.every((v) => C.km([v.lon, v.lat], [x.lon, x.lat]) <= C.NEAR_KM));
+    const all = d.units.filter((x) => x.s === foe && x.lon != null && !C.safe(x)), ids = (u.cu || []).filter((i) => all.some((x) => x.id === i)), on = all.filter((x) => ids.includes(x.id)), close = all.filter((x) => ids.includes(x.id) || on.every((v) => C.km([v.lon, v.lat], [x.lon, x.lat]) <= C.NEAR_KM));
     p.op.units = ids; if (!ids.length) p.stop = all.length ? "Tick 1 to 3 units first." : "There is no target yet."; if (ids.length > C.ACTS.sab.units) p.stop = "Untick units: 3 at most.";
     p.html += all.length ? `<div class="fld"><span id="cuL">Units, up to ${C.ACTS.sab.units} within ${C.NEAR_KM} km of each other</span><div class="pickl" role="group" aria-labelledby="cuL">${close.map((x) => `<button type="button" class="row low" role="checkbox" aria-checked="${ids.includes(x.id)}" data-rep data-act="dir.unit" data-id="${esc(x.id)}"><span class="box">${ids.includes(x.id) ? ic(I.yes, 14, 2.5) : ""}</span><span class="t cutt">${esc(x.name)}</span><span class="meta">${esc(place(d, x))}</span></button>`).join("")}</div></div>` : `<p class="mut" style="margin-bottom:14px">The ${SIDE[foe]} has no units on the map.</p>`;
   }
   const used = k === "kill" ? d.acts[s].kill === d.day : d.acts[s][k] >= A.each;
   if (used) p.stop = `The ${SIDE[s]} already used ${A.name.toLowerCase()} ${k === "kill" ? "today" : (A.each > 1 ? A.each + " times " : "") + "this Deliberation"}.`; else if (d.tok[s] < A.cost) p.stop = `The ${SIDE[s]} has ${d.tok[s]} tokens and needs ${A.cost}.`;
-  p.odds = odds(A.need, p.plus, p.low); return p;
+  p.sure = d.sure[s][k] || 0; if (p.sure && u.cz) p.op.sure = true;
+  p.odds = p.op.sure ? 100 : odds(A.need, p.plus, p.low); return p;
 }
 function covert(ctx, o) {
   if (o.s === "n") return "";
   const p = plan(ctx, o), A = p.A, loss = `the ${SIDE[o.s]} loses ${A.bad}% on the political meter`;
   return `<section class="pad doc" style="border-top:1px solid var(--ln)" aria-label="Carry out a covert action"><h3 style="font-size:16px;margin-bottom:4px">Carry it out as a covert action</h3><p class="hint" style="margin-bottom:14px">Only if the directive orders one. Tokens are spent whether it works or not.</p>
 <div class="seg" role="group" aria-label="Action" style="margin-bottom:14px">${["spy", "sab", "kill"].filter((k) => k !== "spy" || o.t === "cab").map((k) => `<button type="button" data-act="dir.pick" data-w="ck" data-v="${k}" aria-pressed="${p.k === k}">${C.ACTS[k].name}, ${C.ACTS[k].cost} tokens</button>`).join("")}</div>${o.t === "own" ? `<p class="hint" style="margin:-6px 0 14px">Espionage needs a cabinet directive.</p>` : ""}
-${p.html}<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><strong>Bonus for a detailed plan</strong>${stepper("+" + p.plus, "dir.less", "dir.more", "", "Bonus")}</div>
+${p.html}${p.sure ? `<label style="display:flex;gap:10px;align-items:center;margin-bottom:14px"><input type="checkbox" id="cz" data-k="cz" data-live style="width:18px;height:18px;margin:0;accent-color:var(--ink)"${p.op.sure ? " checked" : ""}><span>Use the certain success from special forces, ${p.sure} left</span></label>` : ""}${p.op.sure ? `<p style="margin-bottom:14px"><strong>It works without a roll.</strong>${p.k === "kill" ? ` The character’s abilities are off for ${A.turns} turns and their side loses ${A.foe}%.` : ""}</p>` : `<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px"><strong>Bonus for a detailed plan</strong>${stepper("+" + p.plus, "dir.less", "dir.more", "", "Bonus")}</div>
 <p style="margin-bottom:4px">Works on ${Math.max(2, A.need - p.plus + p.low)} or more on a 20-sided die: <strong class="num">${p.odds}%</strong>${p.low ? ` <span class="amb">(${p.low} lower: political meter under ${C.LOW}%)</span>` : ""}</p>
-<p class="hint" style="margin-bottom:14px">${p.k === "kill" ? `If it fails, ${loss}. If it works, the character’s abilities are off for ${A.turns} turns and their side loses ${A.foe}%.` : `On a 1 it is found out, and ${loss}.`}</p>
-<div style="display:flex;align-items:center;gap:12px"><button type="button" class="bt ${p.stop ? "" : "go"}" data-act="dir.roll" aria-disabled="${!!p.stop}">Roll for ${A.name.toLowerCase()}, ${A.cost} tokens</button>${p.stop ? `<span class="meta">${p.stop}</span>` : ""}</div></section>`;
+<p class="hint" style="margin-bottom:14px">${p.k === "kill" ? `If it fails, ${loss}. If it works, the character’s abilities are off for ${A.turns} turns and their side loses ${A.foe}%.` : `On a 1 it is found out, and ${loss}.`}</p>`}
+<div style="display:flex;align-items:center;gap:12px"><button type="button" class="bt ${p.stop ? "" : "go"}" data-act="dir.roll" aria-disabled="${!!p.stop}">${p.op.sure ? "Carry out the" : "Roll for"} ${A.name.toLowerCase()}, ${A.cost} tokens</button>${p.stop ? `<span class="meta">${p.stop}</span>` : ""}</div></section>`;
 }
 /* what stands in the way of a request for troops, checked again when it is approved */
 function short(ctx, o) {
@@ -97,7 +98,7 @@ const rightSide = (ctx) => {
   return `<div class="hd"><h2>No directive picked</h2></div><p class="empty">${ctx.doc.orders.length ? "Pick one on the left to read it and rule on it." : "Add the first directive to rule on it."}</p>`;
 };
 /* open one, and put the focus on what comes next */
-function show(ctx, id) { Object.assign(ctx.u, { open: id, add: false, err: "", cu: [], cp: 0 }); ctx.redraw(); }
+function show(ctx, id) { Object.assign(ctx.u, { open: id, add: false, err: "", cu: [], cp: 0, cz: false }); ctx.redraw(); }
 const focus = (id) => { const f = document.getElementById(id); if (f) f.focus(); };
 
 export default {
