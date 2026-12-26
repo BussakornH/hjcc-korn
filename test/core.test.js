@@ -704,7 +704,8 @@ test("landing craft carry 5 land units, transport planes 2 and helicopters 1, ne
   bad(d, { op: "unit.move", id: id(d, "I2"), lon: 125.6, lat: 36.3 }, "water");
   const off = go(d, "I1", 126.5, 36.35); assert.equal(named(off, "I1").on, undefined); assert.equal(C.reach(off, named(off, "I1")), 80, "getting off is free");
   const all = run(d, { op: "unit.unload", id: id(d, "Craft") }); assert.equal(C.cargo(all, id(all, "Craft")).length, 0); ["Tank", "I1", "I4"].forEach((n) => assert.ok(C.solid([named(all, n).lon, named(all, n).lat]), n)); assert.ok(C.valid(all));
-  bad(all, { op: "unit.unload", id: id(all, "Craft") }, "empty"); const sunk = run(d, { op: "unit.kill", id: id(d, "Craft") }); assert.equal(named(sunk, "I1").on, undefined, "what it carried is left where it was, for the chairs to decide");
+  bad(all, { op: "unit.unload", id: id(all, "Craft") }, "empty"); const sunk = run(d, { op: "unit.kill", id: id(d, "Craft") }); assert.deepEqual(["Tank", "I1", "I4", "Craft"].map((n) => !!named(sunk, n)), [false, false, false, false], "everybody on board is lost with it"); assert.equal(sunk.lost.length, 6); assert.match(sunk.log[0].x, /Lost on board: Tank, I1, I2, I3, I4$/); assert.equal(C.cargo(run(sunk, { op: "undo" }), id(d, "Craft")).length, 5);
+  const by = run(d, { op: "unit.remove", id: id(d, "Craft") }); assert.equal(named(by, "I1").on, undefined, "taken out by hand is no loss: the units stay");
 });
 test("units aboard hold no ground and take no city", () => {
   let d = field(started(), [["b", "landing", 127.6, 39.2, "Craft"], ["b", "infantry", 127.6, 39.2, "Marines"]]); d = C.apply(d, { op: "unit.load", id: id(d, "Craft"), ids: [id(d, "Marines")] }, ctx());
@@ -825,6 +826,51 @@ test("range: chairs can change it, an undo brings it back, and a moved unit make
 });
 test("a game saved before units had a range opens with everything kept", () => {
   const old = add(started(), "r", "tank", 2); delete old.fire; const n = C.upgrade(old); assert.ok(C.valid(n)); assert.deepEqual(n, Object.assign({}, old, { fire: {} })); assert.equal(C.upgrade(n), n); assert.ok(C.valid(run(old, { op: "meter.adjust", r: 1, b: 0 })));
+});
+/* ---------- the owner's rules of 26 December 2026 ---------- */
+test("a carrier has no attack of its own, whatever an older game saved for it, but keeps its anti-air", () => {
+  let d = arena([["r", "carrier"], ["b", "light"], ["b", "infantry"], ["b", "bomber"]]); d.power = { carrier: [60, 120] }; assert.deepEqual(C.power(d, "carrier"), { atk: 0, hp: 120 });
+  const f = C.fight(d); assert.deepEqual([f.A[0].atk, f.A[0].flak], [0, 80]); assert.ok(f.main.hits.length && f.main.hits.every((h) => h.built && h.to === f.D[2].id));
+  d = run(d, { op: "power.set", k: "carrier", atk: 60, hp: 100 }); assert.deepEqual(d.power.carrier, [0, 100]); assert.match(d.log[0].x, /no attack, strength 100/); assert.ok(C.valid(d));
+});
+test("on the ground only anti-air hits planes", () => {
+  const land = Object.keys(C.KIND).filter((k) => C.KIND[k].dom === "land"); assert.deepEqual(land.filter((k) => C.multOf(k, "planes")), ["aa", "gun"]);
+  const f = C.fight(arena([["r", "bomber"], ["r", "militia"], ["b", "special"]])); assert.ok(f.main.hits.some((h) => h.from === f.A[0].id)); assert.equal(f.A[0].now, 40, "special forces cannot shoot a bomber back");
+});
+test("close air support loses a tenth of the attack of the strongest unit it hit, once per attack", () => {
+  let f = C.fight(arena([["r", "cas"], ["r", "militia"], ["b", "special"]])); assert.equal(f.A[0].now, 53, "70 x 10%"); assert.deepEqual(f.back.hits.filter((h) => h.ground).map((h) => [h.from, h.to, h.dmg]), [[f.D[0].id, f.A[0].id, 7]]);
+  /* 84 of damage: the 40 of the militia, then on to the tanks. Only the tanks count */
+  f = C.fight(arena([["r", "cas"], ["r", "aa"], ["b", "militia"], ["b", "tank"]])); assert.deepEqual(f.main.hits.filter((h) => h.from === f.A[0].id).map((h) => h.to), [f.D[0].id, f.D[1].id]); assert.equal(f.A[0].now, 50, "100 x 10%, not 30 and 100 together");
+  /* anti-air still shoots it down on top, and it pays when it strikes back too */
+  f = C.fight(arena([["r", "cas"], ["r", "militia"], ["b", "infantry"], ["b", "aa"]])); assert.equal(f.A[0].now, 0);
+  f = C.fight(arena([["r", "infantry"], ["b", "cas"], ["b", "militia"]])); assert.equal(f.D[0].now, 55); assert.ok(f.main.hits.some((h) => h.ground)); assert.equal(f.main.done, f.D.reduce((t, l) => t + l.was - l.now, 0));
+  /* one that finds nobody to hit pays nothing */
+  f = C.fight(arena([["r", "cas"], ["r", "aa"], ["b", "sub"], ["b", "bomber"]])); assert.ok(!f.back.hits.some((h) => h.ground)); assert.equal(f.A[0].now, 60);
+  const d = arena([["r", "cas"], ["r", "militia"], ["b", "special"]]), n = run(d, { op: "combat.hit" }); assert.equal(n.units.find((u) => u.k === "cas").hp, 53);
+});
+test("whatever is on board a destroyed transport is lost with it, ticked planes included", () => {
+  let d = field(started(), [["b", "carrier", 130.5, 37.8, "Boxer"], ["b", "fighter", 130.5, 37.8, "F1"], ["b", "bomber", 130.5, 37.8, "B1"], ["r", "sub", 130.52, 37.8, "S1"], ["r", "sub", 130.52, 37.8, "S2"]]);
+  d = run(d, { op: "unit.load", id: id(d, "Boxer"), ids: [id(d, "F1"), id(d, "B1")] }); d = run(d, { op: "unit.hp", id: id(d, "Boxer"), hp: 60 }); const seen = C.lineOf(run(d, { op: "combat.set", units: ["S1", "S2", "Boxer", "F1"].map((n) => id(d, n)) }));
+  d = run(d, { op: "combat.set", units: ["S1", "S2", "Boxer", "F1"].map((n) => id(d, n)) }); const f = C.fight(d);
+  assert.deepEqual(f.D.map((l) => [l.name, l.now, l.with]), [["Boxer", 0, null], ["F1", 0, "Boxer"]]); assert.deepEqual(f.sunk.map((l) => [l.name, l.with]), [["B1", "Boxer"]]);
+  bad(run(d, { op: "unit.unload", id: id(d, "Boxer"), ids: [id(d, "B1")] }), { op: "combat.hit", seen }, "line-up");
+  const n = run(d, { op: "combat.hit", seen }); assert.deepEqual(n.units.map((u) => u.name), ["S1", "S2"]); assert.deepEqual(n.lost.map((u) => u.name).sort(), ["B1", "Boxer", "F1"]); assert.match(n.log[0].x, /Lost on board: B1$/); assert.ok(C.valid(n));
+  assert.equal(run(n, { op: "undo" }).units.length, 5);
+});
+test("near a unit you cannot hurt is not in range: submarines out of reach of a carrier, with its bombers next to it", () => {
+  const d = apart([["b", "sub", 0], ["b", "sub", 1], ["r", "carrier", 90], ["r", "bomber", 89]], "b"), f = C.fight(d); assert.deepEqual([f.main.done, f.back.done], [0, 0]);
+  assert.ok(f.A.concat(f.D).every((l) => l.out)); assert.deepEqual(f.A[0].why.t, "far"); assert.equal(f.A[0].why.far, 30); assert.deepEqual([f.D[0].why.t, f.D[1].why.t], ["none", "match"]); bad(d, { op: "combat.hit" }, "apart");
+  const g = C.fight(apart([["b", "sub", 0], ["b", "sub", 1], ["r", "carrier", 25], ["r", "bomber", 24]], "b")); assert.equal(g.main.done, 120, "80 x 1.5 x 80% each, and the carrier has 120"); assert.equal(g.D[1].now, 40);
+});
+test("a transport is loaded as it is raised: new units and waiting ones, for the usual tokens and limit", () => {
+  let d = deliberating(); d = run(d, { op: "raise", s: "b", k: "landing", name: "Craft" }); d = add(d, "b", "infantry", 1, { name: "Old" }); d = add(d, "b", "infantry", 1, { name: "Ashore" }); d = go(d, "Ashore", 127.4, 36.35); const c = id(d, "Craft"), load = (o) => Object.assign({ op: "unit.load", id: c }, o);
+  bad(d, load({}), "units"); bad(d, load({ items: [{ k: "infantry", count: 6 }] }), "full"); bad(d, load({ items: [{ k: "fighter", count: 1 }] }), "no-hold"); bad(d, load({ items: [{ k: "aa", count: 1 }] }), "immobile"); bad(d, load({ items: [{ k: "militia", count: 20 }], mode: "conscription" }), "mode"); bad(d, load({ ids: [id(d, "Ashore")] }), "load-first");
+  const was = d.tok.b, n = run(d, load({ ids: [id(d, "Old")], items: [{ k: "tank", count: 1 }, { k: "infantry", count: 2 }], mode: "buy" }));
+  assert.deepEqual([was - n.tok.b, n.raised.b - d.raised.b, C.cargo(n, c).length], [14, 3, 4]); assert.ok(C.cargo(n, c).every((u) => u.lon == null)); assert.ok(C.valid(n)); assert.deepEqual(run(n, { op: "undo" }).units, d.units);
+  const at = go(n, "Craft", 126.3, 36.3); assert.ok(C.cargo(at, c).length === 4 && C.cargo(at, c).every((u) => u.lon === 126.3)); assert.ok(C.valid(at));
+  const off = run(n, { op: "unit.unload", id: c, ids: [id(n, "Old")] }); assert.equal(C.cargo(off, c).length, 3); assert.equal(named(off, "Old").lon, undefined);
+  let poor = d; poor.tok.b = 5; bad(poor, load({ items: [{ k: "tank", count: 1 }] }), "tokens"); poor.tok.b = 100; poor.raised.b = 10; bad(poor, load({ items: [{ k: "tank", count: 1 }] }), "limit");
+  let s = add(add(started(), "b", "carrier", 1, { name: "Boxer" }), "b", "airlift", 1, { name: "Lift" }); s = run(s, { op: "unit.load", id: id(s, "Boxer"), ids: [id(s, "Lift")] }); bad(s, { op: "unit.load", id: id(s, "Lift"), items: [{ k: "infantry", count: 1 }], mode: "setup" }, "no-hold");
 });
 /* ---------- delegates ---------- */
 /* a game in Deliberation with one character for each side, each tied to an account */

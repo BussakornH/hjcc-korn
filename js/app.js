@@ -103,7 +103,7 @@ ${d.summits.filter((m) => m.st === "yes").map((m) => { const s = Math.round(m.le
   const g = $("gone"); g.style.width = Math.max(0, Math.min(100, 100 - l / d.len * 100)) + "%"; g.style.background = "var(--" + (d.paused || d.waiting ? "ed" : l < 0 ? "amb" : "ink") + ")";
 }
 function drawRail() {
-  const d = ctx.doc, waiting = d.units.filter((u) => u.lon == null).length, ask = d.check.length, fresh = d.orders.filter((o) => o.st === "new").length, asked = d.summits.filter((m) => m.st === "new").length;
+  const d = ctx.doc, waiting = d.units.filter((u) => u.lon == null && !u.on).length, ask = d.check.length, fresh = d.orders.filter((o) => o.st === "new").length, asked = d.summits.filter((m) => m.st === "new").length;
   fill($("rail"), NAV.filter((n) => open(n[0])).map(([k, t, i]) => {
     const badge = k === "map" && ask ? `<b title="Decisions waiting">${ask}<span class="vh"> decisions waiting</span></b>` : k === "map" && waiting ? `<b title="Units to place">${waiting}<span class="vh"> units to place</span></b>` : k === "directives" && fresh ? `<b title="Directives waiting">${fresh}<span class="vh"> directives waiting</span></b>` : k === "summits" && asked ? `<b title="Summits asked for">${asked}<span class="vh"> summits asked for</span></b>` : "";
     return `<a href="#${k}"${ctx.name === k ? ' aria-current="page"' : ""}>${ic(I[i])}${t}${badge}</a>`;
