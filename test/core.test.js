@@ -405,9 +405,9 @@ test("ground nearer to an enemy unit stays with the enemy and is disputed; citie
   d = run(d, { op: "city.set", city: "Seoul", s: "r" }); assert.equal(holds(d, ...SEOUL), "r");
 });
 test("an enemy that only passes by leaves a unit the ground it stands on", () => {
-  /* the Guard stands 6 km beside the road from Kaesong to Suwon that the Pact unit drives down */
-  const before = field(deliberating(), [["b", "infantry", 127.2, 37.62, "Guard"], ["r", "recon", 127.13, 38.2, "Racer"]]), d = go(before, "Racer", 127.13, 37.05);
-  assert.equal(holds(before, 127.2, 37.62), "b"); assert.equal(holds(d, 127.2, 37.62), "b", "the ground under the Guard"); assert.equal(holds(d, 127.13, 37.05), "r"); assert.equal(holds(d, 127.08, 37.45), "r", "the way there");
+  /* the Guard stands 6 km beside the way over the plains west of Seoul, which is the best one for the Pact unit */
+  const before = field(deliberating(), [["b", "infantry", 126.9, 37.62, "Guard"], ["r", "recon", 127.13, 38.2, "Racer"]]), d = go(before, "Racer", 127.13, 37.05);
+  assert.equal(holds(before, 126.9, 37.62), "b"); assert.equal(holds(d, 126.9, 37.62), "b", "the ground under the Guard"); assert.equal(holds(d, 127.13, 37.05), "r"); assert.equal(holds(d, 126.8, 37.45), "r", "the way there");
   assert.equal(d.units.length, 2);
 });
 
@@ -649,18 +649,49 @@ test("a unit goes 20 km a turn for each mobility point, and the count starts ove
   let d = field(started(), [["b", "infantry", 127, 36.2, "Inf"], ["b", "recon", 127, 36.2, "Scouts"], ["r", "gun", 125.7, 39, "Flak"]]);
   d = go(d, "Inf", 127, 37.2); assert.equal(named(d, "Inf").km, undefined, "before Deliberation 1 the chairs set the board up, and nothing counts");
   d = run(d, { op: "phase.next", to: "dp" }); assert.equal(C.reach(d, named(d, "Inf")), 80);
-  bad(d, { op: "unit.move", id: id(d, "Inf"), lon: 127, lat: 36.4 }, "range"); d = go(d, "Inf", 127, 36.75); assert.deepEqual([named(d, "Inf").km, C.reach(d, named(d, "Inf"))], [50, 30]);
-  bad(d, { op: "unit.move", id: id(d, "Inf"), lon: 127, lat: 36.4 }, "range"); bad(d, { op: "unit.move", id: id(d, "Inf"), lon: 127, lat: 36.4, force: true }, "range"); bad(d, { op: "unit.move", id: id(d, "Inf"), lon: 127, lat: 36.4 }, "range", { admin: true });
-  run(d, { op: "unit.move", id: id(d, "Inf"), lon: 127, lat: 36.4, force: true }, { admin: true });
-  bad(d, { op: "unit.move", ids: [id(d, "Scouts"), id(d, "Inf")], lon: 127, lat: 37 }, "range"); bad(d, { op: "unit.move", id: id(d, "Flak"), lon: 125.7, lat: 39.1 }, "immobile");
-  assert.equal(C.reach(run(d, { op: "undo" }), named(d, "Inf")) >= 30, true); d = run(run(d, { op: "phase.next", to: "rp" }), { op: "phase.next", to: "dp" }); assert.equal(C.reach(d, named(d, "Inf")), 80);
+  bad(d, { op: "unit.move", id: id(d, "Inf"), lon: 127, lat: 36.3 }, "range"); const cost = C.trip("infantry", [127, 37.2], [127, 36.75]).cost; d = go(d, "Inf", 127, 36.75); assert.deepEqual([named(d, "Inf").km, C.reach(d, named(d, "Inf"))], [cost, 80 - cost]);
+  const far = { op: "unit.move", id: id(d, "Inf"), lon: 127, lat: 36.3 }; bad(d, far, "range"); bad(d, Object.assign({ force: true }, far), "range"); bad(d, far, "range", { admin: true }); run(d, Object.assign({ force: true }, far), { admin: true });
+  bad(d, { op: "unit.move", ids: [id(d, "Scouts"), id(d, "Inf")], lon: 127, lat: 37.1 }, "range"); bad(d, { op: "unit.move", id: id(d, "Flak"), lon: 125.7, lat: 39.1 }, "immobile");
+  assert.equal(C.reach(run(d, { op: "undo" }), named(run(d, { op: "undo" }), "Inf")), 80); d = run(run(d, { op: "phase.next", to: "rp" }), { op: "phase.next", to: "dp" }); assert.equal(C.reach(d, named(d, "Inf")), 80);
 });
-test("tanks go at half speed through mountains, and nobody walks or sails where they cannot", () => {
-  /* the Taebaek mountains, and the plain south of Pyongyang */
-  const hills = C.trip("tank", [128.5, 37.6], [128.5, 37.2]), flat = C.trip("tank", [125.7, 38.95], [125.7, 38.65]);
-  assert.ok(hills.cost > 44.4 * 1.8, "double, nearly all the way: " + hills.cost); assert.equal(flat.cost, 33); assert.equal(C.trip("mech", [128.5, 37.6], [128.5, 37.2]).cost, 44);
-  const d = run(field(started(), [["b", "mech", 126.6, 37.4, "Mech"], ["b", "light", 126.2, 37.2, "Ship"]]), { op: "phase.next", to: "dp" });
-  bad(d, { op: "unit.move", id: id(d, "Mech"), lon: 125.4, lat: 37.4 }, "water"); bad(d, { op: "unit.move", id: id(d, "Ship"), lon: 129.4, lat: 37 }, "around"); run(d, { op: "unit.move", id: id(d, "Ship"), lon: 125.6, lat: 35.2 });
+test("terrain: plains take less of a unit's range, mountains more, and most of vehicles", () => {
+  const cost = (k, a, b) => C.trip(k, a, b).cost, plain = [[126.8, 35.85], [126.85, 35.65]], hills = [[128.5, 37.6], [128.5, 37.2]];   /* the Honam plain, and the Taebaek mountains: 22.6 and 44.4 km */
+  for (const k of ["infantry", "tank", "special"]) assert.equal(cost(k, ...plain), 18, k);
+  assert.deepEqual(["infantry", "tank", "mech", "artillery", "special"].map((k) => cost(k, ...hills)), [67, 89, 89, 89, 44]); assert.equal(cost("bomber", ...hills), 44, "planes fly over it");
+});
+test("terrain: crossing a big river costs 10 km", () => {
+  /* the Nakdong west of Daegu, between two places on low ground, and the same way without the river */
+  const over = C.trip("infantry", [128.3, 35.9], [128.6, 35.87]).cost, dry = C.km([128.3, 35.9], [128.6, 35.87]); assert.ok(over >= dry * 0.8 + 10 && over <= dry + 10 + 1, over + " for " + dry);
+});
+test("terrain: the best way goes around, and never costs more than the straight one", () => {
+  const a = [126.98, 37.57], b = [128.88, 37.75], t = C.trip("tank", a, b), way = [a, ...t.via, b].reduce((s, p, i, L) => (i ? s + C.km(L[i - 1], p) : 0), 0);
+  assert.ok(t.via.length > 5); assert.ok(way > C.km(a, b) + 5, "longer over the ground: " + way); assert.ok(t.cost < C.km(a, b) * 2, "and cheaper than straight through: " + t.cost);
+  for (const c of C.CITIES.filter((c) => C.soilAt(c[1], c[2]))) for (const k of ["tank", "infantry"]) assert.ok(C.trip(k, a, [c[1], c[2]]).cost < 900, k + " to " + c[0]);
+});
+test("terrain: high peaks are closed to vehicles and guns, who can drive out if they stand there", () => {
+  const top = C.KOREA.map((i) => C.spotOf({ lon: C.LAND.lon, lat: C.LAND.lat, cols: C.LAND.cols }, i)).find((p) => C.soilAt(...p) === "x" && C.trip("infantry", p, [p[0], p[1] - 0.3]).cost < 80), below = [top[0], top[1] - 0.3];
+  let d = field(started(), [["r", "infantry", ...below, "Foot"], ["r", "tank", ...below, "Tank"], ["r", "gun", ...below, "Gun"], ["r", "tank", null, null, "New"]].slice(0, 3)); d = run(d, { op: "phase.next", to: "dp" });
+  go(d, "Foot", ...top); bad(d, { op: "unit.move", id: id(d, "Tank"), lon: top[0], lat: top[1] }, "peaks"); bad(d, { op: "unit.move", id: id(d, "Tank"), lon: top[0], lat: top[1] }, "peaks", { admin: true });
+  d = run(d, { op: "unit.move", id: id(d, "Tank"), lon: top[0], lat: top[1], force: true }, { admin: true }); assert.ok(C.trip("tank", top, below).cost < Infinity, "and out again");
+});
+test("terrain: nobody walks over the sea, and ships sail around the coast", () => {
+  const d = run(field(started(), [["b", "mech", 126.6, 37.4, "Mech"], ["b", "infantry", 126.4, 34.45, "Foot"], ["b", "light", 126.2, 37.2, "Ship"]]), { op: "phase.next", to: "dp" });
+  bad(d, { op: "unit.move", id: id(d, "Mech"), lon: 125.4, lat: 37.4 }, "water"); bad(d, { op: "unit.move", id: id(d, "Foot"), lon: 126.5, lat: 33.45 }, "water"); assert.equal(C.trip("infantry", [126.5, 34.4], [126.5, 33.45]).why, "water", "Jeju");
+  assert.ok(C.trip("infantry", [127.65, 39.2], [127.4, 39.1]).cost < 80, "one put down in the water by mistake comes ashore");
+  const east = C.trip("light", [126.2, 37.2], [129.5, 37.2]); assert.ok(east.cost > 750, "around the south, not across: " + east.cost); assert.ok(east.via.some((p) => p[1] < 34.5));
+  bad(d, { op: "unit.move", id: id(d, "Ship"), lon: 129.5, lat: 37.2 }, "range"); const s = go(d, "Ship", 125.6, 35.2); assert.equal(named(s, "Ship").km, Math.round(C.km([126.2, 37.2], [125.6, 35.2])));
+  assert.ok(C.trip("light", [126.6, 37.45], [129.08, 35.1]).cost < 750, "Incheon to Busan, port to port");
+});
+test("terrain: everywhere the map draws as in reach can be reached, and not much beyond", () => {
+  for (const [k, from, max] of [["infantry", [127.0, 37.27], 80], ["tank", [128.0, 38.0], 160], ["special", [127.6, 39.2], 120], ["light", [126.2, 37.2], 300]]) {
+    const { grid, far } = C.area(k, from, max); let n = 0, out = 0;
+    far.forEach((v, i) => { if (v === Infinity || i % 7) return; const t = C.trip(k, from, C.spotOf(grid, i)); n++; if (t.cost > max + 1 || Math.abs(t.cost - v) > 3 && t.cost > v) out++; }); assert.ok(n > 20, k); assert.equal(out, 0, k);
+  }
+  assert.equal(C.area("bomber", [127, 37], 100), null);
+});
+test("terrain: a unit takes ground along the way it really goes", () => {
+  const before = field(deliberating(), [["r", "recon", 127.13, 38.2, "Racer"]]), via = C.trip("recon", [127.13, 38.2], [127.13, 37.05]).via, half = via[Math.floor(via.length / 2)], d = go(before, "Racer", 127.13, 37.05);
+  assert.ok(Math.abs(half[0] - 127.13) > 0.15, "the best way is well off the straight line"); assert.equal(holds(before, ...half), "b"); assert.equal(holds(d, ...half), "r");
 });
 test("landing craft carry 5 land units, transport planes 2 and helicopters 1, never tanks by air; carriers are a base for 3 air units", () => {
   let d = field(started(), [["b", "landing", 126.45, 37.4, "Craft"], ["b", "airlift", 126.8, 37.5, "Lift"], ["b", "heli", 126.8, 37.5, "Heli"], ["b", "carrier", 125.8, 37, "Boxer"], ["b", "tank", 126.75, 37.45, "Tank"], ["b", "aa", 126.75, 37.45, "Flak"], ["b", "infantry", 127.4, 36.35, "Far"], ...[1, 2, 3, 4, 5, 6].map((n) => ["b", "infantry", 126.7, 37.45, "I" + n]), ...[1, 2, 3, 4].map((n) => ["b", "fighter", 126.8, 37.5, "F" + n])]);
