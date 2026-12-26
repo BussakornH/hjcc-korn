@@ -6,7 +6,7 @@
 <title>The war · SENTINEL</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.png" type="image/png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
 <link rel="stylesheet" href="/css/console.css">
 <script src="/core.js"></script>
 <script type="module" src="/js/viewer.js"></script>
@@ -15,17 +15,16 @@
 <div class="app vw" id="app" data-theme="dark">
 <header>
 <div><img class="on-d" src="/brand/lockup-dark.svg" alt="SENTINEL"><img class="on-l" src="/brand/lockup-light.svg" alt="SENTINEL"></div>
-<div id="times" class="vt" role="group" aria-label="Time in Bangkok, Korea and Washington"></div>
-<div class="end"><button type="button" class="bt sq" id="theme" style="border-color:transparent"></button><a class="bt" id="door" href="/">Sign in</a></div>
+<div id="times" class="vt glass" role="group" aria-label="Time in Bangkok, Korea and Washington"></div>
+<div class="end"><button type="button" class="bt sq" id="theme"></button><a class="bt" id="door" href="/">Sign in</a></div>
 </header>
 <div id="lost" class="banner lostc" role="status" hidden>No connection. What you see may be old. Trying again.</div>
 <main>
 <h1 class="vh">The Korean War: political meters, map and losses</h1>
-<section class="vm" id="r" aria-label="Communist Pact"></section>
 <section class="vmap" aria-label="Map"><p class="vh" id="say"></p><div id="map"></div></section>
-<section class="vm" id="b" aria-label="United Nations Joint Task Force"></section>
+<section class="vm glass" id="r" aria-label="Communist Pact" hidden></section>
+<section class="vm glass" id="b" aria-label="United Nations Joint Task Force" hidden></section>
 </main>
-<footer id="cost" aria-label="Losses"></footer>
 </div>
 </body>
 </html>

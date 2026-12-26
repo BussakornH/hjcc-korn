@@ -20,7 +20,7 @@ const NAMES = [
 const HOT = "Land units of both sides stand within 20 km, or a city has only enemy land units close by";
 const KEYS = { ground: [["f", "Pact ground"], ["f b", "UN ground"], ["h", "Pact advance"], ["h b", "UN advance"], ["x", "Contested", HOT]], province: [["f", "Held by the Pact"], ["f b", "Held by the UN"], ["x", "Contested", "Neither side holds nine tenths of the province"]] };
 export const keyOf = (by) => KEYS[by].map(([c, t, tip]) => `<span${tip ? ` title="${tip}"` : ""}><i class="${c}"></i>${t}</span>`).join("");
-/* o.watch, the viewer screen: the map opens close in on the latitude it is given (the front) and follows it, and the window's size, until somebody zooms or drags */
+/* o.watch, the viewer screen: the map shows the whole peninsula and follows the window's size, until somebody zooms or drags */
 export function createMap(host, o) {
   host.classList.add("map");
   host.innerHTML = `<div class="world"><img class="on-d" src="/img/map-dark.jpg" alt="" draggable="false"><img class="on-l" src="/img/map-light.jpg" alt="" draggable="false">
@@ -46,12 +46,13 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   const view = o.view || {};
   let st = {}, drag = null, seen = null, nodes = [];
 
+  /* PAD: what floats over the map on the viewer screen (the clocks, the key, a card on each side), so what matters is drawn between them */
   /* the starting zoom follows the height as well as the width, so a wide window still shows the whole peninsula */
-  const room = () => host.clientHeight - (o.watch ? q(".mft").offsetHeight : 0), drawn = () => host.getBoundingClientRect().width / host.clientWidth || 1;   /* drawn: the viewer screen is enlarged as a whole */
-  /* the viewer screen, zoomed all the way out: from Jeju to the Tumen, and no further, so the map fills its window */
-  const whole = () => Math.max(host.clientWidth, room() / ASPECT * 1.15);
+  const PAD = o.watch ? { t: 66, b: 58, x: 264 } : { t: 0, b: 0, x: 0 }, room = () => host.clientHeight - PAD.t - PAD.b, drawn = () => host.getBoundingClientRect().width / host.clientWidth || 1;   /* drawn: the viewer screen is enlarged as a whole */
+  /* the viewer screen, zoomed all the way out: from Jeju to the Tumen, and no further. The edges of the picture fade out under the cards */
+  const whole = () => room() / ASPECT * 1.17;
   function fit() {
-    if (o.watch) { if (!view.w || !view.moved) { view.w = view.all ? whole() : Math.max(host.clientWidth, room() / ASPECT) * 1.5; view.cx = 127.5; view.cy = view.all ? 38.05 : Math.max(36.6, Math.min(40, st.at || 38)); } return; }
+    if (o.watch) { if (!view.w || !view.moved) { view.w = whole(); view.cx = 127.5; view.cy = 38.05; } return; }
     if (!view.w) { view.w = Math.max(host.clientWidth, 1300, Math.min(host.clientWidth * 2.1, host.clientHeight * 2)); view.cx = 127.4; view.cy = 37.9; }
   }
   function layout() {
@@ -59,12 +60,12 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     const W = view.w, H = W * ASPECT, hw = host.clientWidth, hh = room();
     /* the map can be pulled a quarter of the window past its edge, never out of sight; on the viewer screen not past it at all */
     const held = (at, seen) => (o.watch ? (seen >= 1 ? 0.5 : Math.max(seen / 2, Math.min(1 - seen / 2, at))) : seen >= 0.8 ? 0.5 : Math.max(seen / 4, Math.min(1 - seen / 4, at)));
-    view.cx = M.lon0 + held(lx(view.cx), hw / W) * (M.lon1 - M.lon0); view.cy = M.lat1 - held(ly(view.cy), hh / H) * (M.lat1 - M.lat0);
+    view.cx = M.lon0 + held(lx(view.cx), (hw - 2 * PAD.x) / W) * (M.lon1 - M.lon0); view.cy = M.lat1 - held(ly(view.cy), hh / H) * (M.lat1 - M.lat0);
     world.style.width = W + "px"; world.style.height = H + "px";
-    world.style.left = Math.round(hw / 2 - lx(view.cx) * W) + "px"; world.style.top = Math.round(hh / 2 - ly(view.cy) * H) + "px";
+    world.style.left = Math.round(hw / 2 - lx(view.cx) * W) + "px"; world.style.top = Math.round(PAD.t + hh / 2 - ly(view.cy) * H) + "px";
     const px = W / ((M.lon1 - M.lon0) * 87.5), km = [100, 50, 20, 10].find((n) => n * px <= 130) || 5;   /* the scale stays short: 50, 20, 10 km as the map gets bigger */
     q(".sbar").style.width = Math.round(km * px) + "px"; q(".skm").textContent = km + " km";
-    drawScale(); drawFine();
+    drawScale(); drawFine(); if (o.watch) drawNames();
     /* markers and names keep clear of each other on the screen, so they are laid out again at every zoom */
     if (host.__w !== W) { host.__w = W; if (!drag || !drag.un) drawUnits(); }
   }
@@ -103,6 +104,8 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     if (!st.doc) return;
     const d = st.doc, W = view.w, H = W * ASPECT, at = (lon, lat) => [lx(lon) * W, ly(lat) * H], share = shapes(d).share;
     const taken = nodes.map((n) => [n.x - n.w / 2, n.y - n.h / 2, n.x + n.w / 2, n.y + n.h / 2]), out = [];
+    /* no name half under the clocks or the key of the viewer screen */
+    if (o.watch) { const x = lx(view.cx) * W, y = ly(view.cy) * H - PAD.t - room() / 2, h = host.clientHeight; taken.push([x - 300, y, x + 300, y + PAD.t + 4], [x - 340, y + h - 76, x + 340, y + h]); }
     const free = (b) => !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
     /* tries: [dx, dy] of the middle of the name from its spot */
     const put = (c, html, x, y, w, h, tries, must, extra) => {
@@ -115,8 +118,8 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
     const towns = st.cities === false ? [] : C.CITIES.filter((c) => c[3] || W > 2600);
     towns.forEach((c) => { const [x, y] = at(c[1], c[2]); taken.push([x - 6, y - 6, x + 6, y + 6]); });   /* no name lies on a city's mark */
     towns.forEach((c) => {
-      const s = d.held[c[0]], hot = d.siege[c[0]], [x, y] = at(c[1], c[2]), t = c[0] + (hot ? ", contested" : ""), w = long(t, 12), k = w / 2 + 9;
-      put("city" + (s ? " own " + cls(s) : "") + (hot ? " hot" : ""), esc(t), x, y, w, 15, [[k, 0], [-k, 0], [0, 15], [0, -15], [k, 12], [k, -12], [-k, 12], [-k, -12]], !!hot, `<i class="dot${s ? " own " + cls(s) : ""}${hot ? " hot" : ""}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"></i>`);
+      const s = d.held[c[0]], hot = d.siege[c[0]], [x, y] = at(c[1], c[2]), t = c[0] + (hot ? ", contested" : ""), w = long(t, o.watch ? 13.5 : 12), k = w / 2 + (o.watch ? 12 : 9);
+      put("city" + (s ? " own " + cls(s) : "") + (hot ? " hot" : ""), esc(t), x, y, w, 15, [[k, 0], [-k, 0], [0, 16], [0, -16], [k, 12], [k, -12], [-k, 12], [-k, -12]], !!hot, `<i class="dot${s ? " own " + cls(s) : ""}${hot ? " hot" : ""}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"></i>`);
     });
     const around = [0, -20, 20, -40, 40, -60, 60].flatMap((y) => [[0, y], [-44, y], [44, y]]), some = [[0, 0], [0, -14], [0, 14], [0, -28], [0, 28]];
     /* on the viewer screen the front comes first: province names wait until somebody zooms in */
@@ -258,7 +261,7 @@ ${Object.keys(PROVINCES).map((k) => `<path id="kp-${k}" class="ks" d="${PROVINCE
   /* the keyboard: Enter or Space on a unit picks it */
   units.addEventListener("click", (e) => { const un = e.target.closest(".un"); if (un && e.detail === 0) o.onSelect && o.onSelect(un.dataset.ids.split(" "), more(e)); });
   host.addEventListener("wheel", (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX, e.clientY); }, { passive: false });
-  host.querySelector(".ctl").addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (!b) return; if (b.dataset.z === "0") { view.w = 0; view.moved = false; view.all = true; layout(); } else zoom(+b.dataset.z > 0 ? 1.4 : 1 / 1.4); });
+  host.querySelector(".ctl").addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (!b) return; if (b.dataset.z === "0") { view.w = 0; view.moved = false; layout(); } else zoom(+b.dataset.z > 0 ? 1.4 : 1 / 1.4); });
   const ro = new ResizeObserver(() => layout()); ro.observe(host);
 
   return {
