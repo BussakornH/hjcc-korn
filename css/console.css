@@ -76,6 +76,7 @@ button.row:hover,a.row:hover,.ul:hover{background:var(--b2)}
 .un i::after{content:attr(data-n);position:absolute;right:-2px;top:-17px;padding:0 4px;background:var(--b1);border:1px solid var(--ink);border-radius:8px;font-weight:700;font-size:12px;line-height:14px;color:var(--ink);white-space:nowrap}
 .un q{position:absolute;right:-7px;top:-7px;min-width:16px;padding:0 3px;font-size:12px;line-height:15px;text-align:center;background:var(--b1);border:1px solid var(--ink);border-radius:8px;color:var(--ink)}.un q::before,.un q::after{content:none}
 .rng{stroke:var(--act);stroke-width:1.5;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}.rng.hits{stroke:var(--ink);stroke-dasharray:none}
+.un:has(em) i::after{display:none}   /* a picked unit shows its name there, and the panel next to the map says the rest */
 .un em{position:absolute;left:50%;top:-25px;transform:translateX(-50%);font-style:normal;font-size:12px;line-height:20px;padding:0 9px;border-radius:10px;font-weight:600;background:var(--b1);border:1px solid var(--ed);white-space:nowrap;color:var(--ink);pointer-events:none}
 .un[aria-pressed=true]{z-index:2}.un[aria-pressed=true]::before{content:"";position:absolute;inset:-4px;border:2px solid var(--ink);border-radius:9px}
 .nm.city{color:var(--mut);line-height:1}.nm.city.own{color:var(--ink);font-weight:600}
@@ -127,7 +128,7 @@ button.row:hover,a.row:hover,.ul:hover{background:var(--b2)}
 .tbl{width:100%;border-collapse:separate;border-spacing:0}
 .tbl th{font-weight:400;font-size:12px;line-height:1.35;color:var(--mut);text-align:left;padding:10px 12px;border-bottom:1px solid var(--ln);background:var(--b1);position:sticky;top:0;z-index:1}
 .tbl td,.tbl tbody th{padding:0 12px;height:48px;border-bottom:1px solid var(--ln);font-size:14px;color:var(--ink);background:transparent;position:static;text-align:left}
-.tbl th:first-child,.tbl td:first-child{padding-left:16px}.tbl td:last-child{padding-right:16px}
+.tbl th:first-child,.tbl td:first-child{padding-left:16px}.tbl td:last-child,.tbl thead th:last-child{padding-right:16px}
 .tbl td.mut{color:var(--mut)}
 .tbl tbody tr:hover>*{background:var(--b2)}
 .tbl .n{text-align:right;font-variant-numeric:tabular-nums}

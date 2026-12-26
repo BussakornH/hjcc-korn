@@ -1,6 +1,7 @@
 "use strict";
 const L = require("./_lib");
 const Core = require("../core.js");
+const G = require("./_game");
 
 /* Administrator only.
    GET                      -> [{ u, role }]
@@ -10,7 +11,7 @@ const Core = require("../core.js");
    who: the id of the character a delegate plays, "" for none; left out, it stays as it is. The game keeps it (links in core.js). It is set before the
    account is, so a name used a second time never opens on the character of whoever had it before.
    The last administrator can be neither removed nor given a lower access level. */
-const link = (u, id, me) => L.updateKv("kw:game", (cur) => { const d = cur || Core.initial(Date.now()), n = Core.apply(d, { op: "person.link", u, id }, { u: me.u, admin: true, now: Date.now() }); return n === d ? undefined : n; });
+const link = (u, id, me) => G.change((d) => Core.apply(d, { op: "person.link", u, id }, { u: me.u, admin: true, now: Date.now() }), me.u, Date.now());
 const played = (role, who, fresh) => (role !== "delegate" ? "" : who === undefined ? (fresh ? "" : undefined) : String(who || ""));
 module.exports = L.wrap(async (req, res) => {
   const me = await L.session(req);

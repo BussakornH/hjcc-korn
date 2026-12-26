@@ -35,7 +35,7 @@ test("each unit is added by name and type, under one of two sides", () => {
   assert.equal(d.units[1].name, "1st Guards 2", "a name already taken is numbered");
   d = run(d, { op: "raise", s: "b", k: "tank", count: 3 });
   assert.deepEqual(d.units.slice(2).map((u) => u.name), ["Tanks 1", "Tanks 2", "Tanks 3"]);
-  assert.equal(d.tok.b, 120 - 18);
+  assert.equal(d.tok.b, 120 - 36);
   d = run(d, { op: "unit.rename", id: d.units[0].id, name: "  Guards Rifle  " });
   assert.equal(d.units[0].name, "Guards Rifle");
   bad(d, { op: "unit.rename", id: d.units[0].id, name: "\u200b " }, "name");
@@ -172,8 +172,8 @@ test("losses count destroyed units and the strength missing in the field, side b
   let d = field(C.initial(0), [["r", "infantry", 127, 38.5, "A"], ["r", "tank", 127.2, 38.5, "T"], ["r", "special", 127.3, 38.5, "S"], ["b", "infantry", 127, 37, "B"], ["b", "light", 130, 37, "L"]]); const id = (n) => d.units.find((u) => u.name === n).id;
   assert.deepEqual(C.losses(d), { r: {}, b: {} });
   d = run(d, { op: "unit.kill", id: id("A") }); assert.deepEqual(C.losses(d).r, { troops: 1000 });
-  d = run(d, { op: "unit.hp", id: id("T"), hp: 30 }); d = run(d, { op: "unit.hp", id: id("B"), hp: 35 }); d = run(d, { op: "unit.kill", id: id("S") }); d = run(d, { op: "unit.kill", id: id("L") });
-  assert.deepEqual(C.losses(d), { r: { troops: 1200, tanks: 50 }, b: { troops: 500, ships: 2 } });
+  d = run(d, { op: "unit.hp", id: id("T"), hp: 30 }); d = run(d, { op: "unit.hp", id: id("B"), hp: 30 }); d = run(d, { op: "unit.kill", id: id("S") }); d = run(d, { op: "unit.kill", id: id("L") });
+  assert.deepEqual(C.losses(d), { r: { troops: 1200, tanks: 12 }, b: { troops: 500, ships: 2 } });
   d = run(d, { op: "unit.back", id: d.lost.find((u) => u.name === "A").id }); assert.equal(C.losses(d).r.troops, 1100, "brought back at a tenth: nine tenths stay lost");
   d = run(d, { op: "unit.remove", id: id("B") }); assert.equal(C.losses(d).b.troops, undefined, "a unit a chair takes out of the game is no loss");
 });
@@ -355,7 +355,7 @@ const cutNames = (d) => [...C.cutOff(d)].map((id) => d.units.find((u) => u.id ==
 /* who holds the ground at a place: r or b */
 const holds = (d, lon, lat) => ({ 1: "r", 2: "b" })[C.unpack(d.ground)[C.cellAt(lon, lat)]];
 const SEOUL = [126.98, 37.57], DAEJEON = [127.38, 36.35];
-const GUARDS = ["r", "infantry", 126.98, 37.65, "1st Guards", [126.9, 38.2]];
+const GUARDS = ["r", "infantry", 126.98, 37.65, "1st Guards", [126.95, 38.1]];
 /* a UN unit in Daejeon with the enemy 25 km off on all four sides: their ground closes around it */
 const RING = [["b", "infantry", ...DAEJEON, "Garrison"], ["r", "infantry", 127.38, 36.575, "North"], ["r", "infantry", 127.666, 36.35, "East"], ["r", "infantry", 127.38, 36.125, "South"], ["r", "infantry", 127.094, 36.35, "West"]];
 /* the same, with a way back north for the units around it */
@@ -548,9 +548,9 @@ test("a game from before cities could be taken gets the starting holders, and a 
   assert.equal(C.LAND.cells.length, C.LAND.cols * C.LAND.rows);
 });
 
-/* two Pact infantry against one UN infantry and one UN tank unit, all near Seoul, ticked on Combat */
+/* two Pact infantry against one UN infantry and one UN tank unit, all near Seoul, ticked on Combat. The chairs set round numbers, so the sums are easy to follow */
 function clash() {
-  let d = started();
+  let d = started(); d.power = { infantry: [50, 70], tank: [100, 60] };
   const put = (s, k, name, lon, lat) => { d = run(d, { op: "raise", s, k, name, mode: "setup" }); const id = d.units.at(-1).id; d = run(d, { op: "unit.move", id, lon, lat }); return id; };
   const a1 = put("r", "infantry", "Red 1", 127, 37.7), a2 = put("r", "infantry", "Red 2", 127.02, 37.7), b1 = put("b", "infantry", "Blue 1", 127, 37.54), b2 = put("b", "tank", "Blue tanks", 127.02, 37.54);
   d = run(d, { op: "combat.set", units: [a1, a2, b1, b2] });
@@ -593,18 +593,21 @@ const arena = (list, att) => { let d = field(started(), list.map(([s, k], i) => 
 const left = (f) => Object.fromEntries(f.A.concat(f.D).map((l) => [l.k, l.now]));
 test("matchups: troops and artillery cannot hurt ships, anti-air does double damage to planes", () => {
   let f = C.fight(arena([["r", "infantry"], ["r", "artillery"], ["b", "light"]]));
-  assert.deepEqual([f.main.done, f.main.idle.length, left(f).light], [0, 2, 80]); assert.equal(left(f).infantry, 38, "a destroyer hits troops at half: 80 x 0.5 x 80%");
+  assert.deepEqual([f.main.done, f.main.idle.length, left(f).light], [0, 2, 180]); assert.deepEqual([f.back.hits[0].mult, f.back.done], [0.5, 60], "a destroyer hits troops at half: 150 x 0.5 x 80%");
   f = C.fight(arena([["r", "aa"], ["r", "infantry"], ["b", "bomber"], ["b", "infantry"]]));
-  assert.deepEqual(f.main.hits[0], { from: "u2", to: f.D[0].id, atk: 60, part: 1, mult: 2, dmg: 40, built: false }, "60 x 2 x 80% = 96: the bomber (40) is gone");
+  assert.deepEqual(f.main.hits[0], { from: "u2", to: f.D[0].id, atk: 40, part: 1, mult: 2, dmg: 30, built: false }, "40 x 2 x 80% = 64: the bomber (30) is gone");
   assert.equal(C.HITS.tank.length, C.CLS.length); Object.keys(C.KIND).forEach((k) => { assert.equal(C.HITS[k].length, 6, k); assert.equal(C.POWER[k].length, 2, k); assert.ok(C.CLS.includes(C.KIND[k].cls), k); });
 });
-test("prices are the ones on the chairs' sheet", () => {
-  const sheet = { militia: 2, infantry: 4, mech: 6, special: 8, recon: 4, tank: 6, artillery: 6, aa: 4, gun: 2, carrier: 20, battleship: 16, capital: 10, light: 8, frigate: 6, gunboat: 4, sub: 6, landing: 6, fighter: 8, bomber: 8, cas: 8, airlift: 6, heli: 4, jammer: 8 };
-  assert.deepEqual(Object.fromEntries(Object.keys(C.KIND).map((k) => [k, C.KIND[k].cost])), sheet);
+test("the numbers are the ones in the Military Resources Booklets", () => {
+  /* short name: attack, defence, km a turn, price, how many one unit is */
+  const book = { MIL: [20, 40, 60, 2, 1000], INF: [35, 60, 70, 4, 1000], "INF-M": [40, 85, 120, 8, 1000], SF: [75, 100, 600, 14, 200], REC: [35, 50, 500, 6, 1000], CAV: [120, 60, 50, 12, 24], ARTY: [80, 20, 20, 6, 8], AAA: [40, 20, 0, 4, 12], AA: [35, 20, 0, 8, 16],
+    CAR: [0, 150, 2000, 20, 3], BS: [200, 200, 1500, 15, 3], CRU: [120, 150, 1200, 12, 3], DES: [150, 180, 1200, 12, 2], FRG: [40, 120, 400, 4, 2], GB: [60, 80, 120, 8, 2], SUB: [200, 50, 900, 18, 1], TCP: [0, 50, 200, 5, 1], FIG: [60, 20, 400, 14, 1], BMB: [200, 30, 500, 16, 1], CAS: [120, 50, 350, 12, 2], "HELI-TP": [0, 30, 150, 5, 1] };
+  assert.deepEqual(Object.fromEntries(Object.entries(C.KIND).filter(([, K]) => K.abbr).map(([k, K]) => [K.abbr, [...C.POWER[k], C.range(k), K.cost, K.per]])), book);
+  assert.deepEqual(Object.keys(C.KIND).filter((k) => !C.KIND[k].abbr), ["landing", "jammer"], "the two types the booklets do not have");
 });
 test("artillery and anti-air stay behind troops and tanks, except from planes and other guns", () => {
-  const f = C.fight(arena([["r", "tank"], ["b", "artillery"], ["b", "infantry"]])); assert.deepEqual([left(f).artillery, left(f).infantry], [25, 0], "the tank would hit guns harder, but 7/8 of it goes on the infantry in front first");
-  assert.equal(left(C.fight(arena([["r", "infantry"], ["b", "artillery"], ["b", "infantry"]]))).artillery, 40, "and while the infantry stands, the guns are safe");
+  const f = C.fight(arena([["r", "tank"], ["b", "artillery"], ["b", "mech"]])); assert.deepEqual([left(f).artillery, left(f).mech], [3, 0], "the tank would hit guns harder, but 85 of its 96 goes on the infantry in front first, and the last 11 x 1.5 on the guns");
+  assert.equal(left(C.fight(arena([["r", "infantry"], ["b", "artillery"], ["b", "infantry"]]))).artillery, 20, "and while the infantry stands, the guns are safe");
   const g = C.fight(arena([["r", "tank"], ["r", "tank"], ["b", "artillery"], ["b", "infantry"]])); assert.deepEqual([left(g).artillery, left(g).infantry], [0, 0], "once the infantry is gone the guns are open");
   assert.equal(C.fight(arena([["r", "artillery"], ["b", "artillery"], ["b", "infantry"]])).D[0].now, 0, "guns reach guns");
   assert.equal(left(C.fight(arena([["r", "bomber"], ["r", "militia"], ["b", "gun"], ["b", "infantry"]]))).gun, 0, "and so do planes"); assert.equal(left(C.fight(arena([["r", "tank"], ["b", "aa"]]))).aa, 0, "alone they are open");
@@ -615,9 +618,9 @@ test("planes need nobody next to them: a bomber alone strikes three militia, and
   run(arena([["b", "fighter"], ["b", "bomber"], ["b", "cas"], ["r", "infantry"]], "b"), { op: "combat.hit" });
 });
 test("capital ships have 2 anti-air built in and light ships 1, and electronic warfare halves it", () => {
-  const f = C.fight(arena([["r", "bomber"], ["r", "militia"], ["b", "capital"]])), g = C.fight(arena([["r", "bomber"], ["r", "militia"], ["b", "light"]])), shot = (x) => x.back.hits.filter((h) => h.built).map((h) => [h.atk, h.mult]);
-  assert.deepEqual([f.D[0].flak, g.D[0].flak], [80, 40]); assert.deepEqual([shot(f), shot(g)], [[[80, 1.5]], [[40, 1.5]]]);
-  const j = C.fight(arena([["r", "bomber"], ["r", "jammer"], ["r", "militia"], ["r", "militia"], ["b", "light"]])); assert.equal(shot(j)[0][1], 0.75);
+  const f = C.fight(arena([["r", "cas"], ["r", "cas"], ["b", "capital"]])), g = C.fight(arena([["r", "cas"], ["r", "cas"], ["b", "light"]])), shot = (x) => x.back.hits.filter((h) => h.built).map((h) => [h.atk, h.mult]);
+  assert.deepEqual([f.D[0].flak, g.D[0].flak], [70, 35]); assert.deepEqual([shot(f)[0], shot(g)[0]], [[70, 1.5], [35, 1.5]]);
+  const j = C.fight(arena([["r", "cas"], ["r", "jammer"], ["r", "cas"], ["r", "militia"], ["b", "light"]])); assert.equal(shot(j)[0][1], 0.75);
   assert.equal(C.fight(arena([["r", "gunboat"], ["b", "capital"]])).back.hits.some((h) => h.built), false, "only against planes");
 });
 test("strength by hand: one line in the log for a run of clicks, never under 1, never over full", () => {
@@ -633,7 +636,7 @@ test("the numbers of a type can change, and damaged units keep their share", () 
   let { d, a1 } = clash(); d = run(d, { op: "unit.hp", id: a1, hp: 35 });
   d = run(d, { op: "power.set", k: "infantry", atk: 60, hp: 100 });
   assert.equal(d.units.find((x) => x.id === a1).hp, 50); assert.equal(C.attackOf(d, d.units.find((x) => x.id === a1)), 36);
-  assert.deepEqual(run(d, { op: "power.set", k: "infantry", atk: 50, hp: 70 }).power, {});
+  assert.deepEqual(run(d, { op: "power.set", k: "infantry", atk: 35, hp: 60 }).power, { tank: [100, 60] }, "the booklet's numbers again");
   bad(d, { op: "power.set", k: "dragon", atk: 1, hp: 1 }, "kind"); bad(d, { op: "power.set", k: "tank", atk: 1, hp: 0 }, "number"); bad(d, { op: "power.set", k: "tank", atk: 1000, hp: 5 }, "number");
   const old = JSON.parse(JSON.stringify(d)); delete old.lost; delete old.power; old.units.forEach((x) => { delete x.hp; });
   const up = C.upgrade(old); assert.deepEqual([up.lost, up.power], [[], {}]); assert.ok(C.valid(up));
@@ -646,14 +649,14 @@ test("one side alone cannot fight", () => {
 
 /* ---------- movement and transport ---------- */
 const id = (d, name) => named(d, name).id;
-test("a unit goes 20 km a turn for each mobility point, and the count starts over at the next Deliberation", () => {
+test("a unit goes as far in a turn as its booklet says, and the count starts over at the next Deliberation", () => {
   let d = field(started(), [["b", "infantry", 127, 36.2, "Inf"], ["b", "recon", 127, 36.2, "Scouts"], ["r", "gun", 125.7, 39, "Flak"]]);
   d = go(d, "Inf", 127, 37.2); assert.equal(named(d, "Inf").km, undefined, "before Deliberation 1 the chairs set the board up, and nothing counts");
-  d = run(d, { op: "phase.next", to: "dp" }); assert.equal(C.reach(d, named(d, "Inf")), 80);
-  bad(d, { op: "unit.move", id: id(d, "Inf"), lon: 127, lat: 36.3 }, "range"); const cost = C.trip("infantry", [127, 37.2], [127, 36.75]).cost; d = go(d, "Inf", 127, 36.75); assert.deepEqual([named(d, "Inf").km, C.reach(d, named(d, "Inf"))], [cost, 80 - cost]);
+  d = run(d, { op: "phase.next", to: "dp" }); assert.equal(C.reach(d, named(d, "Inf")), 70);
+  bad(d, { op: "unit.move", id: id(d, "Inf"), lon: 127, lat: 36.3 }, "range"); const cost = C.trip("infantry", [127, 37.2], [127, 36.75]).cost; d = go(d, "Inf", 127, 36.75); assert.deepEqual([named(d, "Inf").km, C.reach(d, named(d, "Inf"))], [cost, 70 - cost]);
   const far = { op: "unit.move", id: id(d, "Inf"), lon: 127, lat: 36.3 }; bad(d, far, "range"); bad(d, Object.assign({ force: true }, far), "range"); bad(d, far, "range", { admin: true }); run(d, Object.assign({ force: true }, far), { admin: true });
   bad(d, { op: "unit.move", ids: [id(d, "Scouts"), id(d, "Inf")], lon: 127, lat: 37.1 }, "range"); bad(d, { op: "unit.move", id: id(d, "Flak"), lon: 125.7, lat: 39.1 }, "immobile");
-  assert.equal(C.reach(run(d, { op: "undo" }), named(run(d, { op: "undo" }), "Inf")), 80); d = run(run(d, { op: "phase.next", to: "rp" }), { op: "phase.next", to: "dp" }); assert.equal(C.reach(d, named(d, "Inf")), 80);
+  assert.equal(C.reach(run(d, { op: "undo" }), named(run(d, { op: "undo" }), "Inf")), 70); d = run(run(d, { op: "phase.next", to: "rp" }), { op: "phase.next", to: "dp" }); assert.equal(C.reach(d, named(d, "Inf")), 70);
 });
 test("terrain: plains take less of a unit's range, mountains more, and most of vehicles", () => {
   const cost = (k, a, b) => C.trip(k, a, b).cost, plain = [[126.8, 35.85], [126.85, 35.65]], hills = [[128.5, 37.6], [128.5, 37.2]];   /* the Honam plain, and the Taebaek mountains: 22.6 and 44.4 km */
@@ -676,7 +679,7 @@ test("terrain: high peaks are closed to vehicles and guns, who can drive out if 
   d = run(d, { op: "unit.move", id: id(d, "Tank"), lon: top[0], lat: top[1], force: true }, { admin: true }); assert.ok(C.trip("tank", top, below).cost < Infinity, "and out again");
 });
 test("terrain: nobody walks over the sea, and ships sail around the coast", () => {
-  const d = run(field(started(), [["b", "mech", 126.6, 37.4, "Mech"], ["b", "infantry", 126.4, 34.45, "Foot"], ["b", "light", 126.2, 37.2, "Ship"]]), { op: "phase.next", to: "dp" });
+  const d = run(field(started(), [["b", "mech", 126.6, 37.4, "Mech"], ["b", "infantry", 126.4, 34.45, "Foot"], ["b", "frigate", 126.2, 37.2, "Ship"]]), { op: "phase.next", to: "dp" });
   bad(d, { op: "unit.move", id: id(d, "Mech"), lon: 125.4, lat: 37.4 }, "water"); bad(d, { op: "unit.move", id: id(d, "Foot"), lon: 126.5, lat: 33.45 }, "water"); assert.equal(C.trip("infantry", [126.5, 34.4], [126.5, 33.45]).why, "water", "Jeju");
   assert.ok(C.trip("infantry", [127.65, 39.2], [127.4, 39.1]).cost < 80, "one put down in the water by mistake comes ashore");
   const east = C.trip("light", [126.2, 37.2], [129.5, 37.2]); assert.ok(east.cost > 750, "around the south, not across: " + east.cost); assert.ok(east.via.some((p) => p[1] < 34.5));
@@ -703,7 +706,7 @@ test("landing craft carry 5 land units and what is on board goes along", () => {
   /* the craft sails south, and everybody with it */
   d = go(d, "Craft", 126.3, 36.3); assert.deepEqual([named(d, "I1").lon, named(d, "I1").lat, named(d, "I1").km], [126.3, 36.3, undefined]); assert.match(d.log[0].x, /carrying Tank, I1, I2, I3, I4$/);
   bad(d, { op: "unit.move", id: id(d, "I2"), lon: 125.6, lat: 36.3 }, "water");
-  const off = go(d, "I1", 126.5, 36.35); assert.equal(named(off, "I1").on, undefined); assert.equal(C.reach(off, named(off, "I1")), 80, "getting off is free");
+  const off = go(d, "I1", 126.5, 36.35); assert.equal(named(off, "I1").on, undefined); assert.equal(C.reach(off, named(off, "I1")), 70, "getting off is free");
   const all = run(d, { op: "unit.unload", id: id(d, "Craft") }); assert.equal(C.cargo(all, id(all, "Craft")).length, 0); ["Tank", "I1", "I4"].forEach((n) => assert.ok(C.solid([named(all, n).lon, named(all, n).lat]), n)); assert.ok(C.valid(all));
   bad(all, { op: "unit.unload", id: id(all, "Craft") }, "empty"); const sunk = run(d, { op: "unit.kill", id: id(d, "Craft") }); assert.deepEqual(["Tank", "I1", "I4", "Craft"].map((n) => !!named(sunk, n)), [false, false, false, false], "everybody on board is lost with it"); assert.equal(sunk.lost.length, 6); assert.match(sunk.log[0].x, /Lost on board: Tank, I1, I2, I3, I4$/); assert.equal(C.cargo(run(sunk, { op: "undo" }), id(d, "Craft")).length, 5);
   const by = run(d, { op: "unit.remove", id: id(d, "Craft") }); assert.equal(named(by, "I1").on, undefined, "taken out by hand is no loss: the units stay");
@@ -740,12 +743,12 @@ test("research stops at 30 tokens a turn, and every 3 add up over the turn", () 
   d = run(d, { op: "research", s: "r", n: 27 }); assert.deepEqual([d.inc.r, d.tok.r], [130, 90]); bad(d, { op: "research", s: "r", n: 1 }, "research"); d = run(run(d, { op: "phase.next", to: "rp" }), { op: "phase.next", to: "dp" }); assert.equal(run(d, { op: "research", s: "r", n: 30 }).inc.r, 140);
 });
 test("resupply costs half the price times the strength lost, rounded up, and needs supply", () => {
-  let d = field(deliberating(), [["b", "tank", 127, 37.2, "T"], ["b", "carrier", 125, 37, "Boxer"]]); d = run(d, { op: "unit.hp", id: id(d, "T"), hp: 30 }); assert.equal(C.mend(d, named(d, "T")), 2, "half a tank unit: 6 / 2 x 50%, up to 2");
-  d = run(d, { op: "unit.hp", id: id(d, "Boxer"), hp: 90 }); assert.equal(C.mend(d, named(d, "Boxer")), 3); const both = run(d, { op: "unit.supply", ids: [id(d, "T"), id(d, "Boxer")] }); assert.equal(both.tok.b, 115); assert.equal(named(both, "T").hp, undefined); bad(both, { op: "unit.supply", id: id(both, "T") }, "healthy");
+  let d = field(deliberating(), [["b", "tank", 127, 37.2, "T"], ["b", "carrier", 125, 37, "Boxer"]]); d = run(d, { op: "unit.hp", id: id(d, "T"), hp: 30 }); assert.equal(C.mend(d, named(d, "T")), 3, "half a tank unit: 12 / 2 x 50%");
+  d = run(d, { op: "unit.hp", id: id(d, "Boxer"), hp: 90 }); assert.equal(C.mend(d, named(d, "Boxer")), 4, "20 / 2 x 40%"); const both = run(d, { op: "unit.supply", ids: [id(d, "T"), id(d, "Boxer")] }); assert.equal(both.tok.b, 113); assert.equal(named(both, "T").hp, undefined); bad(both, { op: "unit.supply", id: id(both, "T") }, "healthy");
   let c = besieged(deliberating()); c = run(c, { op: "unit.hp", id: id(c, "Garrison"), hp: 30 }); bad(c, { op: "unit.supply", id: id(c, "Garrison") }, "no-supply");
 });
 test("the price of a type can change along with its numbers", () => {
-  let d = run(deliberating(), { op: "power.set", k: "tank", atk: 100, hp: 60, cost: 9 }); assert.deepEqual([C.price(d, "tank"), d.power], [9, {}]); assert.equal(run(d, { op: "raise", s: "r", k: "tank", count: 2 }).tok.r, 102); assert.deepEqual(run(d, { op: "power.set", k: "tank", atk: 100, hp: 60, cost: 6 }).price, {}); assert.equal(run(d, { op: "power.set", k: "tank", atk: 90, hp: 60 }).price.tank, 9);
+  let d = run(deliberating(), { op: "power.set", k: "tank", atk: 120, hp: 60, cost: 9 }); assert.deepEqual([C.price(d, "tank"), d.power], [9, {}]); assert.equal(run(d, { op: "raise", s: "r", k: "tank", count: 2 }).tok.r, 102); assert.deepEqual(run(d, { op: "power.set", k: "tank", atk: 120, hp: 60, cost: 12 }).price, {}); assert.equal(run(d, { op: "power.set", k: "tank", atk: 90, hp: 60 }).price.tank, 9);
 });
 
 /* ---------- actions, directives, characters, summits ---------- */
@@ -776,7 +779,7 @@ test("espionage needs an approved cabinet directive, 8 on the die, and can be do
 test("sabotage: damages units close together, shuts a port or a route next turn, or takes 20 tokens", () => {
   let [d, o] = approved(deliberating(), "r", "own"); d = field(d, [["b", "infantry", 128.9, 35.3, "Pusan"], ["b", "infantry", 128.95, 35.3, "Pusan 2"], ["b", "infantry", 127, 37.2, "Suwon"]]); const sab = { op: "covert", do: "sab", id: o }, win = { d20: () => 10 };
   bad(d, { ...sab, goal: "units", units: [id(d, "Pusan"), id(d, "Suwon")] }, "sab-apart"); bad(d, { ...sab, goal: "units", units: [] }, "sab-units"); bad(d, { ...sab, goal: "supply", city: "Seoul" }, "sab-port");
-  const hit = run(d, { ...sab, goal: "units", units: [id(d, "Pusan"), id(d, "Pusan 2")] }, win); assert.deepEqual([named(hit, "Pusan").hp, named(hit, "Pusan 2").hp, hit.tok.r], [35, 35, 106]); assert.equal(run(d, { ...sab, goal: "tokens" }, { d20: () => 1 }).meter.r, 75, "exposed");
+  const hit = run(d, { ...sab, goal: "units", units: [id(d, "Pusan"), id(d, "Pusan 2")] }, win); assert.deepEqual([named(hit, "Pusan").hp, named(hit, "Pusan 2").hp, hit.tok.r], [30, 30, 106]); assert.equal(run(d, { ...sab, goal: "tokens" }, { d20: () => 1 }).meter.r, 75, "exposed");
   const next = (g) => run(run(g, { op: "phase.next", to: "rp" }), { op: "phase.next", to: "dp" }); const poor = next(run(d, { ...sab, goal: "tokens" }, win)); assert.equal(poor.tok.b, 100); assert.equal(next(poor).tok.b, 120);
   let p = ["Incheon", "Gangneung"].reduce((g, city) => run(g, { op: "city.set", city, s: "r" }), d); p = run(p, { ...sab, goal: "supply", city: "Busan" }, win); assert.deepEqual(cutNames(p), [], "not before next turn"); p = next(p); assert.ok(cutNames(p).includes("Pusan")); assert.ok(C.valid(p)); assert.deepEqual(cutNames(next(p)), []);
 });
@@ -805,9 +808,9 @@ test("a low meter: 5 units a turn instead of 10, and personal directives roll 2 
 test("below 15% a chair can declare the government collapsed: the other side wins and the clock stops", () => {
   let d = deliberating(); bad(d, { op: "game.end", s: "b" }, "stable"); d = run(d, { op: "meter.adjust", b: -66 }); d = run(d, { op: "game.end", s: "b" }); assert.equal(d.over.s, "r"); assert.ok(d.paused); bad(d, { op: "phase.next", to: "rp" }, "over"); assert.ok(C.valid(d)); assert.equal(run(d, { op: "game.on" }).over, null); assert.equal(run(d, { op: "undo" }).over, null);
 });
-test("a game from before these rules gets them, and damaged units keep their share", () => {
-  let d = field(started(), [["b", "special", 127, 37, "SF"], ["b", "light", 130, 37, "L"], ["r", "tank", 127, 39, "T"]]); const old = JSON.parse(JSON.stringify(d)); ["rules", "price", "acts", "drafted", "labs", "fine", "closed", "orders", "people", "summits", "over"].forEach((k) => delete old[k]); old.units[0].hp = 40; old.units[1].hp = 35; old.units[2].hp = 30;
-  const n = C.upgrade(old); assert.deepEqual(n.units.map((u) => u.hp), [25, 40, 30]); assert.ok(C.valid(n)); assert.equal(C.upgrade(n), n); assert.equal(old.units[0].hp, 40); assert.equal(C.valid(run(C.initial(0), { op: "admin.restore", doc: old }, { admin: true })), true);
+test("a game from before the full rules gets them, and damaged units keep their share", () => {
+  let d = field(started(), [["b", "special", 127, 37, "SF"], ["b", "light", 130, 37, "L"], ["r", "tank", 127, 39, "T"]]); const old = JSON.parse(JSON.stringify(d)); ["rules", "sure", "price", "acts", "drafted", "labs", "fine", "closed", "orders", "people", "summits", "over"].forEach((k) => delete old[k]); old.units[0].hp = 40; old.units[1].hp = 35; old.units[2].hp = 30;
+  const n = C.upgrade(old); assert.deepEqual(n.units.map((u) => u.hp), [50, 90, 30]); assert.ok(C.valid(n)); assert.equal(C.upgrade(n), n); assert.equal(old.units[0].hp, 40); assert.equal(C.valid(run(C.initial(0), { op: "admin.restore", doc: old }, { admin: true })), true);
   for (const wreck of [(x) => { x.orders = [{ id: "o1", s: "r", t: "cab" }]; }, (x) => { x.people = [{ id: "p1", s: "r", name: "<b>" }]; }, (x) => { x.price = { tank: "6" }; }, (x) => { x.acts = null; }, (x) => { x.over = { s: "x" }; }, (x) => { x.units[0].on = '"><b>'; }, (x) => { x.summits = 3; }, (x) => { x.closed = [{ s: "r" }]; }]) { const x = JSON.parse(JSON.stringify(n)); wreck(x); bad(d, { op: "admin.restore", doc: x }, "backup", { admin: true }); }
 });
 test("nothing of the secret pages reaches the open screen", () => {
@@ -847,28 +850,28 @@ test("range: chairs can change it, an undo brings it back, and a moved unit make
   bad(d, { op: "power.set", k: "infantry", atk: 50, hp: 70, fire: -1 }, "number"); bad(d, { op: "power.set", k: "infantry", atk: 50, hp: 70, fire: 1000 }, "number");
 });
 test("a game saved before units had a range opens with everything kept", () => {
-  const old = add(started(), "r", "tank", 2); delete old.fire; const n = C.upgrade(old); assert.ok(C.valid(n)); assert.deepEqual(n, Object.assign({}, old, { fire: {} })); assert.equal(C.upgrade(n), n); assert.ok(C.valid(run(old, { op: "meter.adjust", r: 1, b: 0 })));
+  const old = add(started(), "r", "tank", 2); delete old.fire; delete old.sure; old.rules = 2; const n = C.upgrade(old); assert.ok(C.valid(n)); assert.deepEqual(n, Object.assign({}, old, { rules: 3, fire: {}, sure: { r: { sab: 0, kill: 0 }, b: { sab: 0, kill: 0 } } })); assert.equal(C.upgrade(n), n); assert.ok(C.valid(run(old, { op: "meter.adjust", r: 1, b: 0 })));
 });
 /* ---------- the owner's rules of 26 December 2026 ---------- */
 test("a carrier has no attack of its own, whatever an older game saved for it, but keeps its anti-air", () => {
   let d = arena([["r", "carrier"], ["b", "light"], ["b", "infantry"], ["b", "bomber"]]); d.power = { carrier: [60, 120] }; assert.deepEqual(C.power(d, "carrier"), { atk: 0, hp: 120 });
-  const f = C.fight(d); assert.deepEqual([f.A[0].atk, f.A[0].flak], [0, 80]); assert.ok(f.main.hits.length && f.main.hits.every((h) => h.built && h.to === f.D[2].id));
+  const f = C.fight(d); assert.deepEqual([f.A[0].atk, f.A[0].flak], [0, 70]); assert.ok(f.main.hits.length && f.main.hits.every((h) => h.built && h.to === f.D[2].id));
   d = run(d, { op: "power.set", k: "carrier", atk: 60, hp: 100 }); assert.deepEqual(d.power.carrier, [0, 100]); assert.match(d.log[0].x, /no attack, strength 100/); assert.ok(C.valid(d));
 });
 test("on the ground only anti-air hits planes", () => {
   const land = Object.keys(C.KIND).filter((k) => C.KIND[k].dom === "land"); assert.deepEqual(land.filter((k) => C.multOf(k, "planes")), ["aa", "gun"]);
-  const f = C.fight(arena([["r", "bomber"], ["r", "militia"], ["b", "special"]])); assert.ok(f.main.hits.some((h) => h.from === f.A[0].id)); assert.equal(f.A[0].now, 40, "special forces cannot shoot a bomber back");
+  const f = C.fight(arena([["r", "bomber"], ["r", "militia"], ["b", "special"]])); assert.ok(f.main.hits.some((h) => h.from === f.A[0].id)); assert.equal(f.A[0].now, 30, "special forces cannot shoot a bomber back");
 });
 test("close air support loses a tenth of the attack of the strongest unit it hit, once per attack", () => {
-  let f = C.fight(arena([["r", "cas"], ["r", "militia"], ["b", "special"]])); assert.equal(f.A[0].now, 53, "70 x 10%"); assert.deepEqual(f.back.hits.filter((h) => h.ground).map((h) => [h.from, h.to, h.dmg]), [[f.D[0].id, f.A[0].id, 7]]);
-  /* 84 of damage: the 40 of the militia, then on to the tanks. Only the tanks count */
-  f = C.fight(arena([["r", "cas"], ["r", "aa"], ["b", "militia"], ["b", "tank"]])); assert.deepEqual(f.main.hits.filter((h) => h.from === f.A[0].id).map((h) => h.to), [f.D[0].id, f.D[1].id]); assert.equal(f.A[0].now, 50, "100 x 10%, not 30 and 100 together");
+  let f = C.fight(arena([["r", "cas"], ["r", "militia"], ["b", "special"]])); assert.equal(f.A[0].now, 42, "75 x 10%, rounded up"); assert.deepEqual(f.back.hits.filter((h) => h.ground).map((h) => [h.from, h.to, h.dmg]), [[f.D[0].id, f.A[0].id, 8]]);
+  /* 144 of damage: the 40 of the militia, then on to the tanks. Only the tanks count */
+  f = C.fight(arena([["r", "cas"], ["r", "aa"], ["b", "militia"], ["b", "tank"]])); assert.deepEqual(f.main.hits.filter((h) => h.from === f.A[0].id).map((h) => h.to), [f.D[0].id, f.D[1].id]); assert.equal(f.A[0].now, 38, "120 x 10%, not 20 and 120 together");
   /* anti-air still shoots it down on top, and it pays when it strikes back too */
-  f = C.fight(arena([["r", "cas"], ["r", "militia"], ["b", "infantry"], ["b", "aa"]])); assert.equal(f.A[0].now, 0);
-  f = C.fight(arena([["r", "infantry"], ["b", "cas"], ["b", "militia"]])); assert.equal(f.D[0].now, 55); assert.ok(f.main.hits.some((h) => h.ground)); assert.equal(f.main.done, f.D.reduce((t, l) => t + l.was - l.now, 0));
+  f = C.fight(arena([["r", "cas"], ["r", "militia"], ["b", "infantry"], ["b", "aa"]])); assert.equal(f.A[0].now, 14, "50 less 40 x 10%, and half of 40 x 2 x 80% from the anti-air it destroyed");
+  f = C.fight(arena([["r", "infantry"], ["b", "cas"], ["b", "militia"]])); assert.equal(f.D[0].now, 46); assert.ok(f.main.hits.some((h) => h.ground)); assert.equal(f.main.done, f.D.reduce((t, l) => t + l.was - l.now, 0));
   /* one that finds nobody to hit pays nothing */
-  f = C.fight(arena([["r", "cas"], ["r", "aa"], ["b", "sub"], ["b", "bomber"]])); assert.ok(!f.back.hits.some((h) => h.ground)); assert.equal(f.A[0].now, 60);
-  const d = arena([["r", "cas"], ["r", "militia"], ["b", "special"]]), n = run(d, { op: "combat.hit" }); assert.equal(n.units.find((u) => u.k === "cas").hp, 53);
+  f = C.fight(arena([["r", "cas"], ["r", "aa"], ["b", "sub"], ["b", "bomber"]])); assert.ok(!f.back.hits.some((h) => h.ground)); assert.equal(f.A[0].now, 50);
+  const d = arena([["r", "cas"], ["r", "militia"], ["b", "special"]]), n = run(d, { op: "combat.hit" }); assert.equal(n.units.find((u) => u.k === "cas").hp, 42);
 });
 test("whatever is on board a destroyed transport is lost with it, ticked planes included", () => {
   let d = field(started(), [["b", "carrier", 130.5, 37.8, "Boxer"], ["b", "fighter", 130.5, 37.8, "F1"], ["b", "bomber", 130.5, 37.8, "B1"], ["r", "sub", 130.52, 37.8, "S1"], ["r", "sub", 130.52, 37.8, "S2"]]);
@@ -876,19 +879,19 @@ test("whatever is on board a destroyed transport is lost with it, ticked planes 
   d = run(d, { op: "combat.set", units: ["S1", "S2", "Boxer", "F1"].map((n) => id(d, n)) }); const f = C.fight(d);
   assert.deepEqual(f.D.map((l) => [l.name, l.now, l.with]), [["Boxer", 0, null], ["F1", 0, "Boxer"]]); assert.deepEqual(f.sunk.map((l) => [l.name, l.with]), [["B1", "Boxer"]]);
   bad(run(d, { op: "unit.unload", id: id(d, "Boxer"), ids: [id(d, "B1")] }), { op: "combat.hit", seen }, "line-up");
-  const n = run(d, { op: "combat.hit", seen }); assert.deepEqual(n.units.map((u) => u.name), ["S1", "S2"]); assert.deepEqual(n.lost.map((u) => u.name).sort(), ["B1", "Boxer", "F1"]); assert.match(n.log[0].x, /Lost on board: B1$/); assert.ok(C.valid(n));
+  const n = run(d, { op: "combat.hit", seen }); assert.deepEqual(n.units.map((u) => u.name), ["S1", "S2"]); assert.deepEqual(n.lost.map((u) => u.name).sort(), ["B1", "Boxer", "F1"]); assert.match(n.log[0].x, /Lost on board: B1\. Now in sight: S1$/); assert.ok(C.valid(n));
   assert.equal(run(n, { op: "undo" }).units.length, 5);
 });
 test("near a unit you cannot hurt is not in range: submarines out of reach of a carrier, with its bombers next to it", () => {
   const d = apart([["b", "sub", 0], ["b", "sub", 1], ["r", "carrier", 90], ["r", "bomber", 89]], "b"), f = C.fight(d); assert.deepEqual([f.main.done, f.back.done], [0, 0]);
-  assert.ok(f.A.concat(f.D).every((l) => l.out)); assert.deepEqual(f.A[0].why.t, "far"); assert.equal(f.A[0].why.far, 30); assert.deepEqual([f.D[0].why.t, f.D[1].why.t], ["none", "match"]); bad(d, { op: "combat.hit" }, "apart");
-  const g = C.fight(apart([["b", "sub", 0], ["b", "sub", 1], ["r", "carrier", 25], ["r", "bomber", 24]], "b")); assert.equal(g.main.done, 120, "80 x 1.5 x 80% each, and the carrier has 120"); assert.equal(g.D[1].now, 40);
+  assert.ok(f.A.concat(f.D).every((l) => l.out)); assert.deepEqual(f.A[0].why.t, "far"); assert.equal(f.A[0].why.far, 30); assert.deepEqual([f.D[0].why.t, f.D[1].why.t], ["none", "hid"]); bad(d, { op: "combat.hit" }, "apart");
+  const g = C.fight(apart([["b", "sub", 0], ["b", "sub", 1], ["r", "carrier", 25], ["r", "bomber", 24]], "b")); assert.equal(g.main.done, 150, "200 x 1.5 x 80% each, and the carrier has 150"); assert.equal(g.D[1].now, 30);
 });
 test("a transport is loaded as it is raised: new units and waiting ones, for the usual tokens and limit", () => {
   let d = deliberating(); d = run(d, { op: "raise", s: "b", k: "landing", name: "Craft" }); d = add(d, "b", "infantry", 1, { name: "Old" }); d = add(d, "b", "infantry", 1, { name: "Ashore" }); d = go(d, "Ashore", 127.4, 36.35); const c = id(d, "Craft"), load = (o) => Object.assign({ op: "unit.load", id: c }, o);
   bad(d, load({}), "units"); bad(d, load({ items: [{ k: "infantry", count: 6 }] }), "full"); bad(d, load({ items: [{ k: "fighter", count: 1 }] }), "no-hold"); bad(d, load({ items: [{ k: "aa", count: 1 }] }), "immobile"); bad(d, load({ items: [{ k: "militia", count: 20 }], mode: "conscription" }), "mode"); bad(d, load({ ids: [id(d, "Ashore")] }), "load-first");
   const was = d.tok.b, n = run(d, load({ ids: [id(d, "Old")], items: [{ k: "tank", count: 1 }, { k: "infantry", count: 2 }], mode: "buy" }));
-  assert.deepEqual([was - n.tok.b, n.raised.b - d.raised.b, C.cargo(n, c).length], [14, 3, 4]); assert.ok(C.cargo(n, c).every((u) => u.lon == null)); assert.ok(C.valid(n)); assert.deepEqual(run(n, { op: "undo" }).units, d.units);
+  assert.deepEqual([was - n.tok.b, n.raised.b - d.raised.b, C.cargo(n, c).length], [20, 3, 4]); assert.ok(C.cargo(n, c).every((u) => u.lon == null)); assert.ok(C.valid(n)); assert.deepEqual(run(n, { op: "undo" }).units, d.units);
   const at = go(n, "Craft", 126.3, 36.3); assert.ok(C.cargo(at, c).length === 4 && C.cargo(at, c).every((u) => u.lon === 126.3)); assert.ok(C.valid(at));
   const off = run(n, { op: "unit.unload", id: c, ids: [id(n, "Old")] }); assert.equal(C.cargo(off, c).length, 3); assert.equal(named(off, "Old").lon, undefined);
   let poor = d; poor.tok.b = 5; bad(poor, load({ items: [{ k: "tank", count: 1 }] }), "tokens"); poor.tok.b = 100; poor.raised.b = 10; bad(poor, load({ items: [{ k: "tank", count: 1 }] }), "limit");
@@ -947,9 +950,119 @@ test("delegates: at most 30 of their requests wait at a time", () => {
 test("delegates: they see their own character and side, and nothing secret about anyone else", () => {
   let d = add(played(), "b", "tank", 2, { name: "Pershing" }); d = send(d, "mac", { op: "order.add", t: "own", x: "UN plan" }); d = send(d, "peng", { op: "order.add", t: "own", x: "private Peng" }); d = send(d, "peng", { op: "order.add", t: "cab", x: "shared cabinet" }); d = run(d, { op: "order.add", s: "b", t: "cab", x: "UN cabinet" }); d = send(d, "kim", { op: "order.add", t: "own", x: "mine" });
   const v = C.delegateOf(d, "kim", 5), text = JSON.stringify(v); assert.equal(v.me.win, "secret of Kim"); assert.deepEqual(v.orders.map((o) => [o.x, o.mine]), [["mine", true], ["shared cabinet", false]]);
-  for (const w of ["secret of Mac", "secret of Peng", "Pershing", "UN plan", "private Peng", "UN cabinet", "links", "units", "log", "undo", "won"]) assert.ok(!text.includes(w), w);
+  for (const w of ["secret of Mac", "secret of Peng", "Pershing", "UN plan", "private Peng", "UN cabinet", "links", "log", "undo", "won", "lon", "ground"]) assert.ok(!text.includes('"' + w + '"') && !text.includes(w + " "), w); assert.ok(!/Pershing|secret of (Mac|Peng)|UN plan/.test(text));
   assert.equal(C.delegateOf(d, "nehru", 5).side, null); assert.ok(!JSON.stringify(C.viewerOf(d, 5)).includes("links"));
 });
 test("a game saved before delegates had accounts opens with everything kept", () => {
-  const old = add(started(), "r", "tank", 2); delete old.links; const n = C.upgrade(old); assert.ok(C.valid(n)); assert.deepEqual(n, Object.assign({}, old, { links: {} }));
+  const old = add(started(), "r", "tank", 2); delete old.links; delete old.sure; old.rules = 2; const n = C.upgrade(old); assert.ok(C.valid(n)); assert.deepEqual(n, Object.assign({}, old, { rules: 3, links: {}, sure: { r: { sab: 0, kill: 0 }, b: { sab: 0, kill: 0 } } }));
+});
+
+/* ---------- the Military Resources Booklets ---------- */
+const BOOK = require("../api/_booklet.js"), entry = (id) => BOOK.r.concat(BOOK.b).find((e) => e.id === id), withBook = (o) => Object.assign({ book: BOOK }, o || {});
+/* special forces called name that already have the specialization t, on the map unless the place is left out */
+const trained = (d, s, t, name, lon, lat) => { d = lon == null ? add(d, s, "special", 1, { name }) : field(d, [[s, "special", lon, lat, name]]); d.tok[s] = 500; return run(d, { op: "sf.make", id: id(d, name), t }, withBook()); };
+const useIt = (d, name, a, o) => run(d, Object.assign({ op: "sf.use", id: id(d, name) }, a), withBook(o)), noUse = (d, name, a, code) => assert.throws(() => useIt(d, name, a), (e) => e.error === code, code);
+const gone = (d, ...names) => names.map((n) => !named(d, n));
+
+test("booklets: anti-air and fighters only hit planes, bombers everything but planes", () => {
+  const hits = (k) => C.CLS.filter((c) => C.multOf(k, c)); assert.deepEqual([hits("aa"), hits("gun"), hits("fighter")], [["planes"], ["planes"], ["planes"]]); assert.deepEqual(hits("bomber"), C.CLS.filter((c) => c !== "planes"));
+  const f = C.fight(arena([["r", "aa"], ["r", "gun"], ["r", "fighter"], ["b", "infantry"], ["b", "light"]])); assert.equal(f.main.done, 0); assert.deepEqual(f.A.map((l) => l.why.t), ["match", "match", "match"]);
+});
+test("booklets: a submerged submarine cannot be attacked, and comes up when it attacks", () => {
+  let d = apart([["r", "sub", 0], ["b", "light", 20], ["b", "bomber", 21]]); let f = C.fight(d); assert.deepEqual([f.main.done, f.back.done, f.D[0].why.t, f.D[1].why.t], [180, 0, "hid", "hid"]);
+  /* what it could hit is under water right next to it, and what it can see is out of range: the submarine is the reason worth telling */
+  { const e = apart([["r", "sub", 0], ["r", "light", 200], ["b", "light", 20]]), g = C.fight(e); assert.equal(g.D[0].why.t, "hid"); }
+  const sub = d.units[0].id, seen = C.lineOf(d); bad(d, { op: "sub.up", id: d.units[1].id, on: true }, "kind");
+  d = run(d, { op: "sub.up", id: sub, on: true }); assert.match(d.log[0].x, /came to the surface$/); bad(d, { op: "combat.hit", seen }, "line-up"); f = C.fight(d); assert.ok(f.back.done > 0, "on the surface it is a target for destroyers and bombers"); assert.ok(C.valid(d));
+  d = run(d, { op: "sub.up", id: sub, on: false }); assert.equal(d.units[0].up, undefined); d = run(d, { op: "combat.hit" }); assert.equal(d.units[0].up, 1, "it gave itself away"); assert.match(d.log[0].x, /Now in sight/);
+  const later = run(run(d, { op: "phase.next", to: "dp" }), { op: "phase.next", to: "rp" }); assert.equal(later.units[0].up, undefined, "down again at the next Deliberation"); assert.equal(run(d, { op: "undo" }).units[0].up, undefined);
+  /* nobody joins a battle against it, and no saboteur finds it */
+  let [g, o] = approved(field(deliberating(), [["r", "sub", 130, 37.8, "S"]]), "b", "own"); bad(g, { op: "covert", do: "sab", id: o, goal: "units", units: [id(g, "S")] }, "hidden");
+  const near = run(apart([["b", "light", 0], ["r", "sub", 10]], "b"), { op: "combat.set", clear: true }); assert.deepEqual(run(near, { op: "combat.set", units: [near.units[0].id], att: "b" }).combat.u, [near.units[0].id]);
+});
+test("booklets: at most 6 special forces a side on the map, specialized ones included", () => {
+  let d = add(started(), "b", "special", 8, { name: "SF" }); const ids = d.units.map((u) => u.id); d = run(d, { op: "unit.move", ids: ids.slice(0, 6), lon: 127.4, lat: 36.35 }); assert.equal(C.sfOut(d, "b"), 6);
+  const more = { op: "unit.move", id: ids[6], lon: 127.4, lat: 36.35 }; bad(d, more, "sf-cap"); bad(d, Object.assign({ force: true }, more), "sf-cap"); const over = run(d, Object.assign({ force: true }, more), { admin: true }); assert.equal(C.sfOut(over, "b"), 7, "only the administrator goes past it");
+  run(over, { op: "unit.move", id: ids[0], lon: 127.3, lat: 36.35 }); run(over, { op: "meter.adjust", r: 1, b: 0 }); bad(over, { op: "unit.move", id: ids[7], lon: 127.4, lat: 36.35 }, "sf-cap");
+  d = run(d, { op: "unit.kill", id: ids[0] }); assert.equal(C.sfOut(run(d, more), "b"), 6, "a lost one makes room"); run(add(d, "r", "special", 1, { name: "Other" }), more);
+});
+test("booklets: special forces take one specialization for good, for its tokens", () => {
+  let d = field(deliberating(), [["r", "special", 127, 38.6, "SF"], ["r", "infantry", 127, 38.6, "Inf"]]); const make = (n, t, o) => run(d, { op: "sf.make", id: id(d, n), t }, withBook(o)), no = (n, t, code) => assert.throws(() => make(n, t), (e) => e.error === code, code);
+  no("Inf", "vdv", "sf-kind"); no("SF", "sac", "sf-type"); no("SF", "constructor", "sf-type"); bad(d, { op: "sf.make", id: id(d, "SF"), t: "vdv" }, "sf-type"); noUse(d, "SF", {}, "sf-none"); d.tok.r = 24; no("SF", "vdv", "tokens"); d.tok.r = 60;
+  d = make("SF", "vdv"); assert.deepEqual([d.tok.r, d.raised.r, named(d, "SF").sf], [35, 0, { t: "vdv" }]); assert.match(d.log[0].x, /SF specialized as Blue Beret for 25 tokens$/); no("SF", "zaslon", "sf-done"); assert.ok(C.valid(d)); assert.equal(named(run(d, { op: "undo" }), "SF").sf, undefined);
+  assert.deepEqual(BOOK.r.map((e) => e.cost), [25, 30, 30, 35, 50]); assert.deepEqual(BOOK.b.map((e) => e.cost), [40, 30, 30, 30, 50]);
+  noUse(trained(started(), "r", "vdv", "Early", 127, 38.6), "Early", { lon: 127, lat: 38 }, "sf-early");
+});
+test("booklets: Blue Berets drop anywhere on land with up to 2 tank units, once", () => {
+  let d = trained(deliberating(), "r", "vdv", "VDV"); d = add(add(d, "r", "tank", 3, { name: "T" }), "b", "tank", 1, { name: "Foe" }); const t = (...n) => n.map((x) => id(d, x));
+  noUse(d, "VDV", { lon: 127.9, lat: 36.8, ids: t("T 1", "T 2", "T 3") }, "sf-count"); noUse(d, "VDV", { lon: 127.9, lat: 36.8, ids: t("Foe") }, "sf-target"); noUse(d, "VDV", { lon: 125, lat: 36 }, "sf-land"); noUse(d, "VDV", {}, "place");
+  const n = useIt(d, "VDV", { lon: 127.9, lat: 36.8, ids: t("T 1", "T 2") }); assert.deepEqual(["VDV", "T 1", "T 2", "T 3"].map((x) => !!C.stateOf && C.stateOf(n, named(n, x))), ["map", "map", "map", "wait"]); assert.equal(holds(n, 127.9, 36.8), "r"); assert.equal(named(n, "T 1").km, undefined, "it takes none of the range"); assert.ok(C.valid(n));
+  noUse(n, "VDV", { lon: 127.9, lat: 36.8 }, "sf-used"); assert.deepEqual(run(n, { op: "undo" }).units, d.units); useIt(d, "VDV", { lon: 127.9, lat: 36.8 });
+  let full = add(d, "r", "special", 6, { name: "More" }); full = run(full, { op: "unit.move", ids: full.units.filter((u) => /More/.test(u.name)).map((u) => u.id), lon: 125.8, lat: 39 }); noUse(full, "VDV", { lon: 127.9, lat: 36.8 }, "sf-cap");
+});
+test("booklets: Combat Swimmers steal one ship, never a carrier or a battleship", () => {
+  let d = trained(deliberating(), "r", "swimmer", "Dolphin", 127.5, 39.2); d = field(d, [["b", "carrier", 130, 37, "Boxer"], ["b", "battleship", 130, 37, "Missouri"], ["b", "landing", 130, 37, "Craft"], ["b", "sub", 130, 37, "Sub"], ["r", "light", 130, 38, "Craft"]]); d = run(d, { op: "unit.load", id: id(d, "Craft"), ids: [], items: [{ k: "infantry", count: 1 }], mode: "setup" }); const craft = d.units.find((u) => u.k === "landing").id;
+  for (const n of ["Boxer", "Missouri", "Sub"]) noUse(d, "Dolphin", { ids: [id(d, n)] }, "sf-target"); noUse(d, "Dolphin", {}, "sf-count");
+  d = run(d, { op: "combat.set", units: [craft] }); const n = useIt(d, "Dolphin", { ids: [craft] }), q = n.units.find((u) => u.id === craft); assert.deepEqual([q.s, q.name, n.combat.u, n.lost.length], ["r", "Craft 2", [], 1]); assert.match(n.log[0].x, /stole Craft, now Craft 2. Lost on board: Infantry 1$/); assert.ok(C.valid(n)); assert.equal(run(n, { op: "undo" }).units.find((u) => u.id === craft).s, "b");
+});
+test("booklets: Unit 124 switches off enemy anti-air within 120 km for one round, ships included", () => {
+  let d = field(deliberating(), [["b", "aa", 127, 37.5, "Flak"], ["b", "gun", 129, 35.2, "Far flak"], ["b", "light", 126.4, 37.3, "Ship"], ["b", "infantry", 127, 37.5, "Foot"], ["r", "aa", 126.6, 38, "Own"], ["r", "bomber", 127, 38.1, "B1"]]); d = trained(d, "r", "u124", "U124");
+  noUse(d, "U124", { city: "Pyongyang" }, "sf-city"); noUse(d, "U124", { city: "constructor" }, "sf-city"); noUse(d, "U124", {}, "sf-city"); const was = C.fight(run(d, { op: "combat.set", units: ["B1", "Foot", "Flak", "Ship"].map((n) => id(d, n)) })); assert.ok(was.back.done > 0);
+  d = useIt(d, "U124", { city: "Seoul" }); assert.deepEqual(d.units.filter((u) => u.mute).map((u) => u.name), ["Flak", "Ship"]); assert.ok(C.km([named(d, "U124").lon, named(d, "U124").lat], SEOUL) < 20); assert.match(d.log[0].x, /switched off the anti-air of Flak, Ship through turn 1$/);
+  const f = C.fight(run(d, { op: "combat.set", units: ["B1", "Foot", "Flak", "Ship"].map((n) => id(d, n)) })); assert.equal(f.back.done, 0); assert.equal(f.D.find((l) => l.name === "Flak").why.t, "mute"); assert.ok(C.valid(d));
+  d = run(run(d, { op: "phase.next", to: "rp" }), { op: "phase.next", to: "dp" }); assert.ok(!d.units.some((u) => u.mute), "one round");
+});
+test("booklets: Voluntold brings 10 militia for free, outside the 10 a turn", () => {
+  let d = trained(deliberating(), "r", "voluntold", "Truck", 127, 38.6); d = run(d, { op: "raise", s: "r", k: "militia", count: 10 }); const tok = d.tok.r, n = useIt(d, "Truck"); const fresh = n.units.filter((u) => u.k === "militia" && u.lon != null);
+  assert.deepEqual([fresh.length, n.tok.r, n.raised.r], [10, tok, 10]); assert.ok(fresh.every((u) => C.solid([u.lon, u.lat]) && C.km([u.lon, u.lat], [127, 38.6]) < 60)); assert.match(n.log[0].x, /called up 10 militia/); assert.ok(C.valid(n)); noUse(trained(deliberating(), "r", "voluntold", "Truck"), "Truck", {}, "unplaced");
+});
+test("booklets: Zaslon trains 5 units for good and makes one sabotage certain", () => {
+  let d = field(deliberating(), [["r", "infantry", 127, 38.6, "A"], ["r", "airlift", 127, 38.6, "Lift"], ["b", "infantry", 127.4, 36.3, "Foe"]]); d = add(d, "r", "tank", 5, { name: "T" }); d = run(d, { op: "unit.hp", id: id(d, "A"), hp: 30 }); d = trained(d, "r", "zaslon", "Suits", 127, 38.7); const pick = (...n) => ({ ids: n.map((x) => id(d, x)) });
+  noUse(d, "Suits", pick("A", "Lift", "T 1", "T 2", "T 3", "T 4"), "sf-count"); noUse(d, "Suits", pick("Foe"), "sf-target"); noUse(d, "Suits", pick("Suits"), "sf-target");
+  d = useIt(d, "Suits", pick("A", "Lift", "T 1")); const v = (n) => [C.mightOf(d, named(d, n)), C.fullOf(d, named(d, n)), C.hpOf(d, named(d, n))]; assert.deepEqual([v("A"), v("Lift"), v("T 1"), v("T 2")], [[60, 80, 50], [0, 70, 70], [145, 80, 80], [120, 60, 60]]); assert.deepEqual(d.sure.r, { sab: 1, kill: 0 }); assert.ok(C.valid(d));
+  assert.equal(named(run(d, { op: "unit.hp", id: id(d, "A"), hp: 80 }), "A").hp, undefined); bad(d, { op: "unit.hp", id: id(d, "T 2"), hp: 61 }, "number"); const p = run(d, { op: "power.set", k: "infantry", atk: 35, hp: 120 }); assert.equal(C.hpOf(p, named(p, "A")), 88, "50 of 80, now of 140");
+  /* the sabotage does not roll, keeps its cost, and is gone once used. Whoever trained it may be lost by then */
+  d = run(d, { op: "unit.kill", id: id(d, "Suits") }); let [g, o] = approved(d, "r", "own"); const sab = { op: "covert", do: "sab", id: o, sure: true, goal: "units", units: [id(g, "Foe")] }, tok = g.tok.r, n = run(g, sab, { d20: () => 1 }); assert.deepEqual([named(n, "Foe").hp, n.tok.r, n.sure.r.sab, n.meter.r], [30, tok - C.ACTS.sab.cost, 0, 80]); assert.match(n.log[0].x + n.orders[0].out, /certain/);
+  const [h, o2] = approved(deliberating(), "r", "own"); bad(h, { op: "covert", do: "sab", id: o2, sure: true, goal: "tokens" }, "no-sure"); assert.equal(run(n, { op: "undo" }).sure.r.sab, 1);
+});
+test("booklets: Rangers can do nothing for a round, then destroy every ground unit within 50 km, their own side and themselves too", () => {
+  let d = field(deliberating(), [["r", "infantry", 127.4, 38.7, "Near"], ["r", "tank", 127.4, 39.6, "Far"], ["b", "infantry", 127.3, 38.6, "Ally"], ["r", "fighter", 127.4, 38.7, "Plane"], ["r", "landing", 127.6, 39.2, "Craft"]]); d = trained(d, "b", "ranger", "Nuke"); const at = { lon: 127.4, lat: 38.7 };
+  assert.equal(named(d, "Nuke").out, 1); assert.match(d.log[0].x, /can do nothing through turn 1$/); noUse(d, "Nuke", at, "sf-out"); d = run(run(d, { op: "phase.next", to: "rp" }), { op: "phase.next", to: "dp" }); noUse(d, "Nuke", { lon: 125, lat: 36 }, "sf-land");
+  const n = useIt(d, "Nuke", at); assert.deepEqual(gone(n, "Near", "Ally", "Nuke", "Far", "Plane", "Craft"), [true, true, true, false, false, false]); assert.equal(n.lost.length, 3); assert.ok(C.valid(n)); assert.equal(run(n, { op: "undo" }).units.length, d.units.length);
+  const on = trained(react(field(deliberating(), [])), "b", "ranger", "Late"); assert.equal(named(on, "Late").out, on.turn + 1, "specialized in a Reaction, it sits out the next turn");
+});
+test("booklets: Marines take up to 4 ground units with them, Unit 684 two from inside a hostile city", () => {
+  let d = field(deliberating(), [["r", "infantry", 127, 38.7, "A"], ["r", "tank", 127, 39.6, "B"], ["r", "gun", 125.8, 39, "C"], ["r", "militia", 127.4, 39.1, "D"], ["r", "recon", 127.4, 39.1, "E"], ["r", "light", 128, 39.4, "Ship"]]); d = trained(d, "b", "marines", "Recon", 127, 37.3); d = trained(d, "b", "u684", "U684"); const pick = (...n) => ({ ids: n.map((x) => id(d, x)) });
+  noUse(d, "Recon", pick("A", "B", "C", "D", "E"), "sf-count"); noUse(d, "Recon", pick("Ship"), "sf-target"); let n = useIt(d, "Recon", pick("A", "B", "C", "D")); assert.deepEqual(gone(n, "A", "B", "C", "D", "Recon", "E"), [true, true, true, true, true, false]); assert.match(n.log[0].x, /Recon did not come back$/);
+  noUse(d, "U684", Object.assign({ city: "Busan" }, pick("A")), "sf-city"); noUse(d, "U684", pick("A"), "sf-city"); noUse(d, "U684", Object.assign({ city: "Pyongyang" }, pick("A", "B", "C")), "sf-count"); n = useIt(d, "U684", Object.assign({ city: "Pyongyang" }, pick("A", "C"))); assert.deepEqual(gone(n, "A", "C", "U684"), [true, true, false]); assert.ok(C.km([named(n, "U684").lon, named(n, "U684").lat], [125.75, 39.03]) < 25); assert.ok(C.valid(n));
+});
+test("booklets: Z Special blows up one ship within 200 km, carriers included, with everybody on board", () => {
+  let d = field(deliberating(), [["r", "carrier", 129, 39.5, "Big"], ["r", "light", 124.4, 38.6, "Far"], ["r", "sub", 129, 39.4, "Deep"]]); d = run(d, { op: "unit.load", id: id(d, "Big"), items: [{ k: "fighter", count: 2 }], mode: "setup" }); d = trained(d, "b", "zunit", "Canoe", 128.4, 38.3); const pick = (n) => ({ ids: [id(d, n)] });
+  noUse(d, "Canoe", pick("Far"), "sf-target"); noUse(d, "Canoe", pick("Deep"), "sf-target"); assert.deepEqual(C.marksOf(d, named(d, "Canoe"), entry("zunit")).map((u) => u.name), ["Big"]); const n = useIt(d, "Canoe", pick("Big")); assert.deepEqual([n.lost.length, !!named(n, "Canoe")], [3, true]); assert.match(n.log[0].x, /Lost on board/);
+});
+test("booklets: the Special Activities Center hides, switches off 4 units and makes one assassination certain", () => {
+  let d = field(deliberating(), [["r", "infantry", 127.2, 37.75, "A"], ["r", "aa", 127.2, 37.75, "Flak"], ["b", "infantry", 127.1, 37.65, "Own"]]); d = trained(d, "b", "sac", "Clerk", 127.1, 37.65); d = run(d, { op: "person.set", s: "r", name: "General" }); const pick = (...n) => ({ ids: n.map((x) => id(d, x)) }), clerk = () => named(d, "Clerk");
+  assert.ok(C.ghost(clerk())); let [g, o] = approved(d, "r", "own"); bad(g, { op: "covert", do: "sab", id: o, goal: "units", units: [id(g, "Clerk")] }, "hidden"); let c = run(d, { op: "combat.set", units: pick("A", "Clerk").ids, att: "r" }), f = C.fight(c); assert.equal(f.main.done, 0); assert.equal(f.A[0].why.t, "hid"); assert.ok(f.back.done > 0);
+  const hit = run(c, { op: "combat.hit" }); assert.ok(!C.ghost(named(hit, "Clerk")), "it showed itself by shooting back"); assert.ok(C.valid(hit)); assert.match(hit.log[0].x, /Now in sight: Clerk$/);
+  noUse(d, "Clerk", pick("Own"), "sf-target"); d = useIt(d, "Clerk", pick("A", "Flak")); assert.deepEqual([d.sure.b.kill, C.attackOf(d, named(d, "A")), C.ghost(clerk())], [1, 0, true]); bad(d, { op: "unit.move", id: id(d, "A"), lon: 127.2, lat: 37.8 }, "out"); f = C.fight(run(d, { op: "combat.set", units: pick("A", "Own").ids, att: "b" })); assert.equal(f.D[0].why.t, "out"); assert.ok(f.main.done > 0, "but it can still be hit");
+  let [h, o2] = approved(d, "b", "own"); h.tok.b = 200; const n = run(h, { op: "covert", do: "kill", id: o2, who: h.people[0].id, sure: true }, { d20: () => 1 }); assert.equal(n.orders[0].won, true); assert.equal(n.sure.b.kill, 0); d = run(run(d, { op: "phase.next", to: "rp" }), { op: "phase.next", to: "dp" }); assert.equal(named(d, "A").out, undefined);
+});
+test("booklets: a hidden unit holds no city and does not stop one from being taken", () => {
+  let d = trained(field(deliberating(), [GUARDS]), "b", "sac", "Clerk", ...SEOUL); d = react(d); assert.deepEqual(d.siege, { Seoul: { s: "r", turn: 1 } });
+  let g = react(trained(deliberating(), "b", "sac", "Clerk", 125.75, 39.03)); assert.deepEqual(g.siege, {}); assert.equal(holds(g, 125.75, 39.03), "r");
+});
+test("booklets: a game from before them keeps everything, damaged units keep their share, and so do the undo steps", () => {
+  let d = field(started(), [["r", "infantry", 127, 38.6, "A"], ["b", "light", 130, 37, "L"], ["b", "tank", 127, 37.2, "T"], ["b", "sub", 130, 37, "S"]]); d = run(d, { op: "unit.kill", id: id(d, "A") });
+  const old = JSON.parse(JSON.stringify(d)); old.rules = 2; delete old.sure; old.power = { tank: [90, 200] }; old.price = { tank: 5 }; const u = (n) => old.units.find((x) => x.name === n); u("L").hp = 40; u("T").hp = 100; u("S").hp = 29; const step = old.undo[0].p.units.items.find((x) => x.name === "A") || old.undo[0].p.units.items[0]; step.hp = 35;
+  const n = C.upgrade(old); assert.deepEqual([named(n, "L").hp, named(n, "T").hp, named(n, "S").hp], [90, 100, 48]); assert.deepEqual([n.rules, n.power, n.price, n.units.length, n.lost.length, n.undo.length], [3, old.power, old.price, 3, 1, old.undo.length]); assert.ok(C.valid(n)); assert.equal(C.upgrade(n), n);
+  const back = run(old, { op: "undo" }); assert.equal(named(back, "A").hp, 30, "35 of 70 is 30 of 60"); assert.ok(C.valid(back)); assert.equal(C.valid(run(C.initial(0), { op: "admin.restore", doc: old }, { admin: true })), true);
+});
+test("booklets: a backup with broken special forces is refused", () => {
+  const d = trained(deliberating(), "r", "vdv", "VDV", 127, 38.6); for (const wreck of [(x) => { x.units[0].sf = { t: "<b>" }; }, (x) => { x.units[0].sf = "vdv"; }, (x) => { x.units[0].out = "1"; }, (x) => { x.units[0].mute = -1; }, (x) => { x.units[0].plus = 7; }, (x) => { x.units[0].up = "y"; }, (x) => { x.sure = null; }, (x) => { x.sure.r.sab = -1; }, (x) => { delete x.sure.b; }]) { const x = JSON.parse(JSON.stringify(d)); wreck(x); assert.equal(C.valid(x), false, String(wreck)); }
+});
+test("booklets: a delegate reads their own side's booklet, and never the other one or where a unit is", () => {
+  let d = trained(played(), "r", "vdv", "Paras", 127, 38.6); d = trained(d, "b", "sac", "Clerk", 127, 37.3); d = add(d, "r", "infantry", 1, { name: "Waiting" }); d = add(d, "r", "infantry", 1, { name: "Doomed" }); d = run(d, { op: "unit.hp", id: id(d, "Waiting"), hp: 15 }); d = run(d, { op: "unit.kill", id: id(d, "Doomed") });
+  const v = C.delegateOf(d, "kim", 5, BOOK), text = JSON.stringify(v); assert.deepEqual(v.side.units, [{ k: "special", name: "Paras", st: "map", p: 100, sf: "vdv", used: false }, { k: "infantry", name: "Waiting", st: "low", p: 25 }]); assert.deepEqual(v.side.dead, [{ k: "infantry", name: "Doomed", turn: 1 }]); assert.deepEqual(v.side.power.tank, [120, 60]); assert.deepEqual(v.side.sf.map((e) => e.name), BOOK.r.map((e) => e.name));
+  for (const w of ["Clerk", "MKULTRA", "Ranger", "Marine", "127", "38.6", '"act"']) assert.ok(!text.includes(w), w); assert.ok(JSON.stringify(C.delegateOf(d, "mac", 5, BOOK)).includes("MKULTRA")); const n = C.delegateOf(d, "nehru", 5, BOOK); assert.equal(n.side, null);
+  assert.throws(() => C.applyFor(d, { op: "sf.use", id: id(d, "Paras"), lon: 127, lat: 37 }, { u: "kim", now: (clock += 5000), book: BOOK }), (e) => e.error === "forbidden"); assert.ok(!JSON.stringify(C.viewerOf(d, 5)).includes("Blue Beret"));
 });

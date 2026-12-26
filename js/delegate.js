@@ -1,12 +1,12 @@
-/* The delegate's page. Pattern: form. Their character on the left, what they can send in the middle, what became of it on the right.
+/* The delegate's page. Pattern: form. Their character on the left, what they can send and their side's booklet in the middle, what became of it on the right.
    The server sends only what this delegate may see, and works out who they are from their account (applyFor and delegateOf in core.js). */
 import { call, meForSure, signOut, home } from "./api.js";
 import { esc, ic, I, flag, clock, hhmm, theme, themeLabel, toast, hush, fill, errText, cls, plural } from "./ui.js";
-import { stepper } from "./parts.js";
+import { stepper, hpBar, oneFull } from "./parts.js";
 const C = window.Core, $ = (id) => document.getElementById(id), root = $("app"), flip = theme(root);
 const SIDE = { r: "Communist Pact", b: "UN Joint Task Force", n: "Neutral" }, STATE = { new: "Waiting", yes: "Approved", mod: "Approved with changes", no: "Rejected" };
 const ARMS = [["land", "Army"], ["sea", "Navy"], ["air", "Air force"]], KIND_OF = { own: "Personal directive", cab: "Cabinet directive", troops: "Troop request" };
-const u = { tab: "dir", t: "own", x: "", k: "infantry", n: 1, why: "", rd: 3, err: "" };
+const u = { tab: "dir", t: "own", x: "", k: "infantry", n: 1, why: "", rd: 3, bk: "types", err: "" };
 let d = null, skew = 0, missed = 0, pulling = false, busy = false;
 const left = () => C.remaining(d, Date.now() + skew), focus = (id) => { const f = $(id); if (f) f.focus(); };
 
@@ -40,7 +40,7 @@ function directive() {
 }
 function troops() {
   const s = d.side, K = C.KIND, cost = u.n * s.price[u.k], stop = u.n > s.left ? (s.left ? `Your side can still raise ${plural(s.left, "unit")} this turn.` : "Your side has raised all its units for this turn.") : cost > s.tok ? `That costs ${cost} tokens, and your side has ${s.tok}.` : "";
-  return `<label class="fld"><span>Type</span><select id="k" class="in" data-k="k">${ARMS.map(([a, t]) => `<optgroup label="${t}">${Object.keys(K).filter((k) => (K[k].dom || "land") === a).map((k) => `<option value="${k}"${u.k === k ? " selected" : ""}>${esc(K[k].name)}, ${plural(s.price[k], "token")}</option>`).join("")}</optgroup>`).join("")}</select></label>${K[u.k].note ? `<p class="hint" style="margin:-6px 0 16px">${esc(K[u.k].note)}</p>` : ""}
+  return `<label class="fld"><span>Type</span><select id="k" class="in" data-k="k">${ARMS.map(([a, t]) => `<optgroup label="${t}">${Object.keys(K).filter((k) => (K[k].dom || "land") === a).map((k) => `<option value="${k}"${u.k === k ? " selected" : ""}>${esc(K[k].name + (short(k) ? " (" + short(k) + ")" : ""))}, ${plural(s.price[k], "token")}</option>`).join("")}</optgroup>`).join("")}</select></label>${K[u.k].note ? `<p class="hint" style="margin:-6px 0 16px">${esc(K[u.k].note)}</p>` : ""}
 <div class="fld"><span>How many units</span>${stepper(u.n, "less", "more", 'data-w="n"', "Units")}</div>
 <label class="fld"><span>Why (optional)</span><textarea id="why" class="in" rows="3" style="min-height:76px" data-k="why" maxlength="500">${esc(u.why)}</textarea></label>
 <p style="margin-bottom:4px"><strong class="num">${plural(cost, "token")}</strong> of the ${s.tok} your side has left</p><p class="${stop ? "amb" : "hint"}" style="margin-bottom:16px" ${stop ? 'role="alert"' : ""}>${stop || "Nothing is spent until a chair approves it."}</p>
@@ -54,10 +54,29 @@ function research() {
 <p style="margin-bottom:16px"><strong>This counts at once, without a chair, and spends your whole cabinet’s tokens.</strong></p>
 ${stop ? `<p class="amb" role="status" style="margin-bottom:12px">${stop}</p>` : ""}<button type="submit" class="bt ${stop ? "" : "go"}" aria-disabled="${!!stop}" data-act="send">Spend ${plural(u.rd, "token")} on research</button>`;
 }
+/* ---------- the booklet: the numbers of every type, this side's special forces, and its own units with their state, never where they are ---------- */
+const STATES = [["low", "Severely degraded", "A quarter of its strength or less. Ask for supplies in a directive."], ["wait", "Awaiting deployment", "Raised, and waiting for a chair to put it on the map."], ["map", "Deployed", "On the map."]];
+const short = (k) => C.KIND[k].abbr || "";
+function types() {
+  const s = d.side, K = C.KIND, row = (k) => `<tr><th scope="row" style="padding-top:8px;padding-bottom:8px"><span style="font-size:14px;color:var(--ink)">${esc(K[k].name)} <span class="mut">${short(k)}</span></span><span class="meta wrap" style="display:block">${esc(oneFull(k) + (K[k].note ? ". " + K[k].note : ""))}</span></th><td class="n">${s.power[k][0]}</td><td class="n">${s.power[k][1]}</td><td class="n">${C.range(k) ? C.range(k).toLocaleString("en-US") : "0"}</td><td class="n">${s.price[k]}</td></tr>`;
+  return `<table class="tbl"><thead><tr><th scope="col">Type</th><th scope="col" class="n">Attack</th><th scope="col" class="n">Defence</th><th scope="col" class="n">Km a turn</th><th scope="col" class="n">Tokens</th></tr></thead>${ARMS.map(([a, t]) => `<tbody><tr><th scope="rowgroup" colspan="5" style="font-weight:700;padding-top:16px">${t}</th></tr>${Object.keys(K).filter((k) => K[k].dom === a).map(row).join("")}</tbody>`).join("")}</table>`;
+}
+function forces() {
+  return `<p class="pad hint" style="padding-bottom:0">A side has at most ${C.SF_MAX} special forces on the map, specialized ones included. To specialize one or to use its ability, say so in a directive. Each ability works once.</p><ul>${d.side.sf.map((e) => `<li class="pad" style="border-bottom:1px solid var(--ln)"><div style="display:flex;justify-content:space-between;gap:12px"><h3 style="font-size:15px">${esc(e.name)} <span class="meta" style="font-weight:400">${esc(e.of)}</span></h3><strong class="num" style="white-space:nowrap">${plural(e.cost, "token")}</strong></div><p class="wrap" style="margin:4px 0 6px">${esc(e.text)}</p><p class="meta wrap">“${esc(e.says)}.” ${esc(e.story)}</p></li>`).join("")}</ul>`;
+}
+function mine() {
+  const s = d.side, sf = (q) => { const e = q.sf && s.sf.find((x) => x.id === q.sf); return e ? `, ${e.name}${q.used ? ", ability used" : ""}` : ""; };
+  const row = (q, end) => `<li class="row low"><span class="t"><span class="wrap">${esc(q.name)}</span> <span class="meta">${esc(C.KIND[q.k].name + sf(q))}</span></span>${end}</li>`;
+  const groups = STATES.map(([k, t, note]) => { const us = s.units.filter((q) => q.st === k); return us.length ? `<section><h3 class="sub ${k === "low" ? "amb" : ""}">${t}, ${us.length}</h3><p class="hint" style="padding:0 16px 6px">${note}</p><ul>${us.map((q) => row(q, `<span style="width:120px;display:grid;grid-template-columns:1fr 40px;gap:8px;align-items:center">${hpBar(d.me.s, q.p)}<span class="meta num" style="text-align:right">${q.p}%</span></span>`)).join("")}</ul></section>` : ""; }).join("");
+  return groups + (s.dead.length ? `<section><h3 class="sub">Destroyed, ${s.dead.length}</h3><ul>${s.dead.map((q) => row(q, `<span class="meta num">${q.turn ? "Turn " + q.turn : ""}</span>`)).join("")}</ul></section>` : "") || `<p class="empty">Your side has no units yet. Ask for some under Troops.</p>`;
+}
+function booklet() {
+  return `<div class="sc" tabindex="0" aria-label="Booklet"><div style="max-width:760px"><div class="pad" style="padding-bottom:4px"><div class="seg" role="group" aria-label="Part of the booklet">${[["types", "Unit types"], ["sf", "Special forces"], ["mine", "Your units"]].map(([k, t]) => `<button type="button" data-act="pick" data-w="bk" data-v="${k}" aria-pressed="${u.bk === k}">${t}</button>`).join("")}</div></div>${u.bk === "sf" ? forces() : u.bk === "mine" ? mine() : types()}</div></div>`;
+}
 function make() {
   if (!d.side) u.tab = "dir"; else { u.n = Math.max(1, u.n); u.rd = Math.max(0, Math.min(u.rd, Math.max(0, most()))); }
-  const tabs = [["dir", "Directive"], ["troops", "Troops"], ["research", "Research"]];
-  fill($("make"), `<div class="hd"><h2>Send to the chairs</h2></div>${d.side ? `<div style="padding:0 16px 14px;border-bottom:1px solid var(--ln)"><div class="seg" style="max-width:728px" role="group" aria-label="What to send">${tabs.map(([k, t]) => `<button type="button" data-act="pick" data-w="tab" data-v="${k}" aria-pressed="${u.tab === k}">${t}</button>`).join("")}</div></div>` : ""}<div class="sc"><form class="pad doc" autocomplete="off" style="padding-top:18px">${u.tab === "troops" ? troops() : u.tab === "research" ? research() : directive()}</form></div>`);
+  const tabs = [["dir", "Directive"], ["troops", "Troops"], ["research", "Research"], ["book", "Booklet"]];
+  fill($("make"), `<div class="hd"><h2>${d.side && u.tab === "book" ? "Military resources booklet" : "Send to the chairs"}</h2>${d.side && u.tab === "book" ? `<span class="meta">Only for the ${SIDE[d.me.s]}</span>` : ""}</div>${d.side ? `<div style="padding:0 16px 14px;border-bottom:1px solid var(--ln)"><div class="seg" style="max-width:728px" role="group" aria-label="What to send, or read">${tabs.map(([k, t]) => `<button type="button" data-act="pick" data-w="tab" data-v="${k}" aria-pressed="${u.tab === k}">${t}</button>`).join("")}</div></div>` : ""}${u.tab === "book" ? booklet() : `<div class="sc"><form class="pad doc" autocomplete="off" style="padding-top:18px">${u.tab === "troops" ? troops() : u.tab === "research" ? research() : directive()}</form></div>`}`);
 }
 function sent() {
   const one = (o) => { const c = o.st === "no" ? "red" : o.st === "new" ? "mut" : "ok"; return `<li class="pad" style="border-bottom:1px solid var(--ln)"><div style="display:flex;justify-content:space-between;gap:12px"><strong>${KIND_OF[o.t]}</strong><strong class="${c}" style="text-align:right">${STATE[o.st]}</strong></div><div class="meta" style="margin-bottom:6px">Turn ${o.turn}, ${hhmm(o.at)}${o.t === "cab" ? (o.mine ? ", sent by you" : ", from your cabinet") : ""}</div>
