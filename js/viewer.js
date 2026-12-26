@@ -1,37 +1,43 @@
-/* The viewer screen. Pattern: dashboard. Open to anyone, no account: the time in three places on top, the Pact's political meter on the left, the UN's on
-   the right, the map between them with who holds the ground and what is contested, and the losses at the bottom. Troops and the phase are never on it:
-   the server does not send them. */
+/* The viewer screen. Pattern: dashboard. Open to anyone, no account, in the style of Apple's own apps, as the owner asked: the map fills the screen, with
+   the time in three places on top and a card for each side over it, the Pact's on the left and the UN's on the right, with its political meter and its
+   losses. Troops and the phase are never on it: the server does not send them. */
 import { token, signOut } from "./api.js";
-import { ic, I, theme, themeLabel, esc, cls, flag, num, plural } from "./ui.js";
-import { gauge } from "./parts.js";
-import { createMap, keyOf } from "./map.js";
+import { ic, I, theme, themeLabel, esc, flag, num, plural } from "./ui.js";
+import { createMap } from "./map.js";
 const $ = (id) => document.getElementById(id), app = $("app"), flip = theme(app), C = window.Core;
 let data = null, skew = 0, map = null;
 
 /* the page is laid out for 1280 by 680 and then grown or shrunk to fill the screen, from an old projector to a 4K one */
 function fit() { app.style.setProperty("--z", Math.max(.7, Math.min(innerWidth / 1280, innerHeight / 680)).toFixed(3)); }
-function meter(s) {
-  const m = data.meter[s], low = m < C.COLLAPSE;
-  $(s).innerHTML = `<h2>${esc(C.SIDES[s].long)}</h2><span class="of">Political meter</span><strong class="num ${cls(s)}">${m}%</strong>${gauge(s, C.SIDES[s].long, m)}<p class="${low ? cls(s) : "mut"}">${low ? `<b>Below ${C.COLLAPSE}%: the government can now collapse</b>` : `Below ${C.COLLAPSE}%, the government can collapse`}</p>`;
-}
 /* everything lost that is not troops, in words */
 const GEAR = [["tanks", "tank"], ["guns", "gun"], ["ships", "ship"], ["boats", "submarine"], ["craft", "landing craft", "landing craft"], ["planes", "plane"], ["helicopters", "helicopter"]];
-function lost(s) {
-  const n = data.losses[s], more = GEAR.filter(([k]) => n[k]).map(([k, one, many]) => `${num(n[k])} ${n[k] === 1 ? one : many || one + "s"}`).join(", ");
-  return `<div><p><strong class="num ${cls(s)}">${num(n.troops || 0)}</strong></p><p class="mut">${flag(s, 14)} ${esc(C.SIDES[s].name)}${more ? `, and ${more}` : ""}</p></div>`;
+/* a number runs to its new value, so a room sees that something changed; at once for anyone who asked for less motion */
+const still = matchMedia("(prefers-reduced-motion: reduce)"), quick = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+function count(el, to, say) {
+  const from = el.__n == null ? to : el.__n, t0 = performance.now(); el.__n = to; cancelAnimationFrame(el.__f);
+  if (from === to || still.matches) return quick(el, say(to));
+  const step = (t) => { const p = Math.min(1, Math.max(0, (t - t0) / 700)); quick(el, say(Math.round(from + (to - from) * (1 - (1 - p) ** 3)))); if (p < 1) el.__f = requestAnimationFrame(step); };
+  el.__f = requestAnimationFrame(step);
 }
-/* where the fighting is: the middle latitude of the front and of what is contested */
-function front(d) {
-  const g = C.unpack(d.ground), q = C.unpack(d.hot), L = C.LAND, on = C.KOREA.filter((i) => q[i] === 1 || (g[i] === 1 && g[i + L.cols] === 2));
-  return on.length ? on.reduce((t, i) => t + L.lat - (Math.floor(i / L.cols) + .5) * L.step, 0) / on.length : 38;
+/* one card a side: its political meter as a tall slider with the collapse line on it, and what the war has cost it. Built once, then only changed, so changes can move */
+function side(s) {
+  const m = data.meter[s], n = data.losses[s], el = $(s), q = (c) => el.querySelector(c), low = m < C.COLLAPSE;
+  if (!el.firstChild) {
+    el.innerHTML = `<h2>${flag(s, 18)}<span>${esc(C.SIDES[s].name)}</span></h2><div class="lvl"><div class="cap" role="img"><i></i><u></u></div><div class="say"><strong class="num pct"></strong><span class="mut">Political meter</span><p style="bottom:${C.COLLAPSE}%"></p></div></div><div class="cost"><strong class="num dead"></strong><span class="mut">Troops lost</span><p class="mut gear"></p></div>`;
+    q(".cap u").style.bottom = C.COLLAPSE + "%"; q(".cap i").style.transform = `translateY(${100 - m}%)`; el.hidden = false;
+  }
+  q(".cap").setAttribute("aria-label", `${C.SIDES[s].long} political meter at ${m} percent`); q(".cap i").style.transform = `translateY(${100 - m}%)`;
+  count(q(".pct"), m, (v) => v + "%"); count(q(".dead"), n.troops || 0, num);
+  el.classList.toggle("low", low); quick(q(".say p"), low ? "Government can collapse now" : `Can collapse below ${C.COLLAPSE}%`);
+  quick(q(".gear"), GEAR.filter(([k]) => n[k]).map(([k, one, many]) => `${num(n[k])} ${n[k] === 1 ? one : many || one + "s"}`).join(", "));
 }
 function draw() {
   const d = data, p = C.provinces(d), hot = Object.keys(d.siege), fought = Object.values(p).filter((x) => !x.s).length;
-  ["r", "b"].forEach(meter);
-  $("cost").innerHTML = lost("r") + "<h2>Troops lost in the war</h2>" + lost("b");
+  app.classList.toggle("geared", ["r", "b"].some((s) => GEAR.some(([k]) => d.losses[s][k]))); ["r", "b"].forEach(side);
   $("say").textContent = `${plural(fought, "province")} contested.` + (hot.length ? " Contested cities: " + hot.join(", ") + "." : "");
-  map.update({ doc: d, at: front(d), list: [], units: false, key: keyOf("ground") });
+  map.update({ doc: d, list: [], units: false, key: KEY });
 }
+const KEY = `<span><i class="r"></i>Communist Pact</span><span><i class="b"></i>United Nations</span><span title="Land units of both sides stand within 20 km, or a city has only enemy land units close by"><i class="x"></i>Contested</span><span><i class="p"></i>38th parallel</span>`;
 /* the time of day in the three places, by the server's clock, so a laptop set wrong still shows it right. With the day: Washington is often still on the day before */
 const at = (zone, o) => new Intl.DateTimeFormat("en-GB", Object.assign({ timeZone: zone }, o));
 const ZONES = [["Bangkok", "Asia/Bangkok"], ["Korea", "Asia/Seoul"], ["Washington, D.C.", "America/New_York"]].map(([name, z]) => ({ name, time: at(z, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), day: at(z, { weekday: "short", day: "numeric", month: "short" }) }));
