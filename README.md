@@ -3,7 +3,7 @@
 The tracker for the Historical Special Operations Committee (HSOC) at KMIDS MUN III, set on 25 June 1950.
 Static pages plus serverless functions in `api/`, on Vercel with a Neon Postgres database. PC only.
 
-- `index.html`: sign in. 30 public domain photographs from the war (`photos/`, sources in `js/photos.js`) change once a minute.
+- `index.html`: sign in. A carousel with a slide for each type of access, changed with the tabs at the bottom of the card or the arrow keys (`js/signin.js`). The slide only changes the words: the account decides what somebody gets. Behind it, 30 public domain photographs from the war (`photos/`, sources in `js/photos.js`) change once a minute.
 - `app.html`: the console for chairs, administrators and Compliance. Map, Forces, Combat, Political, Directives, Characters, Summits, Admin for administrators and Log for Compliance (`js/app.js`, `js/pages/`).
 - `delegate.html`: the delegate's own page (`js/delegate.js`, `api/delegate.js`).
 - `viewer.html`: open to anyone, no account. The map fills the screen and shows who holds the ground and what is contested, and over it float the time in Bangkok, Korea and Washington and a card for each side, the Pact's on the left and the UN's on the right, with its political meter and its losses. Changes move to their new value. No troops on the map and no phase. It fills any screen, from an old projector to 4K.
@@ -25,7 +25,7 @@ A Delegate account plays one character, picked on the Admin page and kept in the
 character a delegate acts for always comes from there, never from what their page sends. Starting the game over clears the links.
 Accounts saved as `operator` before this are Chairs. `delegate` accounts from the version before the Korean War can sign in, but see nothing until an administrator gives them a character.
 Viewer accounts made earlier still sign in and land on the viewer screen; new ones are not offered.
-Leaving the username blank tries the password against every Administrator account, so administrators who never had to type one still get in.
+On the Admin slide, leaving the username blank tries the password against every Administrator account, so administrators who never had to type one still get in.
 
 ## Sessions and security
 Passwords are checked on the server with scrypt. A sign-in returns a signed token that the tab keeps in `sessionStorage`, or `localStorage`
