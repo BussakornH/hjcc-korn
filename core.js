@@ -115,6 +115,7 @@
   const ROUGH = "1o2m3o7m2o5m6o3m5o2m1o2m3o7m3o8m4o2m2o7m2o3m4o4m3o1m2o13m2o3m5o13m1o8m1o8m1o8m2o19m1o2m4o24m1o18m2o21m1o21m2o18m1o4m2o24m2o36m1o1m1o36m1o68m1o34m5o1m1o33m1o1m1o34m2o37m1o36m2o81m2o53m3o62m4o63m3o65m3o65m3o64m1o1m2o136m3o68m4o16m1o52m2o72m3o77m3o3m1o5m1o70m1o2m2o69m1o3m2o73m1o1m2o72m2o1m1o1m1o74m2o75m1o3m2o76m2o27m1o51m4o18m1o59m4o1m1o79m1o2m1o19m1o54m7o66m1o8m3o1m2o7m3o21m1o37m2o5m4o1m1o14m1o12m1o3m1o23m1o14m3o3m7o9m1o1m2o8m3o2m1o1m1o26m1o6m1o9m10o3m3o6m1o5m1o3m2o2m2o26m2o6m4o5m7o1m2o1m4o3m1o2m4o4m3o1m4o24m6o4m8o6m2o4m7o5m6o26m5o5m5o5m3o1m1o2m8o4m7o26m4o5m9o2m6o1m15o1m3o25m6o2m16o1m2o1m9o1m4o7m1o19m12o1m5o2m15o5m2o1m1o19m14o1m15o27m5o1m25o10m1o6m1o6m26o25m2o1m3o2m16o9m4o12m2o1m2o2m9o1m6o5m1o2m1o15m12o1m6o4m5o15m4o2m20o1m1o14m14o2m4o2m2o20m1o2m8o2m4o1m1o25m1o1m7o2m6o1m1o2m1o18m9o1m5o1m1o1m2o6m1o14m15o2m2o4m1o16m20o4m1o9m1o9m4o2m19o23m4o3m12o1m9o3m1o19m3o3m6o1m14o1m3o23m2o6m20o1m1o1m1o23m1o8m5o1m19o22m2o8m4o1m17o11m1o19m1o4m1o1m4o1m15o5m1o5m2o5m1o9m1o4m1o7m18o5m3o1m3o18m1o3m2o6m21o1m1o2m8o18m1o13m3o1m27o1m1o11m1o3m1o3m1o10m1o1m5o2m8o9m2o3m4o9m1o3m2o2m1o15m8o5m6o1m1o3m2o1m1o1m2o2m3o5m1o4m1o2m2o12m1o8m4o2m14o2m1o1m1o4m3o2m4o1m1o1m1o2m2o22m6o1m1o2m10o3m13o10m5o1m1o1m2o16m18o1m9o1m7o4m1o4m5o2m3o15m2o3m7o1m7o1m7o3m16o1m3o1m1o2m1o18m4o1m7o3m2o1m1o3m6o2m21o2m2o20m11o1m1o3m1o1m4o1m2o2m3o1m4o6m6o1m2o24m5o4m6o2m5o2m1o4m8o5m6o3m1o14m1o10m1o1m3o4m10o5m1o2m10o1m1o1m9o3m1o7m1o6m1o11m10o3m8o1m4o5m8o11m1o17m7o1m22o1m1o2m9o29m1o1m5o2m1o1m12o1m15o4m2o8m1o21m35o1m1o5m2o8m2o1m1o18m32o3m1o8m3o4m1o14m28o6m1o25m9o1m10o3m1o2m1o2m1o2m1o2m2o4m1o2m2o13m6o1m9o12m1o2m3o1m2o18m14o4m2o2m1o11m1o21m1o1m9o2m4o10m1o26m2o1m10o9m1o27m14o2m1o2m1o2m2o1m1o2m2o1m1o2m1o12m1o6m10o1m3o7m1o1m1o1m3o1m2o1m1o1m1o18m1o2m7o4m1o2m1o4m2o2m1o3m2o3m1o17m1o1m6o2m1o1m2o1m1o5m5o1m4o24m8o1m2o1m1o4m8o1m2o25m16o2m9o12m1o17m14o1m10o5m1o4m2o19m11o1m8o2m1o9m4o17m11o2m7o1m1o1m1o1m1o3m3o21m20o4m2o4m1o22m16o1m5o1m5o28m24o3m4o3m2o2m1o6m1o13m17o1m1o2m9o1m1o2m3o7m1o1m2o1m2o9m18o1m1o2m9o1m1o11m10o8m21o4m2o2m1o1m3o14m5o11m11o1m11o1m8o3m1o14m5o3m1o3m1o3m9o2m4o1m2o2m10o2m1o1m1o5m1o7m3o2m2o3m1o1m2o3m8o1m7o3m1o3m3o2m4o1m1o6m1o3m3o3m7o8m13o2m9o1m2o1m1o8m8o2m6o1m3o5m7o1m3o3m9o2m3o6m14o1m6o3m9o2m2o2m9o2m2o1m1o5m16o1m2o1m2o3m5o2m6o1m10o2m2o5m2o1m4o3m8o2m2o5m6o2m2o1m1o1m12o3m2o1m3o3m4o2m7o2m2o5m5o3m2o1m5o3m3o2m1o1m2o1m1o1m2o5m12o4m2o2m5o2m1o1m7o3m3o2m1o2m2o1m1o1m2o1m1o3m1o1m8o4m1o2m1o3m2o3m8o2m3o1m2o1m5o12m5o4m5o4m18o6m5o5m4o1m6o3m1o2m1o5m22o3m2o2m1o3m10o1m2o11m15o4m3o1m2o7m2o3m4o2m1o11m12o1m3o1m2o1m2o9m1o4m1o6m1o2m2o2m1o2m7o1m4o2m2o3m2o2m2o5m1o1m1o4m2o7m6o2m19o21m5o1m1o4m7o1m20o5m1o13m10o3m6o2m2o1m18o9m1o9m1o2m8o1m3o1m1o3m3o2m17o2m1o2m1o15m6o4m4o4m3o2m12o1m2o4m2o16m4o7m2o7m1o2m11o5m2o18m4o14m1o4m3o2m7o3m4o3m1o7m1o5m4o5m2o6m1o1m1o4m2o3m2o1m5o2m4o17m2o1m2o2m2o10m2o1m1o2m5o3m1o5m1o12m1o2m1o1m5o12m5o1m2o2m5o5m5o6m3o5m2o3m3o2m2o1m1o6m2o1m8o6m1o5m1o1m1o3m1o10m2o3m3o15m8o1m1o6m3o1m3o1m1o9m3o2m7o1m1o1m1o9m7o2m2o6m1o2m2o12m3o2m7o1m3o9m6o2m2o3m5o2m1o12m1o2m2o1m6o2m4o8m5o2m3o2m2o2m2o14m6o2m3o1m1o3m1o9m15o1m1o7m1o8m5o1m1o6m3o2m4o4m2o1m2o1m7o3m1o15m5o1m3o10m3o1m1o2m13o2m2o2m1o11m8o4m3o3m2o2m3o1m6o1m5o3m1o12m1o3m5o2m1o1m5o1m6o1m6o15m2o1m2o2m1o2m2o3m13o1m1o1m1o6m2o3m2o6m1o2m10o1m5o1m1o1m1o3m3o1m2o3m1o3m11o1m1o2m2o1m2o5m3o4m4o4m10o2m1o1m4o4m2o6m3o2m9o2m7o2m1o1m4o6m2o1m8o1m3o2m1o1m2o2m5o5m8o1m2o1m2o4m6o1m6o1m1o1m1o2m5o1m1o1m1o2m8o2m3o2m1o1m2o2m9o1m1o3m3o1m1o1m1o1m3o1m3o2m1o2m2o1m9o1m3o1m1o3m1o1m1o3m14o3m7o6m8o7m8o7m8o4m3o";
 
   const err = (code) => Object.assign(new Error(code), { status: 400, error: code });
+  const denied = () => Object.assign(new Error("forbidden"), { status: 403, error: "forbidden" });
   /* what a request sends can be anything: a list or an object where a word or a number belongs counts as nothing at all */
   const flat = (v) => (v !== null && typeof v === "object" ? undefined : v);
   const own = (o, k) => o != null && flat(k) !== undefined && Object.prototype.hasOwnProperty.call(o, k);
@@ -149,8 +150,8 @@
   }
   /* what came with the full rules: price (token prices the chairs changed), acts (actions used this Deliberation; kill: the day of the last assassination), drafted (conscriptions
      this game), labs (tokens put into research this turn), fine (tokens missing at the next Deliberation), closed (ports and supply routes shut by sabotage, and in which turn),
-     orders (directives), people (characters), summits, and over (who won, once a government collapsed) */
-  function books() { const none = () => ({ press: 0, prop: 0, spy: 0, sab: 0, kill: 0 }); return { rules: 2, price: {}, fire: {}, acts: { r: none(), b: none() }, drafted: { r: 0, b: 0 }, labs: { r: 0, b: 0 }, fine: { r: 0, b: 0 }, closed: [], orders: [], people: [], summits: [], over: null }; }
+     orders (directives and requests for troops), people (characters), links (which account plays which character), summits, and over (who won, once a government collapsed) */
+  function books() { const none = () => ({ press: 0, prop: 0, spy: 0, sab: 0, kill: 0 }); return { rules: 2, price: {}, fire: {}, acts: { r: none(), b: none() }, drafted: { r: 0, b: 0 }, labs: { r: 0, b: 0 }, fine: { r: 0, b: 0 }, closed: [], orders: [], people: [], links: {}, summits: [], over: null }; }
   /* who holds which city, which are contested and since which Reaction, what the chairs still have to decide, and the meter already lost to surrenders this Reaction */
   function holders() { return { held: Object.fromEntries(Object.keys(CITY).map((n) => [n, CITY[n].s])), siege: {}, check: [], fell: { r: 0, b: 0 } }; }
   const phaseName = (d) => (d.ph === "dp" || d.ph === "rp" ? PHASE[d.ph].name + " " + d.turn : PHASE[d.ph].name);
@@ -458,7 +459,7 @@
   const ORDER_MAX = 2000, short = (x) => { x = x.replace(/\s+/g, " "); return x.length > 90 ? x.slice(0, 90).replace(/\s+\S*$/, "") + "…" : x; };
   const sideName = (s) => (s === "n" ? "neutral" : SIDES[s].name);
   const find = (list, id) => { const o = list.find((x) => x.id === id); if (!o) throw err("gone"); return o; };
-  const orderName = (o) => (o.t === "cab" ? "Cabinet directive from the " + SIDES[o.s].name : "Personal directive from " + o.by + " (" + sideName(o.s) + ")");
+  const orderName = (o) => (o.t === "troops" ? "Troop request from " + o.by + " (" + sideName(o.s) + ")" : o.t === "cab" ? "Cabinet directive from the " + SIDES[o.s].name : "Personal directive from " + o.by + " (" + sideName(o.s) + ")");
   const summitName = (m) => m.who.map((w) => w.name).join(", ") + (m.about ? ", about " + m.about : "");
   /* tokens spent are gone, during Initial Deliberation too: they count against Deliberation 1 */
   function pay(d, s, n) { if (n > d.tok[s]) throw err("tokens"); d.tok[s] -= n; d.spent[s] += n; }
@@ -634,7 +635,7 @@
       const s = sideOf(a.s), n = int(a.n, 1, 600), was = d.labs[s];
       if (was + n > RESEARCH_MAX) throw err("research");
       pay(d, s, n); d.labs[s] = was + n; const more = Math.floor((was + n) / 3) - Math.floor(was / 3); d.inc[s] += more;
-      return { s, x: SIDES[s].name + " spent " + n + " tokens on research, for " + more + " more each turn" };
+      return { s, x: SIDES[s].name + " spent " + n + " tokens on research, for " + more + " more each turn" + (ctx.person ? ", by " + ctx.person.name : "") };
     },
     raise(d, a, ctx) {
       const s = sideOf(a.s), mode = word(a.mode) || "buy";
@@ -757,15 +758,25 @@
     "order.add"(d, a, ctx) {
       const s = a.s === "n" ? "n" : sideOf(a.s), t = a.t === "cab" ? "cab" : "own", by = text(a.by, 80), x = text(a.x, ORDER_MAX);
       if (!x) throw err("order-text"); if (t === "own" && !by) throw err("order-by"); if (t === "cab" && s === "n") throw err("order-side"); if (d.orders.length >= 1500) throw err("full-list");
-      const o = { id: nextId(d, "o"), s, t, by: t === "cab" ? "" : by, x, st: "new", note: "", turn: d.turn, day: d.day, at: ctx.now }; d.orders.unshift(o); ctx.made = o.id;
+      const o = { id: nextId(d, "o"), s, t, by: t === "cab" ? "" : by, x, st: "new", note: "", turn: d.turn, day: d.day, at: ctx.now }; if (ctx.person) o.who = ctx.person.id; d.orders.unshift(o); ctx.made = o.id;
       return { s: s === "n" ? "" : s, x: orderName(o) + " handed in: " + short(x) };
     },
-    /* st: yes, no, or mod (approved with the chair's own wording in x) */
+    /* A delegate asks for units of one type. Nothing is paid or raised until a chair approves, and the rules are checked again then */
+    "troops.ask"(d, a, ctx) {
+      const p = ctx.person; if (!p) throw denied(); const s = sideOf(p.s), k = word(a.k); if (!own(KIND, k)) throw err("kind");
+      const n = int(a.n, 1, RAISE_MAX), cost = n * price(d, k), why = text(a.why, 500); if (cost > d.tok[s]) throw err("tokens");
+      if (d.raised[s] + n > limitOf(d, s)) throw err(limitOf(d, s) < UNIT_LIMIT ? "limit-low" : "limit"); if (d.orders.length >= 1500) throw err("full-list");
+      const o = { id: nextId(d, "o"), s, t: "troops", k, n, by: p.name, who: p.id, x: "Raise " + n + " " + KIND[k].name.toLowerCase() + (why ? ". " + why : ""), st: "new", note: "", turn: d.turn, day: d.day, at: ctx.now };
+      d.orders.unshift(o); ctx.made = o.id; return { s, x: orderName(o) + ": " + short(o.x) };
+    },
+    /* st: yes, no, or mod (approved with the chair's own wording in x). Approving a request for troops raises them there and then: only Undo takes that back */
     "order.rule"(d, a, ctx) {
       const o = find(d.orders, a.id), st = word(a.st); if (!["yes", "no", "mod", "new"].includes(st)) throw err("kind"); if (o.used) throw err("order-used");
-      const x = text(a.x, ORDER_MAX); if (st === "mod" && (!x || x === o.x)) throw err("order-change");
+      if (o.done) throw err("order-raised"); if (o.t === "troops" && st === "mod") throw err("kind");
+      const x = text(a.x, ORDER_MAX); if (st === "mod" && (!x || x === o.x)) throw err("order-change"); let got = "";
+      if (o.t === "troops" && st === "yes") { got = OPS.raise(d, { s: o.s, k: o.k, count: o.n }, ctx).x; o.done = 1; ctx.made = o.id; }
       o.st = st; o.note = text(a.note, 500); if (st === "mod") o.mx = x; else delete o.mx;
-      return { s: o.s === "n" ? "" : o.s, x: orderName(o) + { yes: " approved", no: " rejected", mod: " approved with changes", new: " opened again" }[st] + ": " + short(o.mx || o.x) + (o.note ? " (" + o.note + ")" : "") };
+      return { s: o.s === "n" ? "" : o.s, x: orderName(o) + { yes: " approved", no: " rejected", mod: " approved with changes", new: " opened again" }[st] + ": " + (got || short(o.mx || o.x)) + (o.note ? " (" + o.note + ")" : "") };
     },
     "order.remove"(d, a, ctx) { const o = find(d.orders, a.id); d.orders = d.orders.filter((q) => q !== o); return { s: o.s === "n" ? "" : o.s, x: orderName(o) + " deleted: " + short(o.x) }; },
     /* Espionage, sabotage and assassination carry out one approved directive (id). The server rolls a d20 and a chair can add plus, 1 to 3, for a detailed and realistic plan.
@@ -773,7 +784,7 @@
     covert(d, a, ctx) {
       const k = word(a.do), A = ACTS[k]; if (!["spy", "sab", "kill"].includes(k)) throw err("kind");
       const o = find(d.orders, a.id), s = sideOf(o.s), foe = other(s), plus = int(a.plus == null ? 0 : a.plus, 0, 3);
-      if (o.st !== "yes" && o.st !== "mod") throw err("order-open"); if (o.used) throw err("order-used"); if (k === "spy" && o.t !== "cab") throw err("order-cabinet");
+      if (o.st !== "yes" && o.st !== "mod") throw err("order-open"); if (o.used) throw err("order-used"); if (o.t === "troops") throw err("kind"); if (k === "spy" && o.t !== "cab") throw err("order-cabinet");
       if (k === "kill" ? d.acts[s].kill === d.day : d.acts[s][k] >= A.each) throw err(k + "-limit");
       const low = o.t === "own" && d.meter[s] < LOW ? LOW_DICE : 0, goal = aim(d, s, k, a);   /* a wrong target is refused before anything is paid or rolled */
       pay(d, s, A.cost); if (k === "kill") d.acts[s].kill = d.day; else d.acts[s][k] += 1;
@@ -823,7 +834,7 @@
     },
     "game.on"(d, a, ctx) { if (!d.over) throw err("decided"); d.over = null; return { s: "", x: "The game goes on: no government has collapsed" }; },
     "admin.set"(d, a, ctx) {
-      if (!ctx.admin) throw Object.assign(new Error("forbidden"), { status: 403, error: "forbidden" });
+      if (!ctx.admin) throw denied();
       const parts = [];
       ["r", "b"].forEach((s) => {
         if (a.meter && a.meter[s] != null) { d.meter[s] = int(a.meter[s], 0, 100); parts.push(SIDES[s].name + " meter " + d.meter[s] + "%"); }
@@ -836,7 +847,7 @@
   };
 
   /* Undo keeps only what an action changed: whole values for plain fields, and for lists of records only the records it touched. */
-  const LISTS = { units: 1, lost: 1, orders: 1, people: 1, summits: 1 }, SKIP = { v: 1, seq: 1, log: 1, undo: 1 };
+  const LISTS = { units: 1, lost: 1, orders: 1, people: 1, summits: 1 }, SKIP = { v: 1, seq: 1, log: 1, undo: 1, links: 1 };
   const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
   function diff(a, b) {
     const p = {};
@@ -857,8 +868,8 @@
         const m = new Map((d[k] || []).map((o) => [o.id, o]));
         p[k].items.forEach((o) => { if (o.gone) m.delete(o.id); else m.set(o.id, o); });
         const out = p[k].order.filter((id) => m.has(id)).map((id) => m.get(id));
-        m.forEach((o, id) => { if (!p[k].order.includes(id)) out.push(o); });
-        d[k] = out;
+        /* what came in meanwhile stays: at the front of the lists that start with the newest */
+        const more = [...m.values()].filter((o) => !p[k].order.includes(o.id)); d[k] = k === "orders" || k === "summits" ? more.concat(out) : out.concat(more);
       } else d[k] = p[k].v;
     });
   }
@@ -884,13 +895,21 @@
       d.v += 1; return d;
     }
     if (a.op === "admin.reset" || a.op === "admin.restore") {
-      if (!ctx.admin) throw Object.assign(new Error("forbidden"), { status: 403, error: "forbidden" });
+      if (!ctx.admin) throw denied();
       let n;
       if (a.op === "admin.reset") n = initial(ctx.now);
       else { n = upgrade(a.doc); if (!valid(n)) throw err("backup"); n = JSON.parse(JSON.stringify(n)); n.undo = []; delete n.dirs; delete n.press; n.seq = Math.max(whole(n.seq, 1, 1e9) ? n.seq : 1, nextSeq(n)); }
       n.v = d.v + 1;
       addLog(n, ctx, "", a.op === "admin.reset" ? "Game started over" : "Game restored from a backup");
       return n;
+    }
+    /* which character an account plays: u the account, id the character, or none. Kept apart from the characters, so that Undo cannot hand one to another account */
+    if (a.op === "person.link") {
+      if (!ctx.admin) throw denied(); const u = word(a.u); if (!USER.test(u) || NOT_USER.includes(u)) throw err("username");
+      const p = a.id == null || a.id === "" ? null : find(d.people, a.id), was = own(d.links, u) ? d.links[u] : null; if ((p ? p.id : null) === was) return doc;
+      if (p && Object.keys(d.links).some((q) => q !== u && d.links[q] === p.id)) throw err("person-taken");
+      if (p) d.links[u] = p.id; else delete d.links[u];
+      addLog(d, ctx, "", p ? p.name + " is now played from the account " + u : "The account " + u + " has no character now"); d.v += 1; return d;
     }
     if (!own(OPS, a.op)) throw err("op");
     const out = OPS[a.op](d, a, ctx), r = typeof out === "string" ? { s: "", x: out } : out;
@@ -899,6 +918,7 @@
     if (!Object.keys(p).length) return doc;
     if (ctx.quiet) { d.v += 1; return d; }   /* ticking who fights: nothing for the log, nothing to undo */
     addLog(d, ctx, r.s, r.x);
+    if (ctx.keep) { d.v += 1; return d; }   /* what a delegate hands in: a chair rejects or deletes it, and Undo stays on what the chairs did */
     const prevUndo = d.undo[0];
     /* a run of small edits to one unit folds into one undo step, and one line in the log */
     if (ctx.fold && prevUndo && prevUndo.op === a.op && prevUndo.id === a.id && ctx.now - prevUndo.t < 120000) {
@@ -911,6 +931,32 @@
     d.v += 1;
     return d;
   }
+  /* ---------- delegates ---------- */
+  /* The only door for a delegate's account. It opens for three things, and who they are comes from the account, never from what was sent:
+     a directive, a request for troops (both wait for a chair) and research, which counts at once, during a Deliberation, from their side's tokens. */
+  const WAIT_MAX = 30, personOf = (d, u) => (own(d.links, u) && d.people.find((p) => p.id === d.links[u])) || null;
+  function applyFor(doc, a, ctx) {
+    a = a && typeof a === "object" ? a : {}; doc = upgrade(doc);
+    const p = personOf(doc, ctx.u), op = word(a.op); if (!["order.add", "troops.ask", "research"].includes(op)) throw denied();
+    if (!p) throw err("no-person"); if (doc.over) throw err("over");
+    const c = { u: ctx.u, now: ctx.now, person: p, keep: op !== "research" };
+    if (op === "research") { if (p.s === "n") throw err("no-side"); if (doc.waiting || doc.ph !== "dp") throw err("research-phase"); }
+    else if (doc.orders.filter((o) => o.who === p.id && o.st === "new").length >= WAIT_MAX) throw err("order-wait");
+    if (op !== "order.add" && p.s === "n") throw err("no-side");
+    const out = apply(doc, op === "research" ? { op, s: p.s, n: a.n } : op === "troops.ask" ? { op, k: a.k, n: a.n, why: a.why } : { op, s: p.s, t: a.t, by: p.name, x: a.x }, c);
+    ctx.made = c.made; return out;
+  }
+  /* What one delegate may see: their own character, the clock, what their side has to spend, what they sent, and their cabinet's directives. Never a unit, the other
+     side, another character, the log, or what the chairs keep to themselves: whether a win condition counts as met, and how a covert action went. */
+  function delegateOf(d, u, now) {
+    const p = personOf(d, u), at = { v: d.v, now, ph: d.ph, turn: d.turn, day: d.day, at: d.at, len: d.len, paused: d.paused, waiting: d.waiting, over: d.over ? d.over.s : null };
+    if (!p) return Object.assign(at, { me: null });
+    const s = p.s, o = { me: { name: p.name, s, by: p.by, passive: p.passive, active: p.active, win: p.win, each: p.each, off: offUntil(d, p), used: usedUp(d, p) }, side: null };
+    if (s !== "n") o.side = { meter: d.meter[s], tok: d.tok[s], inc: d.inc[s], left: Math.max(0, limitOf(d, s) - d.raised[s]), labs: d.labs[s], price: Object.fromEntries(Object.keys(KIND).map((k) => [k, price(d, k)])) };
+    o.orders = d.orders.filter((q) => q.who === p.id || (q.t === "cab" && q.s === s)).slice(0, 200).map((q) => ({ id: q.id, t: q.t, x: q.x, mx: q.mx || null, st: q.st, note: q.note, day: q.day, turn: q.turn, at: q.at, mine: q.who === p.id, used: !!q.used }));
+    return Object.assign(at, o);
+  }
+  const USER = /^[a-z0-9._-]{2,32}$/, NOT_USER = ["__proto__", "constructor", "prototype"];
   const ID = /^[a-z][0-9]{1,9}$/, num = (v, lo, hi) => typeof v === "number" && isFinite(v) && v >= lo && v <= hi;
   const whole = (v, lo, hi) => num(v, lo, hi) && Math.round(v) === v, obj = (v) => v != null && typeof v === "object" && !Array.isArray(v);
   const sides = (o, lo, hi) => obj(o) && whole(o.r, lo, hi) && whole(o.b, lo, hi);
@@ -938,7 +984,8 @@
     const side = (s) => s === "r" || s === "b" || s === "n", opt = (v, max) => v == null || str(v, max), acts = (o) => obj(o) && ["press", "prop", "spy", "sab", "kill"].every((k) => whole(o[k], 0, 999));
     return n.rules === 2 && obj(n.price) && Object.keys(n.price).every((k) => own(KIND, k) && whole(n.price[k], 0, POWER_MAX)) && obj(n.fire) && Object.keys(n.fire).every((k) => own(KIND, k) && whole(n.fire[k], 0, POWER_MAX)) && obj(n.acts) && acts(n.acts.r) && acts(n.acts.b) && sides(n.drafted, 0, 99) && sides(n.labs, 0, 999) && sides(n.fine, 0, 9999) &&
       list(n.closed, 200, (c) => (c.s === "r" || c.s === "b") && str(c.n, 40) && whole(c.turn, 0, 9999)) &&
-      list(n.orders, 1500, (o) => ID.test(o.id) && side(o.s) && (o.t === "own" || (o.t === "cab" && o.s !== "n")) && str(o.by, 80) && str(o.x, ORDER_MAX) && ["new", "yes", "no", "mod"].includes(o.st) && opt(o.mx, ORDER_MAX) && opt(o.note, 500) && opt(o.out, 60000) && (o.used == null || own(ACTS, o.used)) && whole(o.turn, 0, 999) && whole(o.day, 1, 99) && num(o.at, 0, 1e15)) &&
+      list(n.orders, 1500, (o) => ID.test(o.id) && side(o.s) && (o.t === "own" || (o.t === "cab" && o.s !== "n") || (o.t === "troops" && o.s !== "n" && own(KIND, o.k) && whole(o.n, 1, RAISE_MAX))) && (o.who == null || (str(o.who, 12) && ID.test(o.who))) && str(o.by, 80) && str(o.x, ORDER_MAX) && ["new", "yes", "no", "mod"].includes(o.st) && opt(o.mx, ORDER_MAX) && opt(o.note, 500) && opt(o.out, 60000) && (o.used == null || own(ACTS, o.used)) && whole(o.turn, 0, 999) && whole(o.day, 1, 99) && num(o.at, 0, 1e15)) &&
+      obj(n.links) && Object.keys(n.links).length <= 500 && Object.keys(n.links).every((u) => USER.test(u) && !NOT_USER.includes(u) && str(n.links[u], 12) && ID.test(n.links[u])) &&
       list(n.people, 200, (p) => ID.test(p.id) && side(p.s) && str(p.name, 60) && p.name.length > 0 && ["by", "passive", "active", "win"].every((k) => str(p[k], 600)) && own(EVERY, p.each) && (p.off == null || whole(p.off, 0, 9999)) && (p.used == null || (obj(p.used) && whole(p.used.turn, 0, 999) && whole(p.used.day, 1, 99)))) &&
       list(n.summits, 300, (m) => ID.test(m.id) && str(m.about, 200) && list(m.who, 6, (w) => side(w.s) && str(w.name, 60)) && whole(m.len, 1, SUMMIT_MAX) && ["new", "yes", "no", "done"].includes(m.st) && (m.st !== "yes" || num(m.at, 0, 1e15)) && whole(m.turn, 0, 999) && whole(m.day, 1, 99)) &&
       (n.over === null || (obj(n.over) && (n.over.s === "r" || n.over.s === "b") && whole(n.over.turn, 0, 999) && whole(n.over.day, 1, 99) && num(n.over.at, 0, 1e15)));
@@ -955,7 +1002,7 @@
   const upgrade = (doc) => toBooks(toBoard(named(doc)));
   /* Games from before the full rules: the new pages start empty, and a damaged unit keeps its share of its type's new strength */
   function toBooks(doc) {
-    if (obj(doc) && doc.rules === 2 && doc.fire === undefined) return Object.assign({}, doc, { fire: {} });   /* from before units had a range */
+    if (obj(doc) && doc.rules === 2 && (doc.fire === undefined || doc.links === undefined)) return Object.assign({ fire: {}, links: {} }, doc);   /* from before units had a range, and delegates an account */
     if (!obj(doc) || doc.rules !== undefined || !Array.isArray(doc.units) || !doc.units.every((u) => obj(u) && own(KIND, u.k)) || !obj(doc.power)) return doc;
     const d = Object.assign({}, doc, books());
     d.units = doc.units.map((u) => { if (typeof u.hp !== "number" || !own(OLD_HP, u.k) || own(doc.power, u.k)) return u; const n = Object.assign({}, u); setHp(d, n, Math.max(1, Math.round(u.hp / OLD_HP[u.k] * POWER[u.k][1]))); return n; });
@@ -1033,5 +1080,5 @@
   return { SIDES, NAME_MAX, TRAIN_COST, upgrade, KIND, PHASE, CITIES, MAP, TOKENS, UNIT_LIMIT, METER_START, COLLAPSE, CONSCRIPT_MIN, CONSCRIPT_MAX,
     CITY, LAND, initial, apply, lastUndo, nextSteps, remaining, phaseName, where, nearest, km, losses, viewerOf, valid, contested, cutOff, outcome, other, isLand, unpack, disputed, provinces, cellAt, KOREA, HOLD_KM, power, hpOf, percent, attackOf, fight, lineOf, WEAK, SPENT, LAST, POWER, POWER_MAX,
     CLS, CLS_NAME, HITS, multOf, FIRE, fireOf, inRange, price, mend, limitOf, range, reach, trip, settingUp, cargo, solid, POINT_KM, LOAD_KM, NEAR_KM, LOW, LOW_LIMIT, LOW_DICE, ACTS, EVERY, CONSCRIPT_METER, RESEARCH_MAX, SUMMIT_MAX, SUMMIT_SEATS,
-    ORDER_MAX, ROUTES, supplyOf, sideName, orderName, offUntil, usedUp };
+    ORDER_MAX, ROUTES, supplyOf, sideName, orderName, offUntil, usedUp, applyFor, delegateOf, personOf };
 });

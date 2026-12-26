@@ -4,7 +4,8 @@ The tracker for the Historical Special Operations Committee (HSOC) at KMIDS MUN 
 Static pages plus serverless functions in `api/`, on Vercel with a Neon Postgres database. PC only.
 
 - `index.html`: sign in. 30 public domain photographs from the war (`photos/`, sources in `js/photos.js`) change once a minute.
-- `app.html`: the operator console. Map, Forces, Combat, Political, Directives, Characters, Summits, and Admin for administrators (`js/app.js`, `js/pages/`).
+- `app.html`: the console for chairs, administrators and Compliance. Map, Forces, Combat, Political, Directives, Characters, Summits, Admin for administrators and Log for Compliance (`js/app.js`, `js/pages/`).
+- `delegate.html`: the delegate's own page (`js/delegate.js`, `api/delegate.js`).
 - `viewer.html`: open to anyone, no account. The map fills the screen and shows who holds the ground and what is contested, and over it float the time in Bangkok, Korea and Washington and a card for each side, the Pact's on the left and the UN's on the right, with its political meter and its losses. Changes move to their new value. No troops on the map and no phase. It fills any screen, from an old projector to 4K.
 - `core.js`: every game rule and every change to the game. The server runs it for each change; the pages load the same file for the rule checks.
 
@@ -14,12 +15,16 @@ Its game data in the database (keys without the `kw:` prefix) is left where it w
 ## Access levels
 | Level | Sees | Can do |
 |---|---|---|
-| Anyone, no account | `viewer.html` only | Nothing. `/api/viewer` gives only what that screen shows (`viewerOf` in `core.js`): never a unit, the phase, tokens or the log. A small force behind enemy lines (up to 3 land units, no city) is left out altogether: its patch of ground is drawn as the enemy's and it makes nothing contested (`inPublic`). The game itself (`/api/state`) needs an Operator or Administrator. |
-| Operator | Everything but Admin | Runs the game: phases, units, combat, meters. |
+| Observer, no account | `viewer.html` only | Nothing. `/api/viewer` gives only what that screen shows (`viewerOf` in `core.js`): never a unit, the phase, tokens or the log. A small force behind enemy lines (up to 3 land units, no city) is left out altogether: its patch of ground is drawn as the enemy's and it makes nothing contested (`inPublic`). |
+| Delegate | `delegate.html` only: their own character, their side's tokens and meter, the clock, what they sent and their cabinet's directives with the answers (`delegateOf`) | Sends personal and cabinet directives and asks for troops, both of which wait for a chair, and spends tokens on research, which counts at once during a Deliberation (`applyFor`). Neutral characters only send personal directives. |
+| Compliance | The whole console and the log | Nothing: the server refuses every change (`RUNS` in `api/_lib.js`), and the console leaves out the controls (`strip` in `js/app.js`). A new control that only changes what is on the screen has to be added to `LOOK` there. |
+| Chair | Everything but Admin | Runs the game: phases, units, combat, meters, rulings. Approving a request for troops pays for them and raises them. |
 | Administrator | Everything | Also accounts, overrides that skip the rules, backup and restore, starting over. |
 
+A Delegate account plays one character, picked on the Admin page and kept in the game (`links` in `core.js`, account name to character). Which side and
+character a delegate acts for always comes from there, never from what their page sends. Starting the game over clears the links.
+Accounts saved as `operator` before this are Chairs. `delegate` accounts from the version before the Korean War can sign in, but see nothing until an administrator gives them a character.
 Viewer accounts made earlier still sign in and land on the viewer screen; new ones are not offered.
-Accounts saved as `chair` by the previous version sign in as Operators. Old `delegate` accounts cannot sign in.
 Leaving the username blank tries the password against every Administrator account, so administrators who never had to type one still get in.
 
 ## Sessions and security
@@ -43,7 +48,7 @@ What the rules say, and where the draft is silent:
 - Tokens: 120 a side, refilled at the start of every Deliberation; unspent tokens are lost. Every 3 tokens of research add 1 to every later Deliberation, and a side can put in 30 a turn at most. Prices are in `KIND`; chairs can change them on Forces.
 - Resupply takes a damaged unit back to full strength for half its price times the strength it lost. It needs an open supply line.
 - 10 units a side per turn when bought with tokens. Character abilities and conscription do not count toward the 10. Conscription is free, 20 to 40 militia and infantry at once, at most half of it infantry, once per side in the whole game, costs 10% on the political meter, and needs the entire cabinet (the chair ticks a box). "Set-up" is free placement for the starting positions.
-- Directives: a chair adds each one on the Directives page, personal (one delegate) or cabinet (the whole faction), then approves, rejects, or approves it with changes. The original wording is kept.
+- Directives: delegates send them from their own page, or a chair adds one on the Directives page, personal (one delegate) or cabinet (the whole faction), then approves, rejects, or approves it with changes. The original wording is kept.
 - Overt actions are buttons on the Political page: 3 press releases a side per Deliberation (+1% each) and propaganda once (6 tokens; +3% for the own side, or −3% for the other).
 - Covert actions (`ACTS` and `covert` in `core.js`) carry out one approved directive, once. The server rolls the 20-sided die, and a chair can add 1 to 3 for a detailed plan. The tokens are gone whether it works or not. A 1 always fails and is found out.
   - Espionage: 10 tokens, needs 8, twice per Deliberation, only from a cabinet directive. Shows enemy troops within 40 km of a place, the other side's tokens, or one of its directives.
@@ -81,7 +86,7 @@ What the rules say, and where the draft is silent:
 3. `vercel env pull .env.local`, then create the accounts in the production database:
    ```
    npm run account -- admin <password> admin
-   npm run account -- backroom <password> operator
+   npm run account -- backroom <password> chair
    ```
    Run the same command again to reset a password. Passwords must be at least 10 characters; very common ones, a single repeated
    character, or one containing the username are refused (here and on the Admin page).
@@ -100,8 +105,8 @@ Borders, rivers and lakes: © OpenStreetMap contributors and Overture Maps Found
 The look and the UI rules are in `.ux-profile.md`. The approved screens are on the design canvas the owner keeps.
 
 ## Limits
-Vercel's Hobby plan deploys at most 12 serverless functions, and every file in `api/` that does not start with `_` is one. There are 6 now
-(accounts, login, me, state, status, viewer). To add a route, fold it into an existing file or put shared code in a `_` file; past 12 the deployment fails to build.
+Vercel's Hobby plan deploys at most 12 serverless functions, and every file in `api/` that does not start with `_` is one. There are 7 now
+(accounts, delegate, login, me, state, status, viewer). To add a route, fold it into an existing file or put shared code in a `_` file; past 12 the deployment fails to build.
 Forty wrong passwords from one address (a whole room can share one wifi address, so this is generous), or ten against one account from one address, lock sign-in for that address for 15 minutes.
 Sixty wrong passwords against one account from all addresses combined lock that account for 15 minutes (a brute-force ceiling), but only for
 addresses the account has never signed in from: an address it has signed in from before is still let through (and still held to ten wrong guesses),

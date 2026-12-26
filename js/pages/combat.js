@@ -49,7 +49,7 @@ export default {
   },
   update(ctx) {
     const $ = (id) => document.getElementById(id), c = ctx.doc.combat, any = ctx.doc.units.some((v) => v.lon != null), f = C.fight(ctx.doc), far = new Set(f ? f.A.concat(f.D).filter((l) => l.out).map((l) => l.id) : []);
-    $("cP").hidden = !any; fill($("cP"), bar(ctx));
+    $("cP").hidden = !any || ctx.look(); fill($("cP"), bar(ctx));
     fill($("cM"), any ? `<div class="sc"><div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--ln)">${column(ctx, c.att, far)}${column(ctx, C.other(c.att), far)}</div>${estimate(ctx)}</div>`
       : `<div class="empty" style="padding:40px 56px"><p style="margin-bottom:14px">No units on the map yet. Once they are placed, tick who fights here.</p><a class="bt go" style="display:inline-flex" href="#map">Go to the map</a></div>`);
   },

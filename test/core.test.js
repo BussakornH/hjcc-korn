@@ -795,3 +795,62 @@ test("range: chairs can change it, an undo brings it back, and a moved unit make
 test("a game saved before units had a range opens with everything kept", () => {
   const old = add(started(), "r", "tank", 2); delete old.fire; const n = C.upgrade(old); assert.ok(C.valid(n)); assert.deepEqual(n, Object.assign({}, old, { fire: {} })); assert.equal(C.upgrade(n), n); assert.ok(C.valid(run(old, { op: "meter.adjust", r: 1, b: 0 })));
 });
+/* ---------- delegates ---------- */
+/* a game in Deliberation with one character for each side, each tied to an account */
+function played() {
+  let d = started(); [["r", "Kim"], ["r", "Peng"], ["b", "Mac"], ["n", "Nehru"]].forEach(([s, name]) => { d = run(d, { op: "person.set", s, name, win: "secret of " + name, passive: "p", active: "a", each: "day" }); });
+  const id = (n) => d.people.find((p) => p.name === n).id;
+  [["kim", "Kim"], ["peng", "Peng"], ["mac", "Mac"], ["nehru", "Nehru"]].forEach(([u, n]) => { d = run(d, { op: "person.link", u, id: id(n) }, { admin: true }); });
+  return run(d, { op: "phase.next", to: "dp" });
+}
+const send = (d, u, a) => C.applyFor(d, a, { u, now: (clock += 5000) }), refused = (d, u, a, code) => assert.throws(() => send(d, u, a), (e) => e.error === code);
+
+test("delegates: only an administrator ties an account to a character, one account each", () => {
+  let d = played(); const kim = d.people.find((p) => p.name === "Kim").id; assert.ok(C.valid(d));
+  bad(d, { op: "person.link", u: "x1", id: "" }, "forbidden"); bad(d, { op: "person.link", u: "x1", id: kim }, "person-taken", { admin: true }); bad(d, { op: "person.link", u: "__proto__", id: kim }, "username", { admin: true });
+  const before = d.links; d = run(d, { op: "undo" }); assert.deepEqual(d.links, before, "undo never moves a character to another account");
+  d = run(d, { op: "person.link", u: "kim", id: "" }, { admin: true }); assert.equal(C.personOf(d, "kim"), null); refused(d, "kim", { op: "order.add", t: "own", x: "hi" }, "no-person"); assert.equal(C.delegateOf(d, "kim", 1).me, null);
+  assert.equal(C.personOf(d, "constructor"), null);
+});
+test("delegates: a directive carries the sender's own side and name, whatever was sent", () => {
+  const d = send(played(), "kim", { op: "order.add", s: "b", by: "Mac", t: "own", x: "Attack at dawn" }), o = d.orders[0];
+  assert.deepEqual([o.s, o.by, o.st, C.personOf(d, "kim").id === o.who], ["r", "Kim", "new", true]); assert.ok(C.valid(d));
+  refused(d, "nehru", { op: "order.add", t: "cab", x: "x" }, "order-side");
+});
+test("delegates: nothing else gets through, not even as a chair's change", () => {
+  const d = played(); for (const op of ["order.rule", "order.remove", "raise", "meter.adjust", "undo", "phase.next", "person.set", "person.link", "unit.move", "restore", "covert", "", "__proto__"]) refused(d, "kim", { op, st: "yes" }, "forbidden");
+  assert.throws(() => run(d, { op: "troops.ask", k: "infantry", n: 1 }), (e) => e.error === "forbidden");
+});
+test("delegates: troops cost nothing until a chair approves, and then only once", () => {
+  let d = send(played(), "kim", { op: "troops.ask", k: "infantry", n: 3, why: "For Seoul" }); const id = d.orders[0].id; assert.deepEqual([d.tok.r, d.units.length, d.raised.r], [120, 0, 0]); assert.ok(C.valid(d));
+  const y = run(d, { op: "order.rule", id, st: "yes" }); assert.deepEqual([y.tok.r, y.units.length, y.raised.r, y.units[0].s], [108, 3, 3, "r"]); assert.ok(C.valid(y));
+  bad(y, { op: "order.rule", id, st: "new" }, "order-raised"); bad(y, { op: "order.rule", id, st: "yes" }, "order-raised"); bad(d, { op: "order.rule", id, st: "mod", x: "other" }, "kind");
+  const back = run(y, { op: "undo" }); assert.deepEqual([back.tok.r, back.units.length, back.orders[0].st], [120, 0, "new"]); assert.ok(C.valid(back));
+  const n = run(d, { op: "order.rule", id, st: "no", note: "Too many" }); assert.deepEqual([n.tok.r, n.units.length], [120, 0]);
+  refused(d, "nehru", { op: "troops.ask", k: "infantry", n: 1 }, "no-side"); refused(d, "kim", { op: "troops.ask", k: "infantry", n: 11 }, "limit"); refused(d, "kim", { op: "troops.ask", k: "constructor", n: 1 }, "kind"); refused(d, "kim", { op: "troops.ask", k: "infantry", n: -1 }, "number");
+});
+test("delegates: approving troops checks the tokens and the limit again", () => {
+  let d = send(played(), "kim", { op: "troops.ask", k: "infantry", n: 6 }); d = send(d, "peng", { op: "troops.ask", k: "infantry", n: 6 });
+  d = run(d, { op: "order.rule", id: d.orders[1].id, st: "yes" }); bad(d, { op: "order.rule", id: d.orders[0].id, st: "yes" }, "limit"); assert.equal(d.units.length, 6);
+});
+test("delegates: research counts at once, for their own side, only in a Deliberation", () => {
+  let d = send(played(), "kim", { op: "research", s: "b", n: 6 }); assert.deepEqual([d.tok, d.labs], [{ r: 114, b: 120 }, { r: 6, b: 0 }]); assert.match(d.log[0].x, /by Kim/); refused(d, "peng", { op: "research", n: 27 }, "research"); refused(d, "nehru", { op: "research", n: 3 }, "no-side");
+  assert.equal(run(d, { op: "undo" }).labs.r, 0, "a chair can take it back"); d = run(d, { op: "phase.next", to: "rp" }); refused(d, "kim", { op: "research", n: 3 }, "research-phase");
+});
+test("delegates: what they send leaves the chairs' Undo alone, and survives it", () => {
+  let d = run(played(), { op: "meter.adjust", r: 5, b: 0 }); const k = d.undo[0].k; d = send(d, "kim", { op: "order.add", t: "own", x: "One" }); assert.equal(d.undo[0].k, k);
+  d = run(d, { op: "undo" }); assert.deepEqual([d.meter.r, d.orders.length], [80, 1]);
+});
+test("delegates: at most 30 of their requests wait at a time", () => {
+  let d = played(); for (let i = 0; i < 30; i++) d = send(d, "kim", { op: "order.add", t: "own", x: "n" + i }); refused(d, "kim", { op: "order.add", t: "own", x: "more" }, "order-wait"); assert.equal(send(d, "peng", { op: "order.add", t: "own", x: "ok" }).orders.length, 31);
+  assert.equal(send(run(d, { op: "order.rule", id: d.orders[0].id, st: "no" }), "kim", { op: "order.add", t: "own", x: "now" }).orders.length, 31);
+});
+test("delegates: they see their own character and side, and nothing secret about anyone else", () => {
+  let d = add(played(), "b", "tank", 2, { name: "Pershing" }); d = send(d, "mac", { op: "order.add", t: "own", x: "UN plan" }); d = send(d, "peng", { op: "order.add", t: "own", x: "private Peng" }); d = send(d, "peng", { op: "order.add", t: "cab", x: "shared cabinet" }); d = run(d, { op: "order.add", s: "b", t: "cab", x: "UN cabinet" }); d = send(d, "kim", { op: "order.add", t: "own", x: "mine" });
+  const v = C.delegateOf(d, "kim", 5), text = JSON.stringify(v); assert.equal(v.me.win, "secret of Kim"); assert.deepEqual(v.orders.map((o) => [o.x, o.mine]), [["mine", true], ["shared cabinet", false]]);
+  for (const w of ["secret of Mac", "secret of Peng", "Pershing", "UN plan", "private Peng", "UN cabinet", "links", "units", "log", "undo", "won"]) assert.ok(!text.includes(w), w);
+  assert.equal(C.delegateOf(d, "nehru", 5).side, null); assert.ok(!JSON.stringify(C.viewerOf(d, 5)).includes("links"));
+});
+test("a game saved before delegates had accounts opens with everything kept", () => {
+  const old = add(started(), "r", "tank", 2); delete old.links; const n = C.upgrade(old); assert.ok(C.valid(n)); assert.deepEqual(n, Object.assign({}, old, { links: {} }));
+});

@@ -10,6 +10,7 @@ export const I = {
   out: '<path d="M8 3H3v14h5M8 10h9M13.5 6l4 4-4 4"/>', pause: '<path d="M7 4v12M13 4v12"/>', play: '<path d="M6 4l10 6-10 6z"/>', next: '<path d="m8 4 6 6-6 6"/>', prev: '<path d="M12 4 6 10l6 6"/>',
   pol: '<path d="M3 13.5a7 7 0 0 1 14 0M10 13.5 13.5 9M3 17h14"/>',
   dir: '<path d="M4 2.5h8.5L16 6v11.5H4zM12 3v3.5h3.5M7 10h6M7 13.5h6"/>', chr: '<circle cx="10" cy="6.5" r="3.5"/><path d="M3 17.5c0-4 3-6 7-6s7 2 7 6"/>', smt: '<path d="M2.5 11h15M4.5 11v6M15.5 11v6"/><circle cx="6" cy="5.5" r="2.5"/><circle cx="14" cy="5.5" r="2.5"/>',
+  log: '<path d="M4 3h12v14H4zM7 7h6M7 10h6M7 13h4"/>',
   pen: '<path d="M13 3.5 16.5 7 7 16.5H3.5V13z"/>'
 };
 /* Unit symbols after NATO's: the frame shows the side and where it fights (diamond or rectangle on land, round at sea, an arch in the air), the mark what it is */
@@ -50,7 +51,9 @@ export function toast(text, bad) {
 /* what went wrong is over once something worked, or once the chair is on another page */
 export function hush() { if (toastBox) toastBox.querySelectorAll(".bad").forEach((e) => e.remove()); }
 /* Replace the HTML inside an element without losing the caret in a field the user is typing in. */
-let filling = false;
+let filling = false, after = null;
+/* f(el) runs on everything fill() draws: the console uses it to take the controls out for those who only look */
+export const eachFill = (f) => { after = f; };
 export function fill(el, html) {
   if (!el) return;
   if (filling) { queueMicrotask(() => fill(el, html)); return; }
@@ -63,7 +66,7 @@ function fillNow(el, html) {
   const a = document.activeElement, keepId = a && el.contains(a) && a.id ? a.id : null, back = keepId ? null : focusMark(el);
   let s0 = null, s1 = null; try { if (keepId) { s0 = a.selectionStart; s1 = a.selectionEnd; } } catch (e) { /* not a text field */ }
   const sc = [...el.querySelectorAll(".sc")].map((x) => x.scrollTop);
-  el.innerHTML = html;
+  el.innerHTML = html; if (after) after(el);
   el.querySelectorAll(".sc").forEach((x, i) => { if (sc[i]) x.scrollTop = sc[i]; });
   if (keepId) { const b = document.getElementById(keepId); if (b) { b.focus(); try { if (s0 != null) b.setSelectionRange(s0, s1); } catch (e) { /* not a text field */ } } }
   if (back) back();
@@ -101,7 +104,9 @@ export const ERR = {
   over: "The game is over. Take the collapse back first to go on.", stable: "A government can only collapse below 15%.", militia: "Only militia can be trained into infantry.", unplaced: "Put the unit on the map first.", waiting: "The clock has not started yet.", name: "Give the unit a name.", kind: "Pick a type.",
   empty: "Nothing to do yet: add something first.", immobile: "Anti-air cannot move. An administrator can move one if it was placed wrong.", place: "That spot is off the map.", dry: "Ships stay on the water. Pick a spot at sea or in a port.",
   phase: "The phase changed meanwhile. Look at the top bar and try again.", "too-soon": "The phase only just changed. Click again if you meant it.", unit: "That unit is gone.",
-  nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.",
+  nothing: "Nothing left to undo.", forbidden: "Only an administrator can do that.", "look-only": "Compliance sees everything and changes nothing.",
+  "order-raised": "These troops are already raised. Use Undo in the top bar to take them back.", "order-wait": "You have 30 requests waiting. Send more once the chairs have answered some.", "person-taken": "Another account already plays that character.",
+  "no-person": "Your account has no character yet. Ask a chair.", "no-side": "Neutral characters have no cabinet, so no tokens to spend.", "research-phase": "Research is only open during a Deliberation.",
   busy: "Too many changes at once. Try again.", server: "The server had a problem. Try again in a moment.", offline: "Cannot reach the server. Check the connection.", backup: "That file is not a SENTINEL backup.", stroke: "Drag over the map to paint.", theirs: "That ground is already theirs.", pocket: "Nobody would hold that patch. Put one of that side’s land units there first, or start the stroke on ground it already holds.", "meter-moved": "The meter moved while you were looking. Check the new numbers and press again.", "line-up": "Another chair changed who fights. Look at the new estimate and press again.", applied: "Someone already applied that damage. Look at the new estimate and go again if you meant it.", "one-side": "Tick at least one unit on each side first.", "undo-moved": "Someone made a change after that one. Undo theirs first from the top bar, or fix yours by hand.",
   "cut-off": "That unit is cut off from supply. It can only move while it is ticked on the Combat page.", decided: "That was already decided.",
   held: "That side already holds that city.", city: "That is not a city a side can hold.",

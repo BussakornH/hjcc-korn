@@ -41,7 +41,7 @@ module.exports = L.wrap(async (req, res) => {
   if (!pool.length) await L.verifyPassword(p, await L.dummyHash()); /* an unknown name costs the same time as a real one */
 
   if (!hit) return L.send(res, 401, { error: "bad" });   /* the wrong guess stays counted */
-  /* an account from before the Korean War version that has no place now (a delegate) gets the same answer as a wrong password */
+  /* an account with an access level that no longer exists gets the same answer as a wrong password */
   if (!L.ROLES.includes(hit.role)) { await L.verifyPassword(p, await L.dummyHash()); return L.send(res, 401, { error: "bad" }); }
   /* a right password is not a guess: the shared administrator counts (extra) get this attempt back too */
   await Promise.all([L.db.clear(ipKey), L.db.clear(pairKey), L.db.give(acctKey), L.addKnown(acctKey, net)].concat(extra.map((k) => L.db.give(k))));

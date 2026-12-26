@@ -1,7 +1,7 @@
 /* The viewer screen. Pattern: dashboard. Open to anyone, no account, in the style of Apple's own apps, as the owner asked: the map fills the screen, with
    the time in three places on top and a card for each side over it, the Pact's on the left and the UN's on the right, with its political meter and its
    losses. Troops and the phase are never on it: the server does not send them. */
-import { token, signOut } from "./api.js";
+import { token, signOut, home } from "./api.js";
 import { ic, I, theme, themeLabel, esc, flag, num, plural } from "./ui.js";
 import { createMap, keyOf } from "./map.js";
 const $ = (id) => document.getElementById(id), app = $("app"), flip = theme(app), C = window.Core;
@@ -58,7 +58,7 @@ async function door() {
   const b = $("door"); if (!token()) return;
   let me = null; try { const r = await fetch("/api/me", { headers: { Authorization: "Bearer " + token() } }); if (r.ok) me = await r.json(); } catch (e) { /* stays Sign in */ }
   if (!me) return;
-  if (me.role === "viewer") { b.textContent = "Sign out"; b.addEventListener("click", (e) => { e.preventDefault(); signOut(); }); } else { b.textContent = "Back to the console"; b.href = "/app.html#map"; }
+  if (me.role === "viewer") { b.textContent = "Sign out"; b.addEventListener("click", (e) => { e.preventDefault(); signOut(); }); } else { b.textContent = me.role === "delegate" ? "Back to your page" : "Back to the console"; b.href = home(me.role); }
 }
 const tb = $("theme"), setT = () => { tb.innerHTML = ic(I.sun); tb.setAttribute("aria-label", themeLabel(app)); tb.title = themeLabel(app); };
 setT(); tb.addEventListener("click", () => { flip(); setT(); if (data) draw(); });

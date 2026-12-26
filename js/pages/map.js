@@ -171,7 +171,7 @@ export default {
     document.addEventListener("keydown", onEsc); document.addEventListener("click", outside);
     map = createMap(el.querySelector("#mM"), {
       view: u.view,
-      canMove: (id) => { const x = ctx.doc.units.find((v) => v.id === id); return !!x && (!!C.KIND[x.k].mob || ctx.admin()); },
+      canMove: (id) => { if (ctx.look()) return false; const x = ctx.doc.units.find((v) => v.id === id); return !!x && (!!C.KIND[x.k].mob || ctx.admin()); },
       /* a click opens a unit. It selects instead with the tool on, with Shift or Ctrl, or while others are ticked. A click on empty ground closes the open unit, and never drops a selection */
       onSelect: (ids, add) => {
         const many = u.tool === "select" || add || (u.picks.length && !u.open);

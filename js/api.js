@@ -22,4 +22,4 @@ export async function call(method, url, body) {
 export async function me() { if (!token()) return null; const r = await call("GET", "/api/me"); return r.status === 200 ? r.json : r.status === 401 ? null : undefined; }
 /* asks until the server answers: a server that is down for a moment signs nobody out. waiting() is called after each try that failed */
 export async function meForSure(waiting) { for (;;) { const m = await me(); if (m !== undefined) return m; waiting(); await new Promise((r) => setTimeout(r, 3000)); } }
-export const home = (role) => (role === "viewer" ? "/viewer.html" : "/app.html#map");
+export const home = (role) => ({ viewer: "/viewer.html", delegate: "/delegate.html" })[role] || "/app.html#map";

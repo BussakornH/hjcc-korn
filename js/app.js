@@ -1,6 +1,6 @@
-/* The operator console: top bar, the day's phases under it, page rail, keeping in step with the server, and the actions every page shares. */
-import { call, meForSure, signOut } from "./api.js";
-import { esc, ic, I, flag, clock, hhmm, theme, themeLabel, toast, hush, fill, errText, cls, plural } from "./ui.js";
+/* The console: top bar, the day's phases under it, page rail, keeping in step with the server, and the actions every page shares. */
+import { call, meForSure, signOut, home } from "./api.js";
+import { esc, ic, I, flag, clock, hhmm, theme, themeLabel, toast, hush, fill, eachFill, errText, cls, plural } from "./ui.js";
 import mapPage from "./pages/map.js";
 import forcesPage from "./pages/forces.js";
 import combatPage from "./pages/combat.js";
@@ -9,18 +9,30 @@ import directivesPage from "./pages/directives.js";
 import peoplePage from "./pages/characters.js";
 import summitsPage from "./pages/summits.js";
 import adminPage from "./pages/admin.js";
+import logPage from "./pages/log.js";
 
 const C = window.Core, $ = (id) => document.getElementById(id), root = $("app"), flip = theme(root);
-const PAGES = { map: mapPage, forces: forcesPage, combat: combatPage, political: politicalPage, directives: directivesPage, characters: peoplePage, summits: summitsPage, admin: adminPage };
-const NAV = [["map", "Map", "map"], ["forces", "Forces", "frc"], ["combat", "Combat", "cbt"], ["political", "Political", "pol"], ["directives", "Directives", "dir"], ["characters", "Characters", "chr"], ["summits", "Summits", "smt"], ["admin", "Admin", "adm"]];
+const PAGES = { map: mapPage, forces: forcesPage, combat: combatPage, political: politicalPage, directives: directivesPage, characters: peoplePage, summits: summitsPage, admin: adminPage, log: logPage };
+const NAV = [["map", "Map", "map"], ["forces", "Forces", "frc"], ["combat", "Combat", "cbt"], ["political", "Political", "pol"], ["directives", "Directives", "dir"], ["characters", "Characters", "chr"], ["summits", "Summits", "smt"], ["admin", "Admin", "adm"], ["log", "Log", "log"]];
 const ctx = { doc: null, me: null, ui: {}, skew: 0, page: null, name: "" };
 ctx.now = () => Date.now() + ctx.skew;
 ctx.left = () => (ctx.doc ? C.remaining(ctx.doc, ctx.now()) : 0);
 ctx.admin = () => ctx.me && ctx.me.role === "admin";
 ctx.go = (h) => { if (location.hash === "#" + h) route(); else location.hash = h; };
+ctx.pull = () => pull();
 ctx.redraw = () => { if (ctx.page && ctx.doc) ctx.page.update(ctx); };
+/* Compliance looks and changes nothing. The server refuses every change from them; here the controls that would make one are not shown at all.
+   LOOK: what they can press, because it only changes what is on their own screen. INERT: what stays in sight because it says something, and does nothing. */
+ctx.look = () => !!ctx.me && ctx.me.role === "compliance";
+const open = (page) => (page === "admin" ? ctx.admin() : page === "log" ? ctx.look() : true);
+const LOOK = new Set("adm.logdl cbt.all cbt.work chr.open chr.clear dir.f dir.clear dir.open frc.open frc.side frc.view frc.arm frc.clearq frc.show log.clear log.s map.all map.by map.city map.clear map.each map.f map.menu map.open map.prov map.tab map.tick map.units map.with smt.f top.out top.theme".split(" ")), INERT = new Set(["cbt.tick", "map.hold", "top.clock"]);
+function strip(el) {
+  const gone = (x) => { let p = x.parentElement; x.remove(); while (p && p !== el && !p.id && !p.children.length && !p.textContent.trim()) { const up = p.parentElement; p.remove(); p = up; } };
+  el.querySelectorAll("[data-act]").forEach((b) => { const a = b.dataset.act; if (INERT.has(a)) { b.disabled = true; b.removeAttribute("draggable"); } else if (!LOOK.has(a) && !(a === "map.tool" && b.dataset.k !== "paint")) gone(b); });
+  el.querySelectorAll('input:not([data-k="q"]):not([data-change="map.layer"]), textarea, select, label.bt').forEach((f) => { if (f.isConnected) gone(f.closest(".fld") || f); });
+}
 /* one change to the game; the answer is the new game */
-ctx.act = async (a) => { await sending; return send(a); };
+ctx.act = async (a) => { if (ctx.look()) { toast(errText("look-only"), true); return { ok: false, error: "look-only" }; } await sending; return send(a); };
 async function send(a, after) {
   const r = await call("POST", "/api/state", a); if (after) after();
   if (r.status === 200 && r.json.doc) { hush(); take(r.json); return { ok: true, made: r.json.made }; }
@@ -33,6 +45,7 @@ async function send(a, after) {
 let base = null, waiting = [], sending = Promise.resolve();
 const over = () => waiting.reduce((d, a) => { try { const n = C.apply(d, a, { now: ctx.now(), who: "" }); return n === d ? d : Object.assign({}, n, { v: d.v }); } catch (e) { return d; } }, base);
 ctx.lineup = (a) => {
+  if (ctx.look()) return ctx.act(a);
   const o = Object.assign({ op: "combat.set" }, a); waiting.push(o); ctx.doc = over(); ctx.redraw();
   return (sending = sending.then(() => send(o, () => { waiting = waiting.filter((x) => x !== o); })).then((r) => { if (!r.ok) { ctx.doc = over(); ctx.redraw(); } return r; }));
 };
@@ -54,7 +67,7 @@ async function pull() {
   const r = await call("GET", "/api/state" + (ctx.doc ? "?v=" + ctx.doc.v : ""));
   pulling = false; heard(r.status > 0 && r.status < 500);
   if (r.status === 200) take(r.json);
-  else if (r.status === 403) location.replace("/viewer.html");
+  else if (r.status === 403) location.replace("/");
 }
 
 /* ---------- top bar ---------- */
@@ -91,7 +104,7 @@ ${d.summits.filter((m) => m.st === "yes").map((m) => { const s = Math.round(m.le
 }
 function drawRail() {
   const d = ctx.doc, waiting = d.units.filter((u) => u.lon == null).length, ask = d.check.length, fresh = d.orders.filter((o) => o.st === "new").length, asked = d.summits.filter((m) => m.st === "new").length;
-  fill($("rail"), NAV.filter((n) => n[0] !== "admin" || ctx.admin()).map(([k, t, i]) => {
+  fill($("rail"), NAV.filter((n) => open(n[0])).map(([k, t, i]) => {
     const badge = k === "map" && ask ? `<b title="Decisions waiting">${ask}<span class="vh"> decisions waiting</span></b>` : k === "map" && waiting ? `<b title="Units to place">${waiting}<span class="vh"> units to place</span></b>` : k === "directives" && fresh ? `<b title="Directives waiting">${fresh}<span class="vh"> directives waiting</span></b>` : k === "summits" && asked ? `<b title="Summits asked for">${asked}<span class="vh"> summits asked for</span></b>` : "";
     return `<a href="#${k}"${ctx.name === k ? ' aria-current="page"' : ""}>${ic(I[i])}${t}${badge}</a>`;
   }).join(""));
@@ -143,7 +156,7 @@ const TOP = {
 function route() {
   if (!ctx.doc) return; hush();
   let name = (location.hash || "#map").slice(1).split("?")[0];
-  if (!Object.prototype.hasOwnProperty.call(PAGES, name) || (name === "admin" && !ctx.admin())) name = "map";
+  if (!Object.prototype.hasOwnProperty.call(PAGES, name) || !open(name)) name = "map";
   if (ctx.page && ctx.page.unmount) ctx.page.unmount(ctx);
   ctx.name = name; ctx.page = PAGES[name]; ctx.ui[name] = ctx.ui[name] || {};
   ctx.u = ctx.ui[name];
@@ -182,7 +195,8 @@ root.addEventListener("change", (e) => { const t = e.target; if (t.type === "che
   const down = () => { root.hidden = false; fill($("page"), '<p class="empty" role="status">Cannot reach the server. Trying again.</p>'); };
   ctx.me = await meForSure(down);
   if (!ctx.me) { location.replace("/"); return; }
-  if (ctx.me.role === "viewer") { location.replace("/viewer.html"); return; }
+  if (!home(ctx.me.role).startsWith("/app.html")) { location.replace(home(ctx.me.role)); return; }
+  if (ctx.look()) { root.classList.add("ro"); eachFill(strip); }
   root.hidden = false;
   for (await pull(); !ctx.doc; await pull()) { down(); await new Promise((r) => setTimeout(r, 3000)); }
   setInterval(pull, 2500);

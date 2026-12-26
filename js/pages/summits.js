@@ -32,7 +32,7 @@ export default {
   },
   unmount() { clearInterval(timer); },
   update(ctx) {
-    const L = document.getElementById("sL"); fill(L, list(ctx)); fill(document.getElementById("sR"), form(ctx));
+    const L = document.getElementById("sL"); fill(L, list(ctx)); if (ctx.look()) document.getElementById("sR").hidden = true; else fill(document.getElementById("sR"), form(ctx));
   },
   click: {
     "smt.f": (b, ctx) => { ctx.u.f = b.dataset.f; ctx.redraw(); },

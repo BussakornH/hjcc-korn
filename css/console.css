@@ -271,3 +271,6 @@ textarea.in{padding:10px 12px;resize:vertical;line-height:1.5;min-height:96px}
 .smt{min-height:72px;gap:24px}.smt .do{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:250px}
 summary{cursor:pointer}
 .app:has(#oL,#pL) .toasts{left:274px;max-width:348px}   /* over the foot of the list: the form's buttons are in the middle */
+/* the delegate's page: three panels, no rail */
+.body.dlg{padding:0 12px 12px;gap:10px}
+#pW[hidden],#pF[hidden],#cP[hidden],#sR[hidden]{display:none}
